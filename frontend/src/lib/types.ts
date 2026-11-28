@@ -1,0 +1,236 @@
+export interface LatencyStats {
+  avg_ms: number;
+  p50_ms: number;
+  p95_ms: number;
+  p99_ms: number;
+  max_ms: number;
+}
+
+export interface Totals {
+  requests: number;
+  success: number;
+  errors: number;
+  in_flight_or_other: number;
+  success_rate: number;
+  cache_hits: number;
+  cache_hit_rate: number;
+  failovers: number;
+  retries: number;
+  tokens: number;
+  estimated_cost_usd: number;
+  estimated_savings_usd: number;
+}
+
+export interface Overview {
+  window_minutes: number;
+  data_source: string;
+  totals: Totals;
+  latency: LatencyStats;
+  providers: Record<string, { requests: number; errors: number; cost_usd: number; tokens: number }>;
+  queue: Record<string, number>;
+  seed_rows: { requests: number; note: string };
+  generated_at: string;
+}
+
+export interface Point {
+  timestamp: string;
+  requests: number;
+  errors: number;
+  tokens: number;
+  cost_usd: number;
+  p95_ms: number;
+}
+export interface Timeseries { bucket_seconds: number; series: Point[] }
+
+export interface Breaker {
+  state: string;
+  failures_in_window?: number;
+  opened_at?: number;
+  cooldown_ms?: number;
+  cooldown_remaining_ms?: number;
+  probes?: number;
+  escalations?: number;
+  healthy?: boolean;
+}
+
+export interface ProviderHealth {
+  status: string;
+  successes?: number;
+  failures?: number;
+  consecutive_failures?: number;
+  success_rate?: number;
+  ewma_latency_ms?: number;
+  last_failure_at?: number;
+  last_success_at?: number;
+}
+
+export interface Provider {
+  id: string;
+  name: string;
+  kind: string;
+  public_model: string;
+  model: string;
+  litellm_model?: string | null;
+  api_base?: string | null;
+  api_key_env?: string | null;
+  priority: number;
+  weight: number;
+  enabled?: boolean;
+  timeout_seconds?: number | null;
+  input_price_per_mtok: number;
+  output_price_per_mtok: number;
+  context_window: number;
+  supports_streaming: boolean;
+  supports_tools: boolean;
+  base_latency_ms?: number;
+  health: ProviderHealth;
+  breaker: Breaker;
+  recent: { attempts: number; successes: number; failures: number; avg_latency_ms: number };
+  adapter_ready: boolean;
+}
+
+export interface RequestItem {
+  id: string;
+  status: string;
+  provider: string | null;
+  public_model: string;
+  model: string;
+  started_at: string;
+  latency_ms: number | null;
+  total_tokens: number | null;
+  cost_usd: number;
+  cost_source: string;
+  routing_outcome: string;
+  cache_hit: boolean;
+  streamed: boolean;
+  deferred: boolean;
+  failover_count: number;
+  retry_count: number;
+  error_class: string | null;
+  source: string;
+}
+export interface RequestDetail {
+  request: RequestItem & {
+    tenant_id: string;
+    api_key_id: string;
+    completed_at: string | null;
+    input_tokens: number | null;
+    output_tokens: number | null;
+    usage_estimated: boolean;
+    error_message: string | null;
+    request_preview: string;
+    response_preview: string;
+    request_hash: string | null;
+  };
+  events: {
+    seq: number;
+    attempt: number;
+    provider: string | null;
+    outcome: string;
+    error_class: string | null;
+    latency_ms: number | null;
+    chaos: boolean;
+    detail: Record<string, unknown> | null;
+    created_at: string;
+  }[];
+}
+
+export interface QueueJob {
+  id: string;
+  state: string;
+  attempts: number;
+  max_attempts: number;
+  created_at: string;
+  next_attempt_at: string;
+  completed_at: string | null;
+  last_error: string | null;
+  request_id: string | null;
+  idempotency_key: string | null;
+}
+export interface QueueView { depth: Record<string, number>; worker_running: boolean; items: QueueJob[] }
+
+export interface Costs {
+  window_minutes: number;
+  totals: {
+    requests: number;
+    estimated_cost_usd: number;
+    tokens: number;
+    cache_savings_usd: number;
+    provider_reported_usd: number;
+    gateway_estimated_usd: number;
+    unavailable_pricing_usd: number;
+  };
+  by_provider: { provider: string; requests: number; cost_usd: number; tokens: number }[];
+  by_model: { model: string; requests: number; cost_usd: number; tokens: number }[];
+  note: string;
+}
+
+export interface ErrorsView {
+  groups: { error_class: string; provider: string; count: number }[];
+  recent: {
+    id: string;
+    provider: string | null;
+    public_model: string;
+    error_class: string | null;
+    error_message: string;
+    started_at: string;
+    latency_ms: number | null;
+    retry_count: number;
+    failover_count: number;
+  }[];
+}
+
+export interface BreakersView {
+  breakers: Record<string, Breaker>;
+  transitions: {
+    provider: string;
+    from: string;
+    to: string;
+    reason: string;
+    request_id: string | null;
+    created_at: string;
+  }[];
+}
+
+export interface ChaosSpec {
+  provider: string;
+  mode: string;
+  rate: number;
+  latency_ms?: number;
+  remaining?: number;
+  expires_at?: number;
+  note?: string;
+}
+export interface ChaosView { enabled: boolean; active: Record<string, ChaosSpec>; note: string }
+
+export interface ConfigView {
+  app: Record<string, string | number | boolean>;
+  routing: Record<string, number>;
+  breaker: Record<string, number>;
+  cache: Record<string, number | boolean>;
+  queue: Record<string, number | boolean>;
+  features: Record<string, boolean>;
+  models: string[];
+  providers: Provider[];
+}
+
+export interface AuditView {
+  items: { id: string; actor: string; action: string; target: string; detail: Record<string, unknown>; created_at: string }[];
+}
+
+export interface HealthView {
+  status: string;
+  checks: { name: string; ok: boolean; detail: string }[];
+  tenants: number;
+  providers: number;
+  version: string;
+  generated_at: string;
+}
+
+export interface ChatResult {
+  id: string;
+  model: string;
+  choices: { message: { role: string; content: string }; finish_reason: string }[];
+  usage?: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+}
+
