@@ -1,0 +1,268 @@
+"""Application factory: middleware, routers, lifecycle and the compiled dashboard."""
+
+from __future__ import annotations
+
+import logging
+import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
+from pathlib import Path
+from uuid import uuid4
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import select, text
+
+from app.api import admin, chaos_api, gateway
+from app.bootstrap import bootstrap
+from app.config import get_settings
+from app.db import create_all, dispose_engine, get_engine, get_session_factory
+from app.errors import GatewayError, RateLimitExceeded
+from app.logging_setup import configure_logging, log_extra
+from app.metrics import render_metrics
+from app.queue_service import get_worker
+from app.redis_state import get_store
+from app.telemetry import configure_telemetry
+
+log = logging.getLogger(__name__)
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+async def _prepare_database() -> None:
+    """SQLite and test runs create tables directly; production relies on Alembic."""
+    settings = get_settings()
+    if settings.environment == "test" or settings.database_url.startswith("sqlite"):
+        await create_all()
+        return
+    async with get_engine().connect() as conn:
+        exists = await conn.scalar(text("SELECT to_regclass('providers')"))
+    if exists is None:
+        log.error("database schema is missing; run `alembic upgrade head` before starting the gateway")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    configure_logging()
+    log.info("gateway starting", extra=log_extra(environment=settings.environment, version=settings.version))
+    await _prepare_database()
+    await bootstrap()
+    worker = get_worker()
+    if settings.queue_enabled:
+        await worker.start()
+    app.state.started_at = time.time()
+    yield
+    await worker.stop()
+    with suppress(Exception):
+        await get_store().close()
+    await dispose_engine()
+    log.info("gateway stopped")
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title=settings.app_name,
+        version=settings.version,
+        description=(
+            "A self-healing, multi-provider LLM gateway with circuit breakers, bounded retries, "
+            "ordered failover, cost accounting and operator observability."
+        ),
+        lifespan=lifespan,
+        docs_url="/docs",
+        redoc_url=None,
+        openapi_url="/openapi.json",
+    )
+
+    @app.middleware("http")
+    async def request_context(request: Request, call_next):
+        request_id = request.headers.get("X-Request-Id") or str(uuid4())
+        request.state.request_id = request_id
+        started = time.perf_counter()
+        response = await call_next(request)
+        duration_ms = (time.perf_counter() - started) * 1000
+        response.headers["X-Request-Id"] = request_id
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Frame-Options"] = "DENY"
+        if request.url.path not in ("/metrics", "/healthz", "/readyz"):
+            log.info(
+                "http request",
+                extra={
+                    "request_id": request_id,
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status": response.status_code,
+                    "extra_fields": {"duration_ms": round(duration_ms, 2)},
+                },
+            )
+        return response
+
+    @app.middleware("http")
+    async def limit_body_size(request: Request, call_next):
+        if request.method in ("POST", "PUT", "PATCH"):
+            length = request.headers.get("content-length")
+            if length and length.isdigit() and int(length) > settings.max_request_bytes:
+                return JSONResponse(
+                    {
+                        "error": {
+                            "message": f"Request body exceeds the {settings.max_request_bytes} byte limit",
+                            "type": "payload_too_large",
+                            "code": "payload_too_large",
+                            "class": "bad_request",
+                            "retryable": False,
+                            "request_id": getattr(request.state, "request_id", None),
+                        }
+                    },
+                    status_code=413,
+                )
+        return await call_next(request)
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "X-API-Key",
+            "X-Admin-Key",
+            "X-Chaos-Key",
+            "Idempotency-Key",
+            "X-Request-Id",
+        ],
+        expose_headers=[
+            "X-Request-Id",
+            "X-Gateway-Provider",
+            "X-Gateway-Model",
+            "X-Gateway-Attempts",
+            "X-Gateway-Failovers",
+            "X-Gateway-Cache",
+            "X-Gateway-Cost-USD",
+            "X-Gateway-Cost-Source",
+            "X-RateLimit-Limit",
+            "X-RateLimit-Remaining",
+            "Idempotency-Replayed",
+            "X-Deferred-Status",
+        ],
+    )
+
+    @app.exception_handler(GatewayError)
+    async def gateway_error_handler(request: Request, exc: GatewayError) -> JSONResponse:
+        request_id = getattr(request.state, "request_id", None)
+        headers = {"X-Request-Id": request_id} if request_id else {}
+        if isinstance(exc, RateLimitExceeded):
+            headers["Retry-After"] = str(exc.retry_after)
+        return JSONResponse(exc.to_envelope(request_id), status_code=exc.status_code, headers=headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+        request_id = getattr(request.state, "request_id", None)
+        details = [
+            {
+                "location": list(error.get("loc", [])),
+                "message": error.get("msg", ""),
+                "type": error.get("type", ""),
+            }
+            for error in exc.errors()
+        ]
+        return JSONResponse(
+            {
+                "error": {
+                    "message": "Request validation failed",
+                    "type": "invalid_request",
+                    "code": "invalid_request",
+                    "class": "bad_request",
+                    "retryable": False,
+                    "request_id": request_id,
+                    "details": {"errors": details},
+                }
+            },
+            status_code=422,
+        )
+
+    @app.exception_handler(Exception)
+    async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
+        request_id = getattr(request.state, "request_id", None)
+        log.exception("unhandled gateway error", extra={"request_id": request_id})
+        return JSONResponse(
+            {
+                "error": {
+                    "message": "The gateway encountered an internal error",
+                    "type": "internal_error",
+                    "code": "internal_error",
+                    "class": "internal",
+                    "retryable": True,
+                    "request_id": request_id,
+                }
+            },
+            status_code=500,
+        )
+
+    app.include_router(gateway.router)
+    app.include_router(admin.router)
+    app.include_router(chaos_api.router)
+
+    @app.get("/", include_in_schema=False)
+    async def root() -> dict[str, object]:
+        return {
+            "name": settings.app_name,
+            "version": settings.version,
+            "environment": settings.environment,
+            "docs": "/docs",
+            "dashboard": "/dashboard",
+            "health": "/healthz",
+            "metrics": "/metrics",
+        }
+
+    @app.get("/healthz", tags=["operations"])
+    async def healthz() -> dict[str, str]:
+        return {"status": "ok", "version": settings.version}
+
+    @app.get("/readyz", tags=["operations"])
+    async def readyz() -> JSONResponse:
+        checks: dict[str, bool] = {}
+        try:
+            async with get_session_factory()() as session:
+                await session.execute(select(1))
+            checks["database"] = True
+        except Exception:
+            checks["database"] = False
+        try:
+            checks["redis"] = await get_store().ping()
+        except Exception:
+            checks["redis"] = False
+        checks["worker"] = get_worker().running or not settings.queue_enabled
+        ready = all(checks.values())
+        return JSONResponse(
+            {"status": "ready" if ready else "degraded", "checks": checks},
+            status_code=200 if ready else 503,
+        )
+
+    @app.get("/metrics", tags=["operations"])
+    async def metrics() -> Response:
+        body, content_type = render_metrics()
+        return Response(content=body, media_type=content_type)
+
+    if (STATIC_DIR / "index.html").exists():
+        assets = STATIC_DIR / "assets"
+        if assets.is_dir():
+            app.mount("/dashboard/assets", StaticFiles(directory=assets), name="dashboard-assets")
+
+        @app.get("/dashboard", include_in_schema=False)
+        @app.get("/dashboard/{path:path}", include_in_schema=False)
+        async def dashboard(path: str = "") -> Response:
+            candidate = (STATIC_DIR / path).resolve()
+            if path and candidate.is_file() and STATIC_DIR.resolve() in candidate.parents:
+                return FileResponse(candidate)
+            return FileResponse(STATIC_DIR / "index.html")
+
+    configure_telemetry(app)
+    return app
+
+
+app = create_app()
