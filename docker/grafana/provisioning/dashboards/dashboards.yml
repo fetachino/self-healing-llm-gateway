@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: Gateway dashboards
+    orgId: 1
+    folder: "Self-Healing LLM Gateway"
+    type: file
+    disableDeletion: true
+    editable: false
+    options:
+      path: /var/lib/grafana/dashboards
