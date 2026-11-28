@@ -1,0 +1,100 @@
+{
+  "generated_at": "2026-11-28T21:45:42.863372+00:00",
+  "environment": {
+    "base_url": "http://127.0.0.1:8000",
+    "providers": "mock-primary (priority 10, 90 ms), mock-secondary (20, 140 ms), mock-tertiary (30, 210 ms)",
+    "storage": "PostgreSQL 16 + Redis 7 (local Docker)",
+    "server": "Uvicorn, async SQLAlchemy, single process",
+    "rate_limit": "raised to 100000 rpm for load generation",
+    "python": "3.12.10"
+  },
+  "notes": "Client-side latency includes HTTP overhead. Mock providers emulate upstream latency deterministically.",
+  "scenarios": [
+    {
+      "scenario": "normal",
+      "requests": 120,
+      "concurrency": 16,
+      "wall_seconds": 1.82,
+      "throughput_rps": 65.88,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 120
+      },
+      "latency_ms": {
+        "p50": 224.94,
+        "p95": 376.55,
+        "p99": 409.14,
+        "mean": 233.05,
+        "max": 410.65
+      },
+      "providers": {
+        "mock-primary": 120
+      },
+      "requests_with_failover": 0,
+      "cache_hits": 0,
+      "errors": []
+    },
+    {
+      "scenario": "degraded",
+      "requests": 120,
+      "concurrency": 16,
+      "wall_seconds": 1.98,
+      "throughput_rps": 60.53,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 120
+      },
+      "latency_ms": {
+        "p50": 215.5,
+        "p95": 462.31,
+        "p99": 619.23,
+        "mean": 249.97,
+        "max": 655.67
+      },
+      "providers": {
+        "mock-secondary": 111,
+        "mock-primary": 9
+      },
+      "requests_with_failover": 7,
+      "cache_hits": 0,
+      "errors": []
+    },
+    {
+      "scenario": "failover",
+      "requests": 80,
+      "concurrency": 16,
+      "wall_seconds": 1.23,
+      "throughput_rps": 64.94,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 80
+      },
+      "latency_ms": {
+        "p50": 198.35,
+        "p95": 425.61,
+        "p99": 427.77,
+        "mean": 228.53,
+        "max": 434.01
+      },
+      "providers": {
+        "mock-secondary": 80
+      },
+      "requests_with_failover": 0,
+      "cache_hits": 0,
+      "errors": []
+    },
+    {
+      "scenario": "cache",
+      "requests": 40,
+      "concurrency": 1,
+      "wall_seconds": 1.37,
+      "throughput_rps": 29.29,
+      "cache_hits": 39,
+      "latency_ms": {
+        "p50": 32.76,
+        "p95": 46.68,
+        "mean": 34.12
+      }
+    }
+  ]
+}
