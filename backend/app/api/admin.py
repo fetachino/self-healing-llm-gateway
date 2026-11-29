@@ -70,6 +70,17 @@ def percentile(values: list[float], fraction: float) -> float:
     return float(ordered[low] + (ordered[high] - ordered[low]) * (position - low))
 
 
+def _combined_cost(row: RequestRecord) -> float:
+    """Billable winner plus hedge cost; a cache hit has no upstream charge."""
+    if row.cache_hit:
+        return 0.0
+    return float(row.cost_usd or 0.0) + float(row.hedge_cost_usd or 0.0)
+
+
+def _combined_tokens(row: RequestRecord) -> int:
+    return int(row.total_tokens or 0) + int(row.hedge_total_tokens or 0)
+
+
 def _latency_stats(values: list[float]) -> dict[str, float]:
     if not values:
         return {"avg_ms": 0.0, "p50_ms": 0.0, "p95_ms": 0.0, "p99_ms": 0.0, "max_ms": 0.0}
@@ -125,6 +136,16 @@ async def overview(
         if not row.cache_hit:
             providers[key]["cost_usd"] += float(row.cost_usd or 0.0)
         providers[key]["tokens"] += int(row.total_tokens or 0)
+        if row.hedge_provider:
+            # A hedge is a second upstream call. Attribute its cost and tokens to
+            # the provider that served it, and count it as a provider call even
+            # when that provider lost the race.
+            hedge_key = row.hedge_provider
+            if hedge_key != key:
+                providers[hedge_key]["requests"] += 1
+            if not row.cache_hit:
+                providers[hedge_key]["cost_usd"] += float(row.hedge_cost_usd or 0.0)
+            providers[hedge_key]["tokens"] += int(row.hedge_total_tokens or 0)
     for entry in providers.values():
         entry["cost_usd"] = round(entry["cost_usd"], 6)
     queue = await queue_depth(session)
@@ -141,9 +162,9 @@ async def overview(
             "cache_hit_rate": round(len(cache_hits) / total, 4) if total else 0.0,
             "failovers": sum(int(row.failover_count or 0) for row in live),
             "retries": sum(int(row.retry_count or 0) for row in live),
-            "tokens": sum(int(row.total_tokens or 0) for row in live),
+            "tokens": sum(_combined_tokens(row) for row in live),
             "billable_requests": len(billable),
-            "estimated_cost_usd": round(sum(float(row.cost_usd or 0.0) for row in billable), 6),
+            "estimated_cost_usd": round(sum(_combined_cost(row) for row in billable), 6),
             "estimated_savings_usd": round(sum(float(row.cost_usd or 0.0) for row in cache_hits), 6),
         },
         "latency": _latency_stats(latencies),
@@ -200,9 +221,9 @@ async def timeseries(
             continue
         bucket["requests"] += 1
         bucket["errors"] += 1 if row.status == "error" else 0
-        bucket["tokens"] += int(row.total_tokens or 0)
+        bucket["tokens"] += _combined_tokens(row)
         if not row.cache_hit:
-            bucket["cost"] += float(row.cost_usd or 0.0)
+            bucket["cost"] += _combined_cost(row)
         if row.latency_ms is not None:
             bucket["latencies"].append(float(row.latency_ms))
     series = []
@@ -559,6 +580,8 @@ async def request_detail(request_id: str, session: AsyncSession = Depends(get_se
             "usage_estimated": row.usage_estimated,
             "cost_usd": row.cost_usd,
             "cost_source": row.cost_source,
+            "billable_cost_usd": round(_combined_cost(row), 8),
+            "billable_tokens": 0 if row.cache_hit else _combined_tokens(row),
             "hedge_provider": row.hedge_provider,
             "hedge_outcome": row.hedge_outcome,
             "hedge_latency_ms": row.hedge_latency_ms,
@@ -684,15 +707,16 @@ async def costs(
     by_source: dict[str, float] = defaultdict(float)
     for row in rows:
         cost = float(row.cost_usd or 0.0)
+        hedge_cost = float(row.hedge_cost_usd or 0.0)
+        hedge_tokens = int(row.hedge_total_tokens or 0)
         values = {
             "requests": 1,
-            "tokens": int(row.total_tokens or 0),
-            "cost_usd": 0.0 if row.cache_hit else cost,
+            "tokens": int(row.total_tokens or 0) + hedge_tokens,
+            "cost_usd": 0.0 if row.cache_hit else cost + hedge_cost,
             "cache_savings_usd": cost if row.cache_hit else 0.0,
             "errors": 1 if row.status == "error" else 0,
         }
         for target in (
-            by_provider[row.provider or "none"],
             by_model[row.public_model or "unknown"],
             by_tenant[tenant_names.get(row.tenant_id, row.tenant_id)],
             by_feature[row.feature or "default"],
@@ -700,8 +724,27 @@ async def costs(
         ):
             for key, value in values.items():
                 target[key] += value
+        provider_name = row.provider or "none"
+        provider_values = {
+            "requests": 1,
+            "tokens": int(row.total_tokens or 0),
+            "cost_usd": 0.0 if row.cache_hit else cost,
+            "cache_savings_usd": cost if row.cache_hit else 0.0,
+            "errors": 1 if row.status == "error" else 0,
+        }
+        for key, value in provider_values.items():
+            by_provider[provider_name][key] += value
+        if row.hedge_provider:
+            hedge_provider = row.hedge_provider
+            if hedge_provider != provider_name:
+                by_provider[hedge_provider]["requests"] += 1
+            by_provider[hedge_provider]["tokens"] += hedge_tokens
+            if not row.cache_hit:
+                by_provider[hedge_provider]["cost_usd"] += hedge_cost
         if not row.cache_hit:
             by_source[row.cost_source] += cost
+            if hedge_cost:
+                by_source[row.hedge_cost_source or "unavailable"] += hedge_cost
     billable = [row for row in rows if not row.cache_hit]
 
     def grouped(data: dict[str, dict[str, Any]], key: str) -> list[dict[str, Any]]:
@@ -732,8 +775,8 @@ async def costs(
         "totals": {
             "requests": len(rows),
             "billable_requests": len(billable),
-            "estimated_cost_usd": round(sum(float(row.cost_usd or 0.0) for row in billable), 6),
-            "tokens": sum(int(row.total_tokens or 0) for row in rows),
+            "estimated_cost_usd": round(sum(_combined_cost(row) for row in billable), 6),
+            "tokens": sum(_combined_tokens(row) for row in rows),
             "cache_savings_usd": round(sum(float(row.cost_usd or 0.0) for row in rows if row.cache_hit), 6),
             "provider_reported_usd": round(by_source.get("provider_reported", 0.0), 6),
             "gateway_estimated_usd": round(by_source.get("gateway_estimate", 0.0), 6),
@@ -745,8 +788,9 @@ async def costs(
         "by_feature": grouped(by_feature, "feature"),
         "by_request_class": grouped(by_class, "request_class"),
         "note": (
-            "Billable cost excludes cache hits; cache_savings_usd is the avoided cost. "
-            "Costs are gateway estimates unless cost_source is provider_reported. Not billing data."
+            "Billable cost excludes cache hits and includes any billable hedge call; "
+            "cache_savings_usd is the avoided cost. Costs are gateway estimates unless "
+            "cost_source is provider_reported. Not billing data."
         ),
     }
 

@@ -37,7 +37,8 @@ DEFAULT_REQUEST_CLASSES: list[dict[str, Any]] = [
         "description": "Latency-first; hedging can be enabled explicitly for this class.",
         "max_attempts": 2,
         "preferences": [],
-        "hedging": {"enabled": False, "delay_ms": 250},
+        "hedge_enabled": False,
+        "hedge_delay_ms": 250,
     },
     {
         "name": "batch",

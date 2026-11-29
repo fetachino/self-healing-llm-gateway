@@ -7,13 +7,14 @@ import json
 import pytest
 from app.config import get_settings
 from app.db import get_session_factory
-from app.models import RequestClass
+from app.models import RequestClass, RequestRecord, Tenant, utcnow
 from app.routing.class_config import (
     RequestClassConfigError,
     bootstrap_request_classes,
+    ensure_default_request_classes,
 )
 from app.routing.classes import invalidate_class_cache, load_request_classes
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from tests.conftest import ADMIN_HEADERS, AUTH_HEADERS, CHAOS_HEADERS
 
@@ -40,6 +41,87 @@ def _class_body(*, hedge: bool, delay: int = 20, max_attempts: int = 2) -> dict:
         "hedge_enabled": hedge,
         "hedge_delay_ms": delay,
     }
+
+
+async def test_default_classes_bootstrap_without_demo_seed(client) -> None:
+    async with get_session_factory()() as session:
+        await session.execute(delete(RequestClass))
+        await session.commit()
+        created = await ensure_default_request_classes(session)
+    assert created == 6
+    async with get_session_factory()() as session:
+        row = await session.get(RequestClass, "interactive")
+        assert row is not None
+        assert row.hedge_enabled is False
+        assert row.hedge_delay_ms == 250
+        names = set((await session.execute(select(RequestClass.name))).scalars().all())
+        assert names == {
+            "default",
+            "standard",
+            "interactive",
+            "batch",
+            "high_reliability",
+            "cost_sensitive",
+        }
+
+
+async def test_cost_views_include_billable_hedge_call(client) -> None:
+    async with get_session_factory()() as session:
+        tenant = (await session.execute(select(Tenant).limit(1))).scalar_one()
+        session.add(
+            RequestRecord(
+                id="hedge-cost-test",
+                tenant_id=tenant.id,
+                provider="mock-secondary",
+                feature="hedge-cost-feature",
+                request_class="interactive",
+                public_model="smart-chat",
+                model="smart-chat",
+                status="success",
+                completed_at=utcnow(),
+                input_tokens=20,
+                output_tokens=10,
+                total_tokens=30,
+                cost_usd=0.10,
+                cost_source="gateway_estimate",
+                hedge_provider="mock-primary",
+                hedge_outcome="success",
+                hedge_cost_usd=0.20,
+                hedge_input_tokens=12,
+                hedge_output_tokens=8,
+                hedge_total_tokens=20,
+                hedge_cost_source="gateway_estimate",
+                routing_outcome="hedged",
+                source="live",
+            )
+        )
+        await session.commit()
+
+    costs = (await client.get("/api/admin/costs?window_minutes=60", headers=ADMIN_HEADERS)).json()
+    assert costs["totals"]["estimated_cost_usd"] == pytest.approx(0.30)
+    assert costs["totals"]["tokens"] == 50
+    feature = next(item for item in costs["by_feature"] if item["feature"] == "hedge-cost-feature")
+    assert feature["cost_usd"] == pytest.approx(0.30)
+    assert feature["tokens"] == 50
+    providers = {item["provider"]: item for item in costs["by_provider"]}
+    assert providers["mock-secondary"]["requests"] == 1
+    assert providers["mock-secondary"]["cost_usd"] == pytest.approx(0.10)
+    assert providers["mock-secondary"]["tokens"] == 30
+    assert providers["mock-primary"]["requests"] == 1
+    assert providers["mock-primary"]["cost_usd"] == pytest.approx(0.20)
+    assert providers["mock-primary"]["tokens"] == 20
+
+    overview = (await client.get("/api/admin/overview?window_minutes=60", headers=ADMIN_HEADERS)).json()
+    assert overview["totals"]["estimated_cost_usd"] == pytest.approx(0.30)
+    assert overview["totals"]["tokens"] == 50
+    assert overview["providers"]["mock-primary"]["cost_usd"] == pytest.approx(0.20)
+    assert overview["providers"]["mock-primary"]["requests"] == 1
+
+    detail = (await client.get("/api/admin/requests/hedge-cost-test", headers=ADMIN_HEADERS)).json()[
+        "request"
+    ]
+    assert detail["billable_cost_usd"] == pytest.approx(0.30)
+    assert detail["billable_tokens"] == 50
 
 
 async def test_file_configuration_is_validated_persisted_and_restart_safe(client, tmp_path) -> None:

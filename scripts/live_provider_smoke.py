@@ -22,6 +22,7 @@ import json
 import os
 import time
 from dataclasses import dataclass
+from uuid import uuid4
 
 import httpx
 
@@ -89,7 +90,9 @@ def _select_case() -> LiveCase | None:
 
 
 def _ensure_class(client: httpx.Client, admin: dict[str, str], case: LiveCase) -> str:
-    name = f"live-smoke-{case.provider}"
+    # A unique name cannot clobber an operator class with the same purpose; the
+    # cleanup path can therefore always delete exactly the class it created.
+    name = f"live-smoke-{case.provider}-{uuid4().hex[:8]}"
     response = client.put(
         f"/api/admin/request-classes/{name}",
         headers=admin,

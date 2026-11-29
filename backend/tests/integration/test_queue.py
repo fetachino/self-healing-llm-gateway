@@ -225,6 +225,23 @@ async def test_enqueue_indexes_due_job_in_redis_and_claim_removes_it(client) -> 
         assert await store.queue_size(settings.queue_redis_key) == 0
 
 
+async def test_redis_claim_does_not_strand_other_due_jobs(client) -> None:
+    await get_worker().stop()
+    settings = get_settings()
+    async with get_session_factory()() as session:
+        tenant, _ = await _tenants(session)
+        first = await enqueue(session, _auth(tenant, "key-a"), _body("redis first"), idempotency_key=None)
+        second = await enqueue(session, _auth(tenant, "key-a"), _body("redis second"), idempotency_key=None)
+        store = get_store()
+        assert await store.queue_size(settings.queue_redis_key) == 2
+        claimed = await claim_next_job_redis(session, settings)
+        assert claimed is not None and claimed.id == first.id
+        assert await store.queue_size(settings.queue_redis_key) == 1
+        claimed = await claim_next_job_redis(session, settings)
+        assert claimed is not None and claimed.id == second.id
+        assert await store.queue_size(settings.queue_redis_key) == 0
+
+
 async def test_redis_outage_falls_back_to_postgres_durable_claim(client, monkeypatch) -> None:
     await get_worker().stop()
     settings = get_settings()

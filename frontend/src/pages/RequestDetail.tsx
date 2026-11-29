@@ -21,7 +21,7 @@ export function RequestDetailPage() {
       <PageHead
         eyebrow={`Request · ${request.id}`}
         title={request.status === "success" ? "Served successfully." : request.status === "error" ? "Request failed." : "Request in flight."}
-        description={`${request.public_model} routed to ${request.provider ?? "no provider"} · ${fmtMs(request.latency_ms)} · ${request.total_tokens?.toLocaleString() ?? 0} tokens`}
+        description={`${request.public_model} routed to ${request.provider ?? "no provider"} · ${fmtMs(request.latency_ms)} · ${(request.billable_tokens ?? request.total_tokens ?? 0).toLocaleString()} tokens`}
         actions={<Badge tone={request.status === "success" ? "success" : "error"}>{request.status}</Badge>}
       />
 
@@ -54,6 +54,14 @@ export function RequestDetailPage() {
             <dt>Total tokens</dt><dd className="mono">{request.total_tokens?.toLocaleString() ?? "—"}</dd>
             <dt>Usage basis</dt><dd>{request.usage_estimated ? "Estimated" : "Provider reported"}</dd>
             <dt>Cost</dt><dd className="mono">{fmtUsd(request.cost_usd, 6)} <span className="faint">({request.cost_source})</span></dd>
+            {request.hedge_provider ? (
+              <>
+                <dt>Hedge call</dt><dd className="mono">{request.hedge_provider} · {request.hedge_outcome ?? "unknown"}</dd>
+                <dt>Hedge tokens</dt><dd className="mono">{request.hedge_total_tokens?.toLocaleString() ?? 0}</dd>
+                <dt>Hedge cost</dt><dd className="mono">{fmtUsd(request.hedge_cost_usd ?? 0, 6)} <span className="faint">({request.hedge_cost_source ?? "unavailable"})</span></dd>
+                <dt>Billable total</dt><dd className="mono">{fmtUsd(request.billable_cost_usd ?? request.cost_usd, 6)} · {(request.billable_tokens ?? request.total_tokens ?? 0).toLocaleString()} tokens</dd>
+              </>
+            ) : null}
             <dt>Request hash</dt><dd className="mono small">{request.request_hash ?? "—"}</dd>
           </dl>
         </Panel>
@@ -67,7 +75,7 @@ export function RequestDetailPage() {
         {events.length ? (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>#</th><th>Provider</th><th>Outcome</th><th>Class</th><th className="num">Latency</th><th>Chaos</th><th>Detail</th><th>Time</th></tr></thead>
+              <thead><tr><th>#</th><th>Provider</th><th>Outcome</th><th>Class</th><th>Hedge</th><th className="num">Latency</th><th>Chaos</th><th>Detail</th><th>Time</th></tr></thead>
               <tbody>
                 {events.map((event) => (
                   <tr key={event.seq}>
@@ -75,6 +83,7 @@ export function RequestDetailPage() {
                     <td className="mono">{event.provider ?? "—"}</td>
                     <td><Badge tone={event.outcome === "success" ? "success" : "error"}>{event.outcome}</Badge></td>
                     <td className="mono small">{event.error_class ?? "—"}</td>
+                    <td>{event.is_hedge ? <Badge tone="warn">hedge</Badge> : <span className="faint">—</span>}</td>
                     <td className="num">{fmtMs(event.latency_ms)}</td>
                     <td>{event.chaos ? <Badge tone="warn">injected</Badge> : <span className="faint">—</span>}</td>
                     <td className="small muted" style={{ maxWidth: 360 }}><span className="truncate" title={JSON.stringify(event.detail)}>{event.detail ? JSON.stringify(event.detail) : "—"}</span></td>

@@ -794,7 +794,7 @@
           },
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT $__timeGroupAlias(r.completed_at, '1h'), t.name AS tenant, SUM(r.cost_usd) AS cost_usd FROM requests r JOIN tenants t ON t.id = r.tenant_id WHERE $__timeFilter(r.completed_at) AND r.status = 'success' AND r.cost_usd > 0 GROUP BY 1, 2 ORDER BY 1"
+          "rawSql": "SELECT $__timeGroupAlias(r.completed_at, '1h'), t.name AS tenant, SUM(r.cost_usd + r.hedge_cost_usd) AS cost_usd FROM requests r JOIN tenants t ON t.id = r.tenant_id WHERE $__timeFilter(r.completed_at) AND r.status = 'success' AND r.cache_hit = false AND (r.cost_usd + r.hedge_cost_usd) > 0 GROUP BY 1, 2 ORDER BY 1"
         }
       ],
       "options": {
@@ -847,7 +847,7 @@
           },
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT $__timeGroupAlias(r.completed_at, '1h'), COALESCE(NULLIF(r.feature, ''), 'default') AS feature, SUM(r.cost_usd) AS cost_usd FROM requests r WHERE $__timeFilter(r.completed_at) AND r.status = 'success' AND r.cost_usd > 0 GROUP BY 1, 2 ORDER BY 1"
+          "rawSql": "SELECT $__timeGroupAlias(r.completed_at, '1h'), COALESCE(NULLIF(r.feature, ''), 'default') AS feature, SUM(r.cost_usd + r.hedge_cost_usd) AS cost_usd FROM requests r WHERE $__timeFilter(r.completed_at) AND r.status = 'success' AND r.cache_hit = false AND (r.cost_usd + r.hedge_cost_usd) > 0 GROUP BY 1, 2 ORDER BY 1"
         }
       ],
       "options": {

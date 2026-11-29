@@ -178,7 +178,7 @@ curl -sS http://localhost:8000/v1/models -H "Authorization: Bearer $SHG_API_KEY"
 
 Tenant-scoped attribution for the last `window_minutes` (1–10080). Optional filters: `feature`, `request_class`, `model`, `status=success|error`.
 
-The response contains `totals` plus `by_feature`, `by_request_class`, `by_provider`, and `by_model` breakdowns, each with requests, tokens, billable `cost_usd`, and `cache_savings_usd`, plus recent rows for drill-down. Costs exclude cache hits from billable spend and show avoided cost separately.
+The response contains `totals` plus `by_feature`, `by_request_class`, `by_provider`, and `by_model` breakdowns, each with requests, tokens, billable `cost_usd`, and `cache_savings_usd`, plus recent rows for drill-down. Costs exclude cache hits from billable spend, include any successful hedge call, and show avoided cost separately.
 
 ```bash
 curl -sS "http://localhost:8000/v1/usage?window_minutes=60&feature=checkout" \
@@ -187,7 +187,7 @@ curl -sS "http://localhost:8000/v1/usage?window_minutes=60&feature=checkout" \
 
 ### `GET /v1/requests/{request_id}`
 
-Returns the caller's request record and ordered attempt trace. Useful when a client did not capture response headers.
+Returns the caller's request record and ordered attempt trace. Useful when a client did not capture response headers. The body includes `billable_cost_usd`, `billable_tokens`, and a `hedge` object when a second call ran.
 
 ```bash
 curl -sS http://localhost:8000/v1/requests/<request_id> -H "Authorization: Bearer $SHG_API_KEY"

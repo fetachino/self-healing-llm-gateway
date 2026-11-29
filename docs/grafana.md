@@ -57,17 +57,19 @@ Tenant cost per hour:
 ```sql
 SELECT $__timeGroupAlias(r.completed_at, '1h'),
        t.name AS tenant,
-       SUM(r.cost_usd) AS cost_usd
+       SUM(r.cost_usd + r.hedge_cost_usd) AS cost_usd
 FROM requests r
 JOIN tenants t ON t.id = r.tenant_id
 WHERE $__timeFilter(r.completed_at)
   AND r.status = 'success'
-  AND r.cost_usd > 0
+  AND r.cache_hit = false
+  AND (r.cost_usd + r.hedge_cost_usd) > 0
 GROUP BY 1, 2
 ORDER BY 1
 ```
 
-Feature cost per hour uses `COALESCE(NULLIF(r.feature, ''), 'default')`.
+Feature cost per hour uses `COALESCE(NULLIF(r.feature, ''), 'default')` and the
+same hedge-inclusive, cache-excluded predicate.
 These read the request ledger, not a synthetic series, so a feature appears
 only after a successful request with a cost. Requests with unknown/provider-
 unavailable pricing are not silently imputed into this chart.

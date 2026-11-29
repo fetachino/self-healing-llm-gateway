@@ -122,6 +122,14 @@ export interface RequestItem {
   total_tokens: number | null;
   cost_usd: number;
   cost_source: string;
+  billable_cost_usd?: number;
+  billable_tokens?: number;
+  hedge_provider?: string | null;
+  hedge_outcome?: string | null;
+  hedge_latency_ms?: number | null;
+  hedge_cost_usd?: number;
+  hedge_total_tokens?: number;
+  hedge_cost_source?: string | null;
   routing_outcome: string;
   cache_hit: boolean;
   streamed: boolean;
@@ -152,6 +160,7 @@ export interface RequestDetail {
     error_class: string | null;
     latency_ms: number | null;
     chaos: boolean;
+    is_hedge?: boolean;
     detail: Record<string, unknown> | null;
     created_at: string;
   }[];

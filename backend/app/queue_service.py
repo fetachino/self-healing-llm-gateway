@@ -336,7 +336,10 @@ async def claim_next_job_redis(session: AsyncSession, settings: Settings | None 
     """
     settings = settings or get_settings()
     try:
-        due_ids = await get_store().queue_pop_due(settings.queue_redis_key, time.time(), limit=10)
+        # Pop exactly one ID. The Lua script removes every ID it returns, so
+        # popping a batch and claiming only the first would strand the rest
+        # until the next reconciliation pass.
+        due_ids = await get_store().queue_pop_due(settings.queue_redis_key, time.time(), limit=1)
     except Exception:
         log.warning("Redis queue unavailable; falling back to PostgreSQL")
         return await claim_next_job(session, settings)
@@ -417,6 +420,7 @@ async def release_lease(session: AsyncSession, job_id: str, token: str, error: s
 
 
 def success_envelope(job_id: str, outcome: Any, created: int) -> dict[str, Any]:
+    hedge = outcome.hedge
     return {
         "id": job_id,
         "object": "chat.completion",
@@ -444,7 +448,31 @@ def success_envelope(job_id: str, outcome: Any, created: int) -> dict[str, Any]:
             "cache_hit": outcome.cache_hit,
             "deferred": True,
             "routing_outcome": outcome.routing_outcome,
+            "feature": outcome.feature,
+            "request_class": outcome.request_class,
+            "routing_reason": outcome.routing_reason,
             "cost": outcome.cost.to_dict(),
+            "hedge": (
+                {
+                    "provider": hedge.provider,
+                    "outcome": hedge.outcome,
+                    "latency_ms": round(hedge.latency_ms, 2),
+                    "usage": {
+                        "prompt_tokens": hedge.usage.input_tokens,
+                        "completion_tokens": hedge.usage.output_tokens,
+                        "total_tokens": hedge.usage.total_tokens,
+                    },
+                    "cost": hedge.cost.to_dict(),
+                }
+                if hedge is not None
+                else None
+            ),
+            "billable_cost_usd": 0.0
+            if outcome.cache_hit
+            else round(outcome.cost.usd + (hedge.cost.usd if hedge is not None else 0.0), 8),
+            "billable_tokens": 0
+            if outcome.cache_hit
+            else outcome.usage.total_tokens + (hedge.usage.total_tokens if hedge is not None else 0),
         },
     }
 

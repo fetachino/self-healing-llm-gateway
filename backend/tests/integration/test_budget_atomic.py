@@ -106,6 +106,34 @@ async def test_spend_is_read_from_postgres_after_redis_flush(client) -> None:
     assert exc_info.value.details["spent_usd"] == 1.4
 
 
+async def test_hedge_cost_consumes_budget(client) -> None:
+    async with get_session_factory()() as session:
+        tenant = Tenant(name="budget-hedge")
+        session.add(tenant)
+        await session.flush()
+        session.add(
+            RequestRecord(
+                tenant_id=tenant.id,
+                public_model="budget-test",
+                status="success",
+                started_at=utcnow(),
+                cost_usd=0.8,
+                cost_source="gateway_estimate",
+                hedge_cost_usd=0.6,
+                hedge_cost_source="gateway_estimate",
+            )
+        )
+        await session.commit()
+        tenant_id = tenant.id
+
+    async with get_session_factory()() as session:
+        fresh = await session.get(Tenant, tenant_id)
+        assert fresh is not None
+        with pytest.raises(BudgetExceeded) as exc_info:
+            await reserve_budget(session, _auth(fresh, daily=1.4), _body(max_tokens=1), [_deployment()])
+    assert exc_info.value.details["spent_usd"] == 1.4
+
+
 async def test_cache_hit_cost_does_not_consume_budget(client) -> None:
     async with get_session_factory()() as session:
         tenant = Tenant(name="budget-cache-hit")

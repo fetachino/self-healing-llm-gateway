@@ -106,6 +106,9 @@ Accounting:
 - The public response reports `gateway.hedge`, `gateway.billable_cost_usd`
   and `gateway.billable_tokens` as the combined values. The
   `X-Gateway-Cost-USD` header is also the combined total.
+- Admin cost/usage views, Prometheus cost and token counters, daily/monthly
+  budget spend, and the Grafana cost-per-hour panels include the hedge call.
+  Cache hits remain excluded from billable cost.
 
 Limits and warnings:
 

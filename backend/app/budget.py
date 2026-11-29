@@ -135,7 +135,12 @@ async def reserve_budget(
                 spent = float(
                     (
                         await session.execute(
-                            select(func.coalesce(func.sum(RequestRecord.cost_usd), 0.0)).where(
+                            select(
+                                func.coalesce(
+                                    func.sum(RequestRecord.cost_usd + RequestRecord.hedge_cost_usd),
+                                    0.0,
+                                )
+                            ).where(
                                 RequestRecord.tenant_id == auth.tenant_id,
                                 RequestRecord.started_at >= start,
                                 RequestRecord.cache_hit.is_(False),

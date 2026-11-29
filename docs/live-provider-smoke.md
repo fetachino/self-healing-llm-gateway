@@ -62,8 +62,9 @@ Optional settings:
   completion, and the final chunk carries usage plus gateway cost metadata.
   Streaming validates the body because provider-specific headers are not known
   when the HTTP response starts.
-- The original provider enabled state and previous class are restored even on
-  failure. No credential is printed or written.
+- The original provider enabled state is restored and the uniquely named
+  temporary class is deleted even on failure. No credential is printed or
+  written.
 
 ## Outcomes
 

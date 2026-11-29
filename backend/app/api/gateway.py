@@ -101,11 +101,12 @@ def build_response(outcome: GatewayOutcome, body: ChatCompletionRequest) -> dict
                 if outcome.hedge is not None
                 else None
             ),
-            "billable_cost_usd": round(
-                outcome.cost.usd + (outcome.hedge.cost.usd if outcome.hedge else 0.0), 8
-            ),
-            "billable_tokens": outcome.usage.total_tokens
-            + (outcome.hedge.usage.total_tokens if outcome.hedge else 0),
+            "billable_cost_usd": 0.0
+            if outcome.cache_hit
+            else round(outcome.cost.usd + (outcome.hedge.cost.usd if outcome.hedge else 0.0), 8),
+            "billable_tokens": 0
+            if outcome.cache_hit
+            else outcome.usage.total_tokens + (outcome.hedge.usage.total_tokens if outcome.hedge else 0),
         },
     }
 
@@ -459,6 +460,26 @@ async def request_status(
         "latency_ms": row.latency_ms,
         "total_tokens": row.total_tokens,
         "cost": CostBreakdown(float(row.cost_usd or 0.0), row.cost_source).to_dict(),  # type: ignore[arg-type]
+        "billable_cost_usd": 0.0
+        if row.cache_hit
+        else round(float(row.cost_usd or 0.0) + float(row.hedge_cost_usd or 0.0), 8),
+        "billable_tokens": 0
+        if row.cache_hit
+        else int(row.total_tokens or 0) + int(row.hedge_total_tokens or 0),
+        "hedge": (
+            {
+                "provider": row.hedge_provider,
+                "outcome": row.hedge_outcome,
+                "latency_ms": row.hedge_latency_ms,
+                "cost": CostBreakdown(
+                    float(row.hedge_cost_usd or 0.0),
+                    row.hedge_cost_source or "unavailable",  # type: ignore[arg-type]
+                ).to_dict(),
+                "tokens": int(row.hedge_total_tokens or 0),
+            }
+            if row.hedge_provider
+            else None
+        ),
         "routing_outcome": row.routing_outcome,
         "cache_hit": row.cache_hit,
         "streamed": row.streamed,
