@@ -1,39 +1,44 @@
 {
   "segments": [
     {
-      "id": "01-healthy",
-      "clock": "00:09",
-      "title": "Healthy preferred path"
+      "id": "01-home",
+      "clock": "00:13",
+      "title": "Healthy gateway at the operations overview"
     },
     {
       "id": "02-threshold",
-      "clock": "00:24",
+      "clock": "00:26",
       "title": "Controlled failure crosses the threshold"
     },
     {
       "id": "03-failover",
-      "clock": "00:34",
+      "clock": "00:39",
       "title": "Failover keeps requests available"
     },
     {
       "id": "04-half-open",
-      "clock": "00:48",
+      "clock": "00:52",
       "title": "Cooldown, then a single probe"
     },
     {
       "id": "05-closed",
-      "clock": "00:58",
+      "clock": "00:59",
       "title": "Successful probe closes the breaker"
     },
     {
       "id": "06-attribution",
-      "clock": "01:13",
+      "clock": "01:09",
       "title": "The ledger preserves attribution"
     },
     {
       "id": "07-metrics",
-      "clock": "01:28",
+      "clock": "01:18",
       "title": "Metrics and Grafana evidence"
+    },
+    {
+      "id": "08-return",
+      "clock": "01:27",
+      "title": "Normal service restored"
     }
   ],
   "requests": [
@@ -46,7 +51,7 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-      "ms": 750.1
+      "ms": 417.6
     },
     {
       "ok": true,
@@ -57,7 +62,7 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-      "ms": 668.1
+      "ms": 389.1
     },
     {
       "ok": true,
@@ -68,7 +73,7 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-      "ms": 776.8
+      "ms": 381.9
     },
     {
       "ok": true,
@@ -79,7 +84,271 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-      "ms": 676.5
+      "ms": 374.2
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 381.0
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 364.6
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 386.3
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 373.5
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 384.6
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 458.5
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 457.5
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 393.8
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 353.5
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 378.6
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 399.7
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 376.6
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 393.8
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 408.0
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 402.0
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 400.3
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 362.5
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 366.4
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 403.3
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 384.6
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 457.0
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 416.9
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 404.8
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 394.1
     },
     {
       "ok": true,
@@ -90,7 +359,7 @@
       "failovers": 1,
       "attempts": 2,
       "reason": "class=interactive; selected=mock-secondary; preference=2/3; candidate_rank=2; failover_count=1",
-      "ms": 921.0
+      "ms": 522.5
     },
     {
       "ok": true,
@@ -101,7 +370,7 @@
       "failovers": 1,
       "attempts": 2,
       "reason": "class=interactive; selected=mock-secondary; preference=2/3; candidate_rank=2; failover_count=1",
-      "ms": 893.7
+      "ms": 512.6
     },
     {
       "ok": true,
@@ -112,7 +381,7 @@
       "failovers": 1,
       "attempts": 2,
       "reason": "class=interactive; selected=mock-secondary; preference=2/3; candidate_rank=2; failover_count=1",
-      "ms": 900.7
+      "ms": 613.2
     },
     {
       "ok": true,
@@ -123,7 +392,7 @@
       "failovers": 1,
       "attempts": 2,
       "reason": "class=interactive; selected=mock-secondary; preference=2/3; candidate_rank=2; failover_count=1",
-      "ms": 839.9
+      "ms": 624.6
     },
     {
       "ok": true,
@@ -134,7 +403,7 @@
       "failovers": 1,
       "attempts": 2,
       "reason": "class=interactive; selected=mock-secondary; preference=2/3; candidate_rank=2; failover_count=1",
-      "ms": 850.4
+      "ms": 479.6
     },
     {
       "ok": true,
@@ -145,7 +414,51 @@
       "failovers": 1,
       "attempts": 2,
       "reason": "class=interactive; selected=mock-secondary; preference=2/3; candidate_rank=2; failover_count=1",
-      "ms": 835.2
+      "ms": 472.5
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-secondary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 1,
+      "attempts": 2,
+      "reason": "class=interactive; selected=mock-secondary; preference=2/3; candidate_rank=2; failover_count=1",
+      "ms": 491.0
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-secondary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 1,
+      "attempts": 2,
+      "reason": "class=interactive; selected=mock-secondary; preference=2/3; candidate_rank=2; failover_count=1",
+      "ms": 589.5
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-secondary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 1,
+      "attempts": 2,
+      "reason": "class=interactive; selected=mock-secondary; preference=2/3; candidate_rank=2; failover_count=1",
+      "ms": 508.2
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-secondary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 1,
+      "attempts": 2,
+      "reason": "class=interactive; selected=mock-secondary; preference=2/3; candidate_rank=2; failover_count=1",
+      "ms": 507.9
     },
     {
       "ok": true,
@@ -156,7 +469,7 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-secondary; preference=2/3; candidate_rank=2",
-      "ms": 775.6
+      "ms": 463.9
     },
     {
       "ok": true,
@@ -167,7 +480,7 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-secondary; preference=2/3; candidate_rank=2",
-      "ms": 839.9
+      "ms": 479.4
     },
     {
       "ok": true,
@@ -178,7 +491,7 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-      "ms": 746.1
+      "ms": 393.7
     },
     {
       "ok": true,
@@ -189,7 +502,7 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-      "ms": 731.4
+      "ms": 403.3
     },
     {
       "ok": true,
@@ -200,7 +513,7 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-      "ms": 725.5
+      "ms": 856.0
     },
     {
       "ok": true,
@@ -211,7 +524,7 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-      "ms": 749.5
+      "ms": 787.0
     },
     {
       "ok": true,
@@ -222,7 +535,7 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-      "ms": 661.7
+      "ms": 723.3
     },
     {
       "ok": true,
@@ -233,7 +546,7 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-      "ms": 727.0
+      "ms": 765.0
     },
     {
       "ok": true,
@@ -244,15 +557,572 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-      "ms": 714.5
+      "ms": 807.2
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 818.2
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 866.8
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 891.8
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 537.1
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 588.1
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 606.1
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 636.7
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 644.4
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 618.4
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 634.4
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 650.9
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 477.5
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 531.8
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 526.1
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 524.0
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 574.8
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 538.8
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 540.4
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 537.2
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 484.6
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 506.8
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 505.6
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 541.5
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 527.6
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 519.9
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 547.6
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 534.0
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 518.7
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 568.6
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 547.4
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 571.2
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 578.6
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 575.9
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 565.4
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 570.3
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 536.0
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 525.9
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 533.0
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 529.9
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 538.4
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 543.7
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 539.0
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 530.1
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 521.4
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 484.3
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 484.6
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 469.1
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 487.1
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 478.2
     }
   ],
   "interactions": [
     {
-      "label": "Refresh live breaker view",
+      "label": "Refresh overview",
       "clock": "00:01",
       "x": 1206,
       "y": 177
+    },
+    {
+      "label": "Open Breakers",
+      "clock": "00:11",
+      "x": 122,
+      "y": 251
+    },
+    {
+      "label": "Open Requests ledger",
+      "clock": "00:28",
+      "x": 122,
+      "y": 176
+    },
+    {
+      "label": "Open Breakers",
+      "clock": "00:39",
+      "x": 122,
+      "y": 251
     },
     {
       "label": "Open Requests",
@@ -261,25 +1131,37 @@
       "y": 176
     },
     {
-      "label": "Drill into recovery request",
+      "label": "Filter to secondary provider",
       "clock": "01:01",
+      "x": 679,
+      "y": 250
+    },
+    {
+      "label": "Drill into failover request",
+      "clock": "01:03",
       "x": 321,
       "y": 422
     },
     {
       "label": "Open Grafana time range",
-      "clock": "01:16",
+      "clock": "01:10",
       "x": 974,
       "y": 112
     },
     {
       "label": "Set Grafana window to one hour",
-      "clock": "01:17",
+      "clock": "01:11",
       "x": 989,
       "y": 308
+    },
+    {
+      "label": "Refresh recovered overview",
+      "clock": "01:19",
+      "x": 1206,
+      "y": 177
     }
   ],
-  "healthy_requests": [
+  "baseline_requests": [
     {
       "ok": true,
       "status": 200,
@@ -289,7 +1171,7 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-      "ms": 750.1
+      "ms": 417.6
     },
     {
       "ok": true,
@@ -300,7 +1182,7 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-      "ms": 668.1
+      "ms": 389.1
     },
     {
       "ok": true,
@@ -311,7 +1193,7 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-      "ms": 776.8
+      "ms": 381.9
     },
     {
       "ok": true,
@@ -322,7 +1204,271 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-      "ms": 676.5
+      "ms": 374.2
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 381.0
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 364.6
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 386.3
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 373.5
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 384.6
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 458.5
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 457.5
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 393.8
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 353.5
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 378.6
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 399.7
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 376.6
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 393.8
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 408.0
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 402.0
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 400.3
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 362.5
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 366.4
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 403.3
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 384.6
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 457.0
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 416.9
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 404.8
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "provider": "mock-primary",
+      "class": "interactive",
+      "feature": "recovery-drill",
+      "failovers": 0,
+      "attempts": 1,
+      "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
+      "ms": 394.1
     }
   ],
   "healthy": {
@@ -351,17 +1497,17 @@
       "status": "healthy",
       "success_rate": 1.0,
       "error_rate": 0.0,
-      "ewma_latency_ms": 91.44,
-      "p50_ms": 90.61,
-      "p95_ms": 94.16,
-      "p99_ms": 94.65,
-      "sample_count": 4,
+      "ewma_latency_ms": 0.0,
+      "p50_ms": 0.0,
+      "p95_ms": 0.0,
+      "p99_ms": 0.0,
+      "sample_count": 0,
       "sufficient_samples": false,
       "consecutive_failures": 0,
       "timeouts": 0,
       "rate_limits": 0,
       "error_classes": {},
-      "last_success_at": "2026-11-29T14:51:01.662000+00:00",
+      "last_success_at": null,
       "last_failure_at": null,
       "last_error_class": null,
       "breaker": {
@@ -385,24 +1531,24 @@
         "healthy": true
       },
       "raw": {
-        "successes": 4,
+        "successes": 0,
         "failures": 0,
         "timeouts": 0,
         "rate_limits": 0,
         "consecutive_failures": 0,
         "success_rate": 1.0,
         "error_rate": 0.0,
-        "ewma_latency_ms": 91.44,
-        "p50_ms": 90.61,
-        "p95_ms": 94.16,
-        "p99_ms": 94.65,
-        "sample_count": 4,
+        "ewma_latency_ms": 0.0,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "p99_ms": 0.0,
+        "sample_count": 0,
         "sufficient_samples": false,
         "min_samples": 10,
         "window_seconds": 300.0,
         "max_samples": 512,
         "error_classes": {},
-        "last_success_at": "2026-11-29T14:51:01.662000+00:00",
+        "last_success_at": null,
         "last_failure_at": null,
         "last_error_class": null,
         "redis_available": true,
@@ -420,7 +1566,7 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-secondary; preference=2/3; candidate_rank=2",
-      "ms": 775.6
+      "ms": 463.9
     },
     {
       "ok": true,
@@ -431,16 +1577,16 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-secondary; preference=2/3; candidate_rank=2",
-      "ms": 839.9
+      "ms": 479.4
     }
   ],
   "opened": {
     "breaker": {
       "provider": "mock-primary",
       "state": "open",
-      "failures_in_window": 6,
+      "failures_in_window": 10,
       "cooldown_ms": 8000,
-      "cooldown_remaining_ms": 7175,
+      "cooldown_remaining_ms": 7540,
       "escalations": 1,
       "probes": 0,
       "open_reason": "error_rate_threshold",
@@ -450,37 +1596,37 @@
       "error_rate_threshold": 0.5,
       "latency_p95_threshold_ms": 400.0,
       "min_observations": 10,
-      "opened_error_rate": 0.6,
-      "opened_p95_ms": 92.92,
+      "opened_error_rate": 1.0,
+      "opened_p95_ms": 0.25,
       "opened_samples": 10,
       "healthy": false
     },
     "health": {
       "provider": "mock-primary",
       "status": "unhealthy",
-      "success_rate": 0.4,
-      "error_rate": 0.6,
-      "ewma_latency_ms": 11.0,
-      "p50_ms": 0.29,
-      "p95_ms": 92.92,
-      "p99_ms": 94.4,
+      "success_rate": 0.0,
+      "error_rate": 1.0,
+      "ewma_latency_ms": 0.23,
+      "p50_ms": 0.23,
+      "p95_ms": 0.25,
+      "p99_ms": 0.25,
       "sample_count": 10,
       "sufficient_samples": true,
-      "consecutive_failures": 6,
+      "consecutive_failures": 10,
       "timeouts": 0,
       "rate_limits": 0,
       "error_classes": {
-        "server_error": 6
+        "server_error": 10
       },
-      "last_success_at": "2026-11-29T14:51:01.662000+00:00",
-      "last_failure_at": "2026-11-29T14:51:12.308000+00:00",
+      "last_success_at": null,
+      "last_failure_at": "2026-11-29T18:40:36.992000+00:00",
       "last_error_class": "server_error",
       "breaker": {
         "provider": "mock-primary",
         "state": "open",
-        "failures_in_window": 6,
+        "failures_in_window": 10,
         "cooldown_ms": 8000,
-        "cooldown_remaining_ms": 7175,
+        "cooldown_remaining_ms": 7540,
         "escalations": 1,
         "probes": 0,
         "open_reason": "error_rate_threshold",
@@ -490,45 +1636,45 @@
         "error_rate_threshold": 0.5,
         "latency_p95_threshold_ms": 400.0,
         "min_observations": 10,
-        "opened_error_rate": 0.6,
-        "opened_p95_ms": 92.92,
+        "opened_error_rate": 1.0,
+        "opened_p95_ms": 0.25,
         "opened_samples": 10,
         "healthy": false
       },
       "raw": {
-        "successes": 4,
-        "failures": 6,
+        "successes": 0,
+        "failures": 10,
         "timeouts": 0,
         "rate_limits": 0,
-        "consecutive_failures": 6,
-        "success_rate": 0.4,
-        "error_rate": 0.6,
-        "ewma_latency_ms": 11.0,
-        "p50_ms": 0.29,
-        "p95_ms": 92.92,
-        "p99_ms": 94.4,
+        "consecutive_failures": 10,
+        "success_rate": 0.0,
+        "error_rate": 1.0,
+        "ewma_latency_ms": 0.23,
+        "p50_ms": 0.23,
+        "p95_ms": 0.25,
+        "p99_ms": 0.25,
         "sample_count": 10,
         "sufficient_samples": true,
         "min_samples": 10,
         "window_seconds": 300.0,
         "max_samples": 512,
         "error_classes": {
-          "server_error": 6
+          "server_error": 10
         },
-        "last_success_at": "2026-11-29T14:51:01.662000+00:00",
-        "last_failure_at": "2026-11-29T14:51:12.308000+00:00",
+        "last_success_at": null,
+        "last_failure_at": "2026-11-29T18:40:36.992000+00:00",
         "last_error_class": "server_error",
         "redis_available": true,
         "provider": "mock-primary"
       }
     },
-    "requests": 6
+    "requests": 10
   },
   "probe_one": {
     "breaker": {
       "provider": "mock-primary",
       "state": "half_open",
-      "failures_in_window": 6,
+      "failures_in_window": 10,
       "cooldown_ms": 8000,
       "cooldown_remaining_ms": 0,
       "escalations": 1,
@@ -540,35 +1686,35 @@
       "error_rate_threshold": 0.5,
       "latency_p95_threshold_ms": 400.0,
       "min_observations": 10,
-      "opened_error_rate": 0.6,
-      "opened_p95_ms": 92.92,
+      "opened_error_rate": 1.0,
+      "opened_p95_ms": 0.25,
       "opened_samples": 10,
       "healthy": true
     },
     "health": {
       "provider": "mock-primary",
       "status": "recovering",
-      "success_rate": 0.4545,
-      "error_rate": 0.5455,
-      "ewma_latency_ms": 34.95,
-      "p50_ms": 0.3,
-      "p95_ms": 92.81,
-      "p99_ms": 94.38,
+      "success_rate": 0.0909,
+      "error_rate": 0.9091,
+      "ewma_latency_ms": 27.37,
+      "p50_ms": 0.23,
+      "p95_ms": 45.47,
+      "p99_ms": 81.66,
       "sample_count": 11,
       "sufficient_samples": true,
       "consecutive_failures": 0,
       "timeouts": 0,
       "rate_limits": 0,
       "error_classes": {
-        "server_error": 6
+        "server_error": 10
       },
-      "last_success_at": "2026-11-29T14:51:29.951000+00:00",
-      "last_failure_at": "2026-11-29T14:51:12.308000+00:00",
+      "last_success_at": "2026-11-29T18:40:55.444000+00:00",
+      "last_failure_at": "2026-11-29T18:40:36.992000+00:00",
       "last_error_class": "server_error",
       "breaker": {
         "provider": "mock-primary",
         "state": "half_open",
-        "failures_in_window": 6,
+        "failures_in_window": 10,
         "cooldown_ms": 8000,
         "cooldown_remaining_ms": 0,
         "escalations": 1,
@@ -580,33 +1726,33 @@
         "error_rate_threshold": 0.5,
         "latency_p95_threshold_ms": 400.0,
         "min_observations": 10,
-        "opened_error_rate": 0.6,
-        "opened_p95_ms": 92.92,
+        "opened_error_rate": 1.0,
+        "opened_p95_ms": 0.25,
         "opened_samples": 10,
         "healthy": true
       },
       "raw": {
-        "successes": 5,
-        "failures": 6,
+        "successes": 1,
+        "failures": 10,
         "timeouts": 0,
         "rate_limits": 0,
         "consecutive_failures": 0,
-        "success_rate": 0.4545,
-        "error_rate": 0.5455,
-        "ewma_latency_ms": 34.95,
-        "p50_ms": 0.3,
-        "p95_ms": 92.81,
-        "p99_ms": 94.38,
+        "success_rate": 0.0909,
+        "error_rate": 0.9091,
+        "ewma_latency_ms": 27.37,
+        "p50_ms": 0.23,
+        "p95_ms": 45.47,
+        "p99_ms": 81.66,
         "sample_count": 11,
         "sufficient_samples": true,
         "min_samples": 10,
         "window_seconds": 300.0,
         "max_samples": 512,
         "error_classes": {
-          "server_error": 6
+          "server_error": 10
         },
-        "last_success_at": "2026-11-29T14:51:29.951000+00:00",
-        "last_failure_at": "2026-11-29T14:51:12.308000+00:00",
+        "last_success_at": "2026-11-29T18:40:55.444000+00:00",
+        "last_failure_at": "2026-11-29T18:40:36.992000+00:00",
         "last_error_class": "server_error",
         "redis_available": true,
         "provider": "mock-primary"
@@ -621,7 +1767,7 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-      "ms": 746.1
+      "ms": 393.7
     }
   },
   "closed": {
@@ -717,7 +1863,7 @@
       "failovers": 0,
       "attempts": 1,
       "reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-      "ms": 731.4
+      "ms": 403.3
     }
   },
   "returned_providers": [
@@ -725,16 +1871,165 @@
     "mock-primary",
     "mock-primary",
     "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
+    "mock-primary",
     "mock-primary"
   ],
   "request_detail": {
-    "id": "558909b0-37fa-42a9-b218-e097f17ca6ad",
+    "id": "a6d676c3-f651-4773-93d4-8b48cd0330a4",
     "feature": "recovery-drill",
     "request_class": "interactive",
-    "provider": "mock-primary",
-    "routing_reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-    "failover_count": 0,
-    "retry_count": 0,
+    "provider": "mock-secondary",
+    "routing_reason": "class=interactive; selected=mock-secondary; preference=2/3; candidate_rank=2; failover_count=1",
+    "failover_count": 1,
+    "retry_count": 1,
     "cost_source": "gateway_estimate"
+  },
+  "final": {
+    "totals": {
+      "requests": 460,
+      "success": 460,
+      "errors": 0,
+      "in_flight_or_other": 0,
+      "success_rate": 1.0,
+      "cache_hits": 0,
+      "cache_hit_rate": 0.0,
+      "failovers": 79,
+      "retries": 79,
+      "tokens": 27988,
+      "billable_requests": 460,
+      "estimated_cost_usd": 0.013281,
+      "estimated_savings_usd": 0
+    },
+    "breaker": {
+      "provider": "mock-primary",
+      "state": "closed",
+      "failures_in_window": 0,
+      "cooldown_ms": 0,
+      "cooldown_remaining_ms": 0,
+      "escalations": 0,
+      "probes": 0,
+      "open_reason": null,
+      "probe_successes": 0,
+      "required_probes": 2,
+      "last_probe_result": "success",
+      "error_rate_threshold": 0.5,
+      "latency_p95_threshold_ms": 400.0,
+      "min_observations": 10,
+      "opened_error_rate": null,
+      "opened_p95_ms": null,
+      "opened_samples": null,
+      "healthy": true
+    },
+    "health": {
+      "provider": "mock-primary",
+      "status": "healthy",
+      "success_rate": 1.0,
+      "error_rate": 0.0,
+      "ewma_latency_ms": 90.44,
+      "p50_ms": 90.55,
+      "p95_ms": 92.55,
+      "p99_ms": 96.48,
+      "sample_count": 54,
+      "sufficient_samples": true,
+      "consecutive_failures": 0,
+      "timeouts": 0,
+      "rate_limits": 0,
+      "error_classes": {},
+      "last_success_at": "2026-11-29T18:41:10.683000+00:00",
+      "last_failure_at": null,
+      "last_error_class": null,
+      "breaker": {
+        "provider": "mock-primary",
+        "state": "closed",
+        "failures_in_window": 0,
+        "cooldown_ms": 0,
+        "cooldown_remaining_ms": 0,
+        "escalations": 0,
+        "probes": 0,
+        "open_reason": null,
+        "probe_successes": 0,
+        "required_probes": 2,
+        "last_probe_result": "success",
+        "error_rate_threshold": 0.5,
+        "latency_p95_threshold_ms": 400.0,
+        "min_observations": 10,
+        "opened_error_rate": null,
+        "opened_p95_ms": null,
+        "opened_samples": null,
+        "healthy": true
+      },
+      "raw": {
+        "successes": 54,
+        "failures": 0,
+        "timeouts": 0,
+        "rate_limits": 0,
+        "consecutive_failures": 0,
+        "success_rate": 1.0,
+        "error_rate": 0.0,
+        "ewma_latency_ms": 90.44,
+        "p50_ms": 90.55,
+        "p95_ms": 92.55,
+        "p99_ms": 96.48,
+        "sample_count": 54,
+        "sufficient_samples": true,
+        "min_samples": 10,
+        "window_seconds": 300.0,
+        "max_samples": 512,
+        "error_classes": {},
+        "last_success_at": "2026-11-29T18:41:10.683000+00:00",
+        "last_failure_at": null,
+        "last_error_class": null,
+        "redis_available": true,
+        "provider": "mock-primary"
+      }
+    }
   }
 }

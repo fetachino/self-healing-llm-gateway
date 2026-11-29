@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. The format follows Keep a Changelog; versions use semantic versioning.
 
+## [Unreleased]
+
+### Changed
+
+- README now opens with the actual operations homepage instead of the request ledger, followed by the primary recovery-drill poster, the recovery explanation, and six selected feature views before the architecture sections.
+- The primary recovery demo was rebuilt at 86.600 s (MP4) / 86.608 s (WebM). It opens on the homepage, shows a real 100% primary error injection, the breaker opening at 10 samples with reason `error_rate_threshold`, secondary failover, a half-open probe at 1/2, the closing probe, restored primary traffic, the failover trace, and Grafana evidence. The poster is the open-breaker frame, distinct from the homepage image.
+- The extended 5:18.588 walkthrough remains clearly labelled as supplementary.
+
+### Fixed
+
+- The recording pipeline now starts the drill from a fresh rolling-health window and covers the short browser black frame during route transitions with a still from the live UI, so no blank or loading frame is published.
+
 ## [1.2.0] - 2026-11-29
 
 ### Added
