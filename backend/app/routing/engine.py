@@ -39,7 +39,14 @@ from app.metrics import (
     UPSTREAM_ATTEMPTS,
 )
 from app.models import RequestRecord, RoutingEvent, utcnow
-from app.providers.base import Deployment, ProviderRequest, Usage, estimate_tokens, prompt_text
+from app.providers.base import (
+    CompletionResult,
+    Deployment,
+    ProviderRequest,
+    Usage,
+    estimate_tokens,
+    prompt_text,
+)
 from app.providers.litellm_provider import LiteLLMProvider
 from app.providers.mock import MOCK_PROVIDER
 from app.redis_state import StateStore, get_store
@@ -54,7 +61,7 @@ from app.routing.classes import (
 from app.routing.registry import load_deployments, select_candidates
 from app.schemas import ChatCompletionRequest
 from app.security import AuthContext
-from app.usage import CostBreakdown, estimate_cost, usage_from_dict, usage_to_dict
+from app.usage import CostBreakdown, CostSource, estimate_cost, usage_from_dict, usage_to_dict
 
 log = logging.getLogger(__name__)
 
@@ -69,7 +76,38 @@ class AttemptRecord:
     error_class: str | None = None
     latency_ms: float | None = None
     chaos: bool = False
+    is_hedge: bool = False
     detail: str | None = None
+
+
+@dataclass(slots=True)
+class HedgeRecord:
+    provider: str
+    outcome: str
+    latency_ms: float
+    error_class: str | None = None
+    usage: Usage = field(default_factory=lambda: Usage(0, 0, 0, True, None))
+    cost: CostBreakdown = field(default_factory=lambda: CostBreakdown(0.0, "unavailable"))
+    cancelled: bool = False
+
+
+def _combined_cost_source(primary: CostBreakdown, hedge: CostBreakdown | None) -> CostSource:
+    if hedge is None or hedge.usd <= 0:
+        return primary.source
+    if "gateway_estimate" in (primary.source, hedge.source):
+        return "gateway_estimate"
+    if "provider_reported" in (primary.source, hedge.source):
+        return "provider_reported"
+    return "unavailable"
+
+
+@dataclass(slots=True)
+class _CallResult:
+    deployment: Deployment
+    result: CompletionResult | None
+    error: GatewayError | None
+    latency_ms: float
+    chaos: bool
 
 
 @dataclass(slots=True)
@@ -91,6 +129,7 @@ class GatewayOutcome:
     feature: str = "default"
     request_class: str = "default"
     routing_reason: str | None = None
+    hedge: HedgeRecord | None = None
     created_at: datetime = field(default_factory=utcnow)
 
 
@@ -192,7 +231,30 @@ class Router:
             if class_policy.max_attempts is not None:
                 max_attempts = max(1, min(max_attempts, class_policy.max_attempts))
 
-            while attempts < max_attempts:
+            if class_policy.hedge_enabled and not body.stream and len(candidates) >= 2:
+                hedged, hedge_records, hedge_error, hedge_calls = await self._try_hedged(
+                    session,
+                    auth=auth,
+                    body=body,
+                    candidates=candidates,
+                    class_policy=class_policy,
+                    request_id=request_id,
+                    started=started,
+                    started_at=started_at,
+                )
+                attempt_records.extend(hedge_records)
+                attempts = hedge_calls
+                if hedged is not None:
+                    outcome = hedged
+                    if hedged.provider != candidates[0].name:
+                        failover_count = 1
+                        FAILOVERS.labels(from_provider=candidates[0].name, to_provider=hedged.provider).inc()
+                elif hedge_error is not None:
+                    last_error = hedge_error
+                    previous_provider = hedge_records[-1].provider if hedge_records else None
+                    candidate_index = min(2, len(candidates) - 1)
+
+            while outcome is None and attempts < max_attempts:
                 chosen: Deployment | None = None
                 for offset in range(len(candidates)):
                     deployment = candidates[(candidate_index + offset) % len(candidates)]
@@ -579,6 +641,306 @@ class Router:
             created_at=started_at,
         )
 
+    async def _call_provider(
+        self, deployment: Deployment, body: ChatCompletionRequest, request_id: str
+    ) -> _CallResult:
+        attempt_started = time.perf_counter()
+        effect = await self.chaos.draw(deployment.name)
+        error: GatewayError | None = None
+        result: CompletionResult | None = None
+        try:
+            if effect is not None:
+                await self.chaos.apply(deployment.name, effect)
+            adapter = ADAPTERS.get(deployment.kind)
+            if adapter is None:
+                raise GatewayError(
+                    f"Unsupported provider kind {deployment.kind!r}",
+                    code="misconfigured_provider",
+                    status_code=503,
+                    error_class=ErrorClass.BAD_REQUEST,
+                )
+            result = await adapter.complete(deployment, self.build_provider_request(deployment, body))
+        except GatewayError as exc:
+            error = exc
+        except Exception as exc:
+            error = self._wrap_exception(deployment, exc)
+        return _CallResult(
+            deployment=deployment,
+            result=result,
+            error=error,
+            latency_ms=(time.perf_counter() - attempt_started) * 1000,
+            chaos=effect is not None,
+        )
+
+    async def _record_hedge_call(self, call: _CallResult, attempt: int, *, is_hedge: bool) -> AttemptRecord:
+        deployment = call.deployment
+        if call.result is not None and call.error is None:
+            health = await self._record_health(
+                deployment, ok=True, latency_ms=call.latency_ms, error_class=None
+            )
+            await self.breaker.record_success(
+                deployment.name,
+                request_id=None,
+                health=health,
+                policy=policy_for(deployment),
+            )
+            UPSTREAM_ATTEMPTS.labels(provider=deployment.name, outcome="success", error_class="").inc()
+            PROVIDER_LATENCY.labels(provider=deployment.name, outcome="success").observe(
+                call.latency_ms / 1000
+            )
+            return AttemptRecord(
+                provider=deployment.name,
+                attempt=attempt,
+                outcome="success",
+                latency_ms=round(call.latency_ms, 2),
+                chaos=call.chaos,
+                is_hedge=is_hedge,
+            )
+        error = call.error or self._wrap_exception(deployment, RuntimeError("provider returned no result"))
+        health = await self._record_health(
+            deployment, ok=False, latency_ms=call.latency_ms, error_class=str(error.error_class)
+        )
+        if error.error_class not in TERMINAL_CLASSES:
+            await self.breaker.record_failure(
+                deployment.name,
+                error_class=str(error.error_class),
+                request_id=None,
+                health=health,
+                policy=policy_for(deployment),
+            )
+        PROVIDER_LATENCY.labels(provider=deployment.name, outcome="error").observe(call.latency_ms / 1000)
+        PROVIDER_ERRORS.labels(provider=deployment.name, error_class=str(error.error_class)).inc()
+        UPSTREAM_ATTEMPTS.labels(
+            provider=deployment.name, outcome="error", error_class=str(error.error_class)
+        ).inc()
+        return AttemptRecord(
+            provider=deployment.name,
+            attempt=attempt,
+            outcome="error",
+            error_class=str(error.error_class),
+            latency_ms=round(call.latency_ms, 2),
+            chaos=call.chaos,
+            is_hedge=is_hedge,
+            detail=redact(error.message)[:300],
+        )
+
+    def _result_usage(self, body: ChatCompletionRequest, result: CompletionResult) -> Usage:
+        if result.usage.total_tokens > 0:
+            return result.usage
+        prompt = prompt_text([message.model_dump(exclude_none=True) for message in body.messages])
+        input_tokens = estimate_tokens(prompt)
+        output_tokens = estimate_tokens(result.content or "")
+        return Usage(
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            total_tokens=input_tokens + output_tokens,
+            estimated=True,
+        )
+
+    def _hedge_outcome(
+        self,
+        *,
+        body: ChatCompletionRequest,
+        winner: _CallResult,
+        loser: _CallResult | None,
+        loser_cancelled: bool,
+        request_id: str,
+        started: float,
+        started_at: datetime,
+        class_policy: RoutingClassPolicy,
+        candidates: list[Deployment],
+        winner_was_secondary: bool,
+        attempts: int,
+    ) -> GatewayOutcome:
+        assert winner.result is not None
+        usage = self._result_usage(body, winner.result)
+        cost = estimate_cost(winner.deployment, usage)
+        hedge: HedgeRecord | None = None
+        if loser is not None:
+            if loser_cancelled:
+                hedge = HedgeRecord(
+                    provider=loser.deployment.name,
+                    outcome="cancelled",
+                    latency_ms=round(loser.latency_ms, 2),
+                    cancelled=True,
+                )
+            elif loser.result is not None and loser.error is None:
+                loser_usage = self._result_usage(body, loser.result)
+                hedge = HedgeRecord(
+                    provider=loser.deployment.name,
+                    outcome="success",
+                    latency_ms=round(loser.latency_ms, 2),
+                    usage=loser_usage,
+                    cost=estimate_cost(loser.deployment, loser_usage),
+                )
+            else:
+                error = loser.error or self._wrap_exception(
+                    loser.deployment, RuntimeError("provider returned no result")
+                )
+                hedge = HedgeRecord(
+                    provider=loser.deployment.name,
+                    outcome="error",
+                    latency_ms=round(loser.latency_ms, 2),
+                    error_class=str(error.error_class),
+                )
+        reason = self._selection_reason(
+            winner.deployment, candidates, class_policy, 1 if winner_was_secondary else 0
+        )
+        if loser is not None:
+            outcome_name = hedge.outcome if hedge else "unknown"
+            reason += f"; hedge={outcome_name}; delay_ms={class_policy.hedge_delay_ms}"
+        return GatewayOutcome(
+            request_id=request_id,
+            provider=winner.deployment.name,
+            model=body.model,
+            served_model=winner.result.model,
+            content=winner.result.content,
+            finish_reason=winner.result.finish_reason,
+            usage=usage,
+            cost=cost,
+            cache_hit=False,
+            attempts=attempts,
+            failovers=1 if winner_was_secondary else 0,
+            latency_ms=(time.perf_counter() - started) * 1000,
+            tool_calls=winner.result.tool_calls,
+            routing_outcome="hedged" if loser is not None else self._routing_outcome(0),
+            feature=body.feature,
+            request_class=class_policy.name,
+            routing_reason=reason,
+            hedge=hedge,
+            created_at=started_at,
+        )
+
+    async def _try_hedged(
+        self,
+        session: AsyncSession,
+        *,
+        auth: AuthContext,
+        body: ChatCompletionRequest,
+        candidates: list[Deployment],
+        class_policy: RoutingClassPolicy,
+        request_id: str,
+        started: float,
+        started_at: datetime,
+    ) -> tuple[GatewayOutcome | None, list[AttemptRecord], GatewayError | None, int]:
+        # Only the first two permitted candidates participate. The class config
+        # decides whether this is enabled; there is no per-request bypass.
+        permitted: list[Deployment] = []
+        for deployment in candidates[:2]:
+            permit = await self.breaker.permit(deployment.name, policy=policy_for(deployment))
+            if permit.allowed:
+                permitted.append(deployment)
+        if len(permitted) < 2:
+            return None, [], None, 0
+        primary, secondary = permitted
+        primary_task = asyncio.create_task(self._call_provider(primary, body, request_id))
+        delay_s = class_policy.hedge_delay_ms / 1000
+        await asyncio.wait({primary_task}, timeout=delay_s)
+        primary_call = primary_task.result() if primary_task.done() else None
+        if primary_call is not None and primary_call.error is None:
+            record = await self._record_hedge_call(primary_call, 1, is_hedge=False)
+            return (
+                self._hedge_outcome(
+                    body=body,
+                    winner=primary_call,
+                    loser=None,
+                    loser_cancelled=False,
+                    request_id=request_id,
+                    started=started,
+                    started_at=started_at,
+                    class_policy=class_policy,
+                    candidates=candidates,
+                    winner_was_secondary=False,
+                    attempts=1,
+                ),
+                [record],
+                None,
+                1,
+            )
+        secondary_task = asyncio.create_task(self._call_provider(secondary, body, request_id))
+        tasks = {primary_task, secondary_task}
+        results: dict[asyncio.Task[_CallResult], _CallResult] = {}
+        winner: _CallResult | None = None
+        while tasks and winner is None:
+            done, tasks = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                try:
+                    result = task.result()
+                except asyncio.CancelledError:
+                    continue
+                results[task] = result
+                if result.error is None and winner is None:
+                    winner = result
+        loser_task: asyncio.Task[_CallResult] | None = None
+        loser_cancelled = False
+        if winner is not None and tasks:
+            loser_task = next(iter(tasks))
+            loser_task.cancel()
+            loser_cancelled = True
+            await asyncio.gather(loser_task, return_exceptions=True)
+            results[loser_task] = _CallResult(
+                deployment=secondary if loser_task is not primary_task else primary,
+                result=None,
+                error=None,
+                latency_ms=(time.perf_counter() - started) * 1000,
+                chaos=False,
+            )
+        records: list[AttemptRecord] = []
+        for task, result in results.items():
+            is_secondary = task is secondary_task
+            is_hedge = is_secondary and result.deployment.name == secondary.name
+            if result.result is None and result.error is None and result is not winner:
+                records.append(
+                    AttemptRecord(
+                        provider=result.deployment.name,
+                        attempt=2 if is_secondary else 1,
+                        outcome="cancelled",
+                        latency_ms=round(result.latency_ms, 2),
+                        is_hedge=is_hedge,
+                        detail="hedged loser cancelled after first valid response",
+                    )
+                )
+                UPSTREAM_ATTEMPTS.labels(
+                    provider=result.deployment.name, outcome="cancelled", error_class=""
+                ).inc()
+            else:
+                records.append(
+                    await self._record_hedge_call(result, 2 if is_secondary else 1, is_hedge=is_hedge)
+                )
+        records.sort(key=lambda record: (record.attempt, record.provider))
+        if winner is None:
+            last_error = next(
+                (result.error for result in reversed(list(results.values())) if result.error),
+                None,
+            )
+            return None, records, last_error, len(records)
+        winner_was_secondary = winner.deployment.name == secondary.name
+        loser_result: _CallResult | None = None
+        if loser_task is not None:
+            loser_result = results.get(loser_task)
+        elif winner_was_secondary:
+            loser_result = results.get(primary_task)
+        else:
+            loser_result = results.get(secondary_task)
+        return (
+            self._hedge_outcome(
+                body=body,
+                winner=winner,
+                loser=loser_result,
+                loser_cancelled=loser_cancelled,
+                request_id=request_id,
+                started=started,
+                started_at=started_at,
+                class_policy=class_policy,
+                candidates=candidates,
+                winner_was_secondary=winner_was_secondary,
+                attempts=len(records),
+            ),
+            records,
+            None,
+            len(records),
+        )
+
     async def _check_budget(
         self,
         session: AsyncSession,
@@ -617,6 +979,19 @@ class Router:
             ESTIMATED_COST.labels(
                 provider=outcome.provider, model=outcome.served_model, tenant=auth.tenant_name
             ).inc(outcome.cost.usd)
+        if outcome.hedge is not None and outcome.hedge.usage.total_tokens > 0:
+            TOKENS_TOTAL.labels(
+                provider=outcome.hedge.provider, model=outcome.served_model, direction="input"
+            ).inc(outcome.hedge.usage.input_tokens)
+            TOKENS_TOTAL.labels(
+                provider=outcome.hedge.provider, model=outcome.served_model, direction="output"
+            ).inc(outcome.hedge.usage.output_tokens)
+            if outcome.hedge.cost.usd > 0:
+                ESTIMATED_COST.labels(
+                    provider=outcome.hedge.provider,
+                    model=outcome.served_model,
+                    tenant=auth.tenant_name,
+                ).inc(outcome.hedge.cost.usd)
 
     async def _persist_success(
         self,
@@ -636,6 +1011,10 @@ class Router:
         idempotency_key: str | None = None,
         budget_hold: BudgetReservation | None = None,
     ) -> None:
+        hedge = outcome.hedge
+        hedge_input = hedge.usage.input_tokens if hedge else 0
+        hedge_output = hedge.usage.output_tokens if hedge else 0
+        hedge_cost = hedge.cost.usd if hedge else 0.0
         record = RequestRecord(
             id=outcome.request_id,
             tenant_id=auth.tenant_id,
@@ -650,12 +1029,20 @@ class Router:
             completed_at=utcnow(),
             latency_ms=round(outcome.latency_ms, 2),
             status="success",
-            input_tokens=outcome.usage.input_tokens,
-            output_tokens=outcome.usage.output_tokens,
-            total_tokens=outcome.usage.total_tokens,
-            usage_estimated=outcome.usage.estimated,
-            cost_usd=outcome.cost.usd,
-            cost_source=outcome.cost.source,
+            input_tokens=outcome.usage.input_tokens + hedge_input,
+            output_tokens=outcome.usage.output_tokens + hedge_output,
+            total_tokens=outcome.usage.total_tokens + (hedge.usage.total_tokens if hedge else 0),
+            usage_estimated=outcome.usage.estimated or bool(hedge and hedge.usage.estimated),
+            cost_usd=outcome.cost.usd + hedge_cost,
+            cost_source=_combined_cost_source(outcome.cost, hedge.cost if hedge else None),
+            hedge_provider=hedge.provider if hedge else None,
+            hedge_outcome=hedge.outcome if hedge else None,
+            hedge_latency_ms=hedge.latency_ms if hedge else None,
+            hedge_cost_usd=hedge_cost,
+            hedge_input_tokens=hedge_input,
+            hedge_output_tokens=hedge_output,
+            hedge_total_tokens=hedge.usage.total_tokens if hedge else 0,
+            hedge_cost_source=hedge.cost.source if hedge else None,
             routing_outcome=outcome.routing_outcome,
             retry_count=max(0, attempts - 1),
             failover_count=failover_count,
@@ -681,6 +1068,7 @@ class Router:
                     error_class=attempt.error_class,
                     latency_ms=attempt.latency_ms,
                     chaos=attempt.chaos,
+                    is_hedge=attempt.is_hedge,
                     detail=attempt.detail,
                 )
             )
@@ -758,6 +1146,7 @@ class Router:
                     error_class=attempt.error_class,
                     latency_ms=attempt.latency_ms,
                     chaos=attempt.chaos,
+                    is_hedge=attempt.is_hedge,
                     detail=attempt.detail,
                 )
             )

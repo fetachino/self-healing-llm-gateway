@@ -121,6 +121,14 @@ class CostOut(BaseModel):
     note: str = "Estimated cost, not a provider invoice."
 
 
+class HedgeMetadata(BaseModel):
+    provider: str
+    outcome: str
+    latency_ms: float
+    usage: UsageOut
+    cost: CostOut
+
+
 class GatewayMetadata(BaseModel):
     request_id: str
     provider: str
@@ -135,6 +143,9 @@ class GatewayMetadata(BaseModel):
     feature: str = "default"
     request_class: str = "default"
     routing_reason: str | None = None
+    hedge: HedgeMetadata | None = None
+    billable_cost_usd: float = 0.0
+    billable_tokens: int = 0
 
 
 class ChatCompletionResponse(BaseModel):
@@ -171,6 +182,15 @@ class ModelList(BaseModel):
     data: list[ModelCard]
 
 
+class ProviderUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool | None = None
+    priority: int | None = Field(default=None, ge=0, le=10000)
+    weight: float | None = Field(default=None, gt=0, le=1000)
+    timeout_seconds: float | None = Field(default=None, gt=0, le=300)
+
+
 class RequestClassPreference(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -186,3 +206,5 @@ class RequestClassUpdate(BaseModel):
     preferences: list[RequestClassPreference] = Field(default_factory=list, max_length=20)
     max_attempts: int | None = Field(default=None, ge=1, le=10)
     enabled: bool = True
+    hedge_enabled: bool = False
+    hedge_delay_ms: int = Field(default=250, ge=10, le=10000)

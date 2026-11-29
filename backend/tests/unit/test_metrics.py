@@ -13,6 +13,7 @@ def _observation(provider: str, cost: float) -> SimpleNamespace:
         latency_ms=1.0,
         usage=SimpleNamespace(input_tokens=1, output_tokens=1),
         cost=SimpleNamespace(usd=cost),
+        hedge=None,
     )
 
 

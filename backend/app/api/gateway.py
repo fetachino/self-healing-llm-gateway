@@ -22,7 +22,7 @@ from app.metrics import BUDGET_REJECTED, RATE_LIMITED
 from app.models import QueueJob, RequestRecord
 from app.queue_service import enqueue
 from app.redis_state import get_store
-from app.routing.engine import GatewayOutcome, Router
+from app.routing.engine import GatewayOutcome, Router, _combined_cost_source
 from app.routing.registry import load_deployments
 from app.routing.streaming import StreamingSession
 from app.schemas import ChatCompletionRequest, DeferredAccepted, ModelCard, ModelList
@@ -86,6 +86,27 @@ def build_response(outcome: GatewayOutcome, body: ChatCompletionRequest) -> dict
             "feature": outcome.feature,
             "request_class": outcome.request_class,
             "routing_reason": outcome.routing_reason,
+            "hedge": (
+                {
+                    "provider": outcome.hedge.provider,
+                    "outcome": outcome.hedge.outcome,
+                    "latency_ms": round(outcome.hedge.latency_ms, 2),
+                    "usage": {
+                        "prompt_tokens": outcome.hedge.usage.input_tokens,
+                        "completion_tokens": outcome.hedge.usage.output_tokens,
+                        "total_tokens": outcome.hedge.usage.total_tokens,
+                    },
+                    "cost": outcome.hedge.cost.to_dict(),
+                }
+                if outcome.hedge is not None
+                else None
+            ),
+            "billable_cost_usd": 0.0
+            if outcome.cache_hit
+            else round(outcome.cost.usd + (outcome.hedge.cost.usd if outcome.hedge else 0.0), 8),
+            "billable_tokens": 0
+            if outcome.cache_hit
+            else outcome.usage.total_tokens + (outcome.hedge.usage.total_tokens if outcome.hedge else 0),
         },
     }
 
@@ -98,8 +119,10 @@ def response_headers(outcome: GatewayOutcome, rate_limit: int, remaining: int) -
         "X-Gateway-Attempts": str(outcome.attempts),
         "X-Gateway-Failovers": str(outcome.failovers),
         "X-Gateway-Cache": "hit" if outcome.cache_hit else "miss",
-        "X-Gateway-Cost-USD": f"{outcome.cost.usd:.8f}",
-        "X-Gateway-Cost-Source": outcome.cost.source,
+        "X-Gateway-Cost-USD": f"{outcome.cost.usd + (outcome.hedge.cost.usd if outcome.hedge else 0.0):.8f}",
+        "X-Gateway-Cost-Source": _combined_cost_source(
+            outcome.cost, outcome.hedge.cost if outcome.hedge else None
+        ),
         "X-Gateway-Feature": outcome.feature,
         "X-Gateway-Request-Class": outcome.request_class,
         "X-Gateway-Routing-Reason": outcome.routing_reason or "",
@@ -437,6 +460,26 @@ async def request_status(
         "latency_ms": row.latency_ms,
         "total_tokens": row.total_tokens,
         "cost": CostBreakdown(float(row.cost_usd or 0.0), row.cost_source).to_dict(),  # type: ignore[arg-type]
+        "billable_cost_usd": 0.0
+        if row.cache_hit
+        else round(float(row.cost_usd or 0.0) + float(row.hedge_cost_usd or 0.0), 8),
+        "billable_tokens": 0
+        if row.cache_hit
+        else int(row.total_tokens or 0) + int(row.hedge_total_tokens or 0),
+        "hedge": (
+            {
+                "provider": row.hedge_provider,
+                "outcome": row.hedge_outcome,
+                "latency_ms": row.hedge_latency_ms,
+                "cost": CostBreakdown(
+                    float(row.hedge_cost_usd or 0.0),
+                    row.hedge_cost_source or "unavailable",  # type: ignore[arg-type]
+                ).to_dict(),
+                "tokens": int(row.hedge_total_tokens or 0),
+            }
+            if row.hedge_provider
+            else None
+        ),
         "routing_outcome": row.routing_outcome,
         "cache_hit": row.cache_hit,
         "streamed": row.streamed,

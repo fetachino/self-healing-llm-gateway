@@ -38,6 +38,14 @@ class Reservation:
     reason: str
 
 
+_QUEUE_POP_LUA = """
+local ids = redis.call("ZRANGEBYSCORE", KEYS[1], "-inf", ARGV[1], "LIMIT", 0, ARGV[2])
+if #ids > 0 then
+  redis.call("ZREM", KEYS[1], unpack(ids))
+end
+return ids
+"""
+
 _RATE_LIMIT_LUA = """
 local key = KEYS[1]
 local now = tonumber(ARGV[1])
@@ -142,6 +150,7 @@ class StateStore:
         self._health_sample_script = client.register_script(_HEALTH_SAMPLE_LUA)
         self._idem_script = client.register_script(_IDEMPOTENCY_LUA)
         self._chaos_script = client.register_script(_CHAOS_LUA)
+        self._queue_pop_script = client.register_script(_QUEUE_POP_LUA)
 
     @classmethod
     def from_settings(cls) -> StateStore:
@@ -219,6 +228,21 @@ class StateStore:
 
     async def release_idempotency(self, tenant_id: str, idempotency_key: str) -> None:
         await self.client.delete(f"shg:idem:lock:{tenant_id}:{idempotency_key}")
+
+    # --- queue index ----------------------------------------------------
+    async def queue_schedule(self, job_id: str, due_at: float, key: str) -> None:
+        """Add or move a pending job in the due index (idempotent)."""
+        await self.client.zadd(key, {job_id: due_at})
+
+    async def queue_forget(self, job_id: str, key: str) -> None:
+        await self.client.zrem(key, job_id)
+
+    async def queue_pop_due(self, key: str, now: float, limit: int = 10) -> list[str]:
+        raw = await self._queue_pop_script(keys=[key], args=[now, max(1, limit)])
+        return [item.decode("utf-8") if isinstance(item, bytes) else str(item) for item in raw]
+
+    async def queue_size(self, key: str) -> int:
+        return int(await self.client.zcard(key))
 
     # --- queue signal ---------------------------------------------------
     async def notify_queue(self) -> None:

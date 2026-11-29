@@ -2,6 +2,48 @@
 
 All notable changes to this project are documented here. The format follows Keep a Changelog; versions use semantic versioning.
 
+## [1.2.0] - 2026-11-29
+
+### Added
+
+- Production request-class configuration through an optional `SHG_REQUEST_CLASSES_FILE` JSON document. Classes are validated against existing provider rows, support ordered provider preferences, class-local priority/weight, class attempt budgets and hedging, and are upserted at startup. `replace: true` removes classes absent from the file; the default classes are inserted when no file is supplied. Existing class rows and API overrides survive restarts.
+- Opt-in hedging for latency-sensitive classes. A primary call starts immediately; a secondary starts after `hedge_delay_ms` if the primary is still running. The first valid response wins, the loser is cancelled where the adapter supports cancellation, streaming bypasses hedging, and both provider calls are cost/token attributed separately. This is disabled by default and requires `hedge_enabled` plus a delay on the class.
+- Admin provider configuration endpoint `PATCH /api/admin/providers/{name}` for enablement, priority, weight and timeout. It rejects unknown fields, invalidates the routing cache and writes an audit event. `DELETE /api/admin/request-classes/{name}` removes a class with cache invalidation and audit.
+- Redis-backed deferred-work scheduling. PostgreSQL remains the durable ledger; a Redis sorted set holds due job IDs and an atomic pop removes the IDs before a conditional database claim. The worker rebuilds the index from PostgreSQL after a Redis restart, reconciles it periodically, and falls back to a PostgreSQL scan when Redis is unavailable. Retry failures are re-indexed at their jittered due time, and dead-letter jobs leave the index.
+- Observable queue retry and Redis-index depth metrics: `shg_queue_retries_total` and `shg_queue_redis_due`.
+- `scripts/live_provider_smoke.py` now exercises the real gateway HTTP path instead of calling providers directly. It is opt-in, selects one credentialed LiteLLM provider, temporarily enables it through the admin PATCH endpoint and creates a temporary class, verifies authentication, response/model/usage/cost shape, headers, OpenAI-compatible errors and optional SSE streaming, enforces a cost budget, restores provider state and never prints credentials. A manual `workflow_dispatch` workflow runs it only when an operator supplies secrets; it is never part of pull-request CI.
+- Playwright browser interaction tests for login acceptance/rejection, dashboard load, request filters, tenant isolation, empty/loading/error/unauthorized states, cost windows and filters, request drill-down and primary navigation. CI installs Chromium and runs the suite; no commercial provider credentials or backend services are required because the suite uses deterministic API mocks.
+- Grafana cost-by-tenant and cost-by-feature panels backed by a provisioned PostgreSQL datasource. All 14 dashboard panels now return real data through Grafana's datasource query API; `scripts/verify_grafana_panels.mjs` checks every panel and records its frames in `docs/grafana-panel-verification.json`.
+- Hedge accounting columns and per-attempt `routing_events.is_hedge`, plus class `hedge_enabled` / `hedge_delay_ms` persisted in migration `b7e4c2a9d1f0`.
+
+### Changed
+
+- Version bumped to 1.2.0 across the application, backend package, frontend package and documentation.
+- Queue claiming now prefers the Redis due index and falls back to the existing PostgreSQL `SKIP LOCKED` path. The documented guarantee remains at-least-once delivery: fencing protects database state, not duplicate upstream side effects.
+- The request-class docs distinguish server-owned defaults, file configuration and API overrides, and clarify that unlisted compatible providers remain failover candidates.
+- The README's duplicate overview screenshot was removed; the top image now shows the request ledger and the overview remains in the screenshot gallery.
+- CI runs the Playwright browser suite and uploads Playwright failure artifacts. The live-provider workflow remains manual and secret-gated.
+- The frontend toolchain moved to React Router 7.18.7, Vite 6.4.6 and Vitest 4.1.12; `npm audit` now reports 0 vulnerabilities. The 4 unit tests, 6 browser tests and production build pass on the upgraded toolchain.
+
+### Fixed
+
+- SQLite returns naive UTC queue timestamps; Redis scheduling now normalizes them to UTC instead of interpreting them as local time, which had pushed due jobs hours into the future.
+- The Grafana cost SQL no longer adds a second `AS time` alias after `$__timeGroupAlias`, which caused a PostgreSQL syntax error and empty panels. It also sums winner plus hedge cost and excludes cache hits.
+- The Grafana container now receives `POSTGRES_PASSWORD`, so the provisioned PostgreSQL datasource authenticates after a Compose recreate.
+- Provider admin responses now include the `enabled` field that the PATCH contract returns; the frontend request-class cache is invalidated on updates.
+- The Redis due index now pops one ID per claim. Popping a batch and claiming only the first could strand the other due jobs until the next reconciliation pass.
+- A fresh production database now bootstraps valid request-class rows without the demo seed; the built-in `interactive` spec previously used an invalid hedge keyword.
+- Admin cost/usage breakdowns, budget spend, public request status, deferred envelopes, the dashboard request detail and the Grafana tenant/feature cost panels now include the hedge call's cost and tokens. Cache hits remain excluded from billable cost.
+- The live smoke uses a unique temporary class name and restores provider state even when a check fails.
+- Class/hedge persistence and accounting are covered by restart, invalid-file, opt-in, both-fail and fresh-session tests; queue retry/backoff/dead-letter, stranded-claim and concurrent Redis claims have regression tests.
+
+### Upgrade notes
+
+- Run `alembic upgrade head`. Migration `b7e4c2a9d1f0` adds request hedge accounting columns, class hedge configuration, and `routing_events.is_hedge`. It is reversible and is tested from a populated v1.1.0 schema.
+- Hedging is opt-in per class and off by default. Enabling it can double provider spend for the hedged window; use it only for latency-sensitive classes and set `hedge_delay_ms` deliberately.
+- `SHG_REQUEST_CLASSES_FILE` is optional. Without it, startup inserts the built-in classes only when they are missing. With `replace: true`, classes not present in the file are deleted; review the file before enabling replacement in production.
+- Redis is still not the system of record for deferred work. Run PostgreSQL and Redis with their normal durability settings and expect possible duplicate provider calls after a worker crash; jobs are at-least-once, not exactly-once.
+
 ## [1.1.0] - 2026-11-29
 
 ### Added

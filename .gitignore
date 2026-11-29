@@ -29,6 +29,8 @@ install.log
 # Frontend
 frontend/node_modules/
 frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
 frontend/*.tsbuildinfo
 
 # Built SPA is produced by `npm run build` / the Docker image

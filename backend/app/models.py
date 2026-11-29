@@ -131,6 +131,14 @@ class RequestRecord(Base):
     usage_estimated: Mapped[bool] = mapped_column(Boolean, default=False)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
     cost_source: Mapped[str] = mapped_column(String(24), default="unavailable")
+    hedge_provider: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    hedge_outcome: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    hedge_latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    hedge_cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    hedge_input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    hedge_output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    hedge_total_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    hedge_cost_source: Mapped[str | None] = mapped_column(String(24), nullable=True)
     routing_outcome: Mapped[str] = mapped_column(String(24), default="pending")
     retry_count: Mapped[int] = mapped_column(Integer, default=0)
     failover_count: Mapped[int] = mapped_column(Integer, default=0)
@@ -185,6 +193,7 @@ class RoutingEvent(Base):
     error_class: Mapped[str | None] = mapped_column(String(40), nullable=True)
     latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
     chaos: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_hedge: Mapped[bool] = mapped_column(Boolean, default=False)
     detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
@@ -199,6 +208,8 @@ class RequestClass(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     preferences: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     max_attempts: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    hedge_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    hedge_delay_ms: Mapped[int] = mapped_column(Integer, default=250)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 

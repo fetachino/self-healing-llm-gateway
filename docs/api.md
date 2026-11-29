@@ -96,7 +96,10 @@ curl -sS http://localhost:8000/v1/chat/completions \
     "request_class": "interactive",
     "routing_reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
     "routing_outcome": "success",
-    "cost": {"usd": 0.0000258, "source": "gateway_estimate", "note": "Estimated cost, not a provider invoice."}
+    "cost": {"usd": 0.0000258, "source": "gateway_estimate", "note": "Estimated cost, not a provider invoice."},
+    "hedge": null,
+    "billable_cost_usd": 0.0000258,
+    "billable_tokens": 52
   }
 }
 ```
@@ -113,7 +116,7 @@ curl -sS http://localhost:8000/v1/chat/completions \
 | `X-Gateway-Cache` | `hit` or `miss` |
 | `X-Gateway-Feature` | Persisted feature attribution for the request |
 | `X-Gateway-Request-Class` | Resolved request class used for ordering and retry budget |
-| `X-Gateway-Cost-USD` | Estimated cost, 8 decimal places |
+| `X-Gateway-Cost-USD` | Estimated total cost including a hedge call, 8 decimal places |
 | `X-Gateway-Cost-Source` | `provider_reported`, `gateway_estimate`, or `unavailable` |
 | `X-RateLimit-Limit`, `X-RateLimit-Remaining` | Per-key rate-limit state |
 | `Retry-After` | Seconds until retry for `429` rate-limit responses |
@@ -175,7 +178,7 @@ curl -sS http://localhost:8000/v1/models -H "Authorization: Bearer $SHG_API_KEY"
 
 Tenant-scoped attribution for the last `window_minutes` (1–10080). Optional filters: `feature`, `request_class`, `model`, `status=success|error`.
 
-The response contains `totals` plus `by_feature`, `by_request_class`, `by_provider`, and `by_model` breakdowns, each with requests, tokens, billable `cost_usd`, and `cache_savings_usd`, plus recent rows for drill-down. Costs exclude cache hits from billable spend and show avoided cost separately.
+The response contains `totals` plus `by_feature`, `by_request_class`, `by_provider`, and `by_model` breakdowns, each with requests, tokens, billable `cost_usd`, and `cache_savings_usd`, plus recent rows for drill-down. Costs exclude cache hits from billable spend, include any successful hedge call, and show avoided cost separately.
 
 ```bash
 curl -sS "http://localhost:8000/v1/usage?window_minutes=60&feature=checkout" \
@@ -184,7 +187,7 @@ curl -sS "http://localhost:8000/v1/usage?window_minutes=60&feature=checkout" \
 
 ### `GET /v1/requests/{request_id}`
 
-Returns the caller's request record and ordered attempt trace. Useful when a client did not capture response headers.
+Returns the caller's request record and ordered attempt trace. Useful when a client did not capture response headers. The body includes `billable_cost_usd`, `billable_tokens`, and a `hedge` object when a second call ran.
 
 ```bash
 curl -sS http://localhost:8000/v1/requests/<request_id> -H "Authorization: Bearer $SHG_API_KEY"
@@ -236,20 +239,22 @@ Deferred requests cannot use `stream` or `tools`. Queue depth is bounded globall
 
 ## Admin API
 
-All admin routes require `X-Admin-Key`. They are read-only except breaker reset, request-class configuration, dead-job retry, and queue cancel.
+All admin routes require `X-Admin-Key`. They are read-only except breaker reset, provider/class configuration, dead-job retry, and queue cancel.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/admin/overview?window_minutes=60` | Traffic, latency, fleet, queue and seed summary |
 | GET | `/api/admin/timeseries?window_minutes=60&bucket_seconds=60` | Bucketed traffic, errors, tokens, cost, latency |
 | GET | `/api/admin/providers` | Enabled provider fleet with rolling health, breaker policy/state, pricing, adapter readiness |
+| PATCH | `/api/admin/providers/{provider}` | Update enablement, priority, weight or timeout; validates and invalidates the routing cache; audit-logged |
 | GET | `/api/admin/providers/{provider}/validate` | Secret-free configuration/credential readiness report for one row, including disabled rows |
 | GET | `/api/admin/breakers` | Breaker state, thresholds, open reason, sampled rates/percentiles, cooldown, probes |
 | POST | `/api/admin/breakers/{provider}/reset` | Force a breaker closed; audit-logged |
 | GET | `/api/admin/requests?limit=50&offset=0&status=&provider=&source=&feature=&request_class=&search=` | Paginated request list with attribution filters (search is an ID prefix) |
 | GET | `/api/admin/requests/{id}` | Request detail with attribution and attempt trace |
-| GET | `/api/admin/request-classes` | Server-owned class preferences, retry budgets, enabled state |
-| PUT | `/api/admin/request-classes/{name}` | Validate and replace a class policy; audit-logged |
+| GET | `/api/admin/request-classes` | Server-owned class preferences, retry budgets, hedge settings, enabled state |
+| PUT | `/api/admin/request-classes/{name}` | Validate and replace a class policy, including `hedge_enabled` and `hedge_delay_ms`; audit-logged |
+| DELETE | `/api/admin/request-classes/{name}` | Delete a class and invalidate the local cache; audit-logged |
 | GET | `/api/admin/tenants` | Tenant list for the dashboard cost/volume filter |
 | GET | `/api/admin/queue?state=&limit=50` | Queue depth, worker state, jobs |
 | POST | `/api/admin/queue/{job_id}/retry` | Requeue a dead/cancelled job; audit-logged |

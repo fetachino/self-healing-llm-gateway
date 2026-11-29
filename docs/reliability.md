@@ -76,14 +76,27 @@ Preferences carry an optional class-local priority and weight. Unlisted but comp
 
 Class resolution happens before candidate ordering. Breaker permits are still checked per attempt, and open providers are skipped; a class cannot bypass the breaker. If no compatible provider remains, the request returns the normal routing capacity error.
 
-Providers can be managed through the admin API:
+For production, set `SHG_REQUEST_CLASSES_FILE` to a JSON document. It is read at startup, validated as a whole, and upserted into PostgreSQL only if every class is valid. `replace: true` deletes classes not present in the file; omit it to leave unrelated classes untouched. Without a file, the built-in defaults are inserted only when missing, so API changes survive a restart. The admin API can also manage classes:
 
 ```http
 GET /api/admin/request-classes
 PUT /api/admin/request-classes/{name}
+DELETE /api/admin/request-classes/{name}
 ```
 
-`PUT` validates names, duplicates, priorities, weights, attempt bounds, and that every referenced provider exists. Class configuration changes invalidate the provider/class cache within five seconds and immediately when the admin endpoint writes the row.
+`PUT` validates names, duplicates, priorities, weights, attempt bounds, hedge settings, and that every referenced provider exists. Writes are committed to PostgreSQL and invalidate the local class cache. Each worker caches policies for five seconds, so a change made by one worker becomes visible to the others within that window; a restart loads the persisted rows.
+
+### Hedging
+
+A class can opt into hedging with:
+
+```json
+"hedging": {"enabled": true, "delay_ms": 250}
+```
+
+When enabled and at least two candidates are available, the primary starts immediately and the hedge starts after the delay if the primary is still running. The first valid response wins; the loser is cancelled where possible. Both calls are persisted, including the loser's tokens and cost, and the hedge attempt is marked in the routing trace. The public response reports the combined billable cost and tokens. Streaming bypasses hedging; a class cannot enable hedging per request. The delay is intentionally bounded to 10-10,000 ms. Enabling hedging is a cost decision: a slow primary can cause two provider calls for one client request.
+
+Hedging uses the same breaker-gated candidate list as normal routing, so it cannot revive an open provider. If both calls fail, one bounded failure is returned; the request is not reported as a success and no duplicate response body is emitted.
 
 ## 4. Attribution and cost provenance
 
