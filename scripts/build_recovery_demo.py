@@ -37,6 +37,44 @@ GRAFANA_USER = os.environ.get('GRAFANA_ADMIN_USER', 'admin')
 GRAFANA_PASSWORD = os.environ.get('GRAFANA_ADMIN_PASSWORD', 'change-me')
 VOICE = 'en-US-AndrewNeural'
 
+POINTER_SCRIPT = """
+(() => {
+  const install = () => {
+    if (!document.body || document.getElementById('shg-pointer')) return;
+    const style = document.createElement('style');
+    style.textContent = `
+      #shg-pointer { position: fixed; left: 640px; top: 360px; width: 26px; height: 34px;
+        pointer-events: none; z-index: 2147483647; filter: drop-shadow(0 2px 4px rgba(0,0,0,.55)); }
+      .shg-ripple { position: fixed; width: 42px; height: 42px; margin: 0; border: 3px solid #38bdf8;
+        border-radius: 50%; pointer-events: none; z-index: 2147483646; transform: translate(-50%,-50%);
+        animation: shg-ripple .55s ease-out forwards; }
+      @keyframes shg-ripple { from { opacity: 1; scale: .35; } to { opacity: 0; scale: 1.5; } }
+    `;
+    document.head.appendChild(style);
+    const pointer = document.createElement('div');
+    pointer.id = 'shg-pointer';
+    pointer.innerHTML = '<svg viewBox="0 0 26 34" width="26" height="34"><path d="M3 2 L3 27 L9 21 L14 32 L19 30 L14 19 L23 19 Z" fill="#f8fafc" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/></svg>';
+    document.body.appendChild(pointer);
+    const place = (event) => {
+      pointer.style.left = event.clientX + 'px';
+      pointer.style.top = event.clientY + 'px';
+    };
+    window.addEventListener('mousemove', place, true);
+    window.addEventListener('mousedown', (event) => {
+      place(event);
+      const ripple = document.createElement('div');
+      ripple.className = 'shg-ripple';
+      ripple.style.left = event.clientX + 'px';
+      ripple.style.top = event.clientY + 'px';
+      document.body.appendChild(ripple);
+      ripple.addEventListener('animationend', () => ripple.remove());
+    }, true);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
+  else install();
+})();
+"""
+
 if not API_KEY or not ADMIN_KEY or not CHAOS_KEY:
     raise SystemExit('Set SHG_DEMO_API_KEY, SHG_DEMO_ADMIN_KEY and SHG_DEMO_CHAOS_KEY')
 
@@ -49,7 +87,7 @@ SEGMENTS = [
         'id': '01-healthy',
         'title': 'Healthy preferred path',
         'text': (
-            'This is the one-minute recovery drill for the self-healing gateway. The mock primary is the preferred provider, the breaker is closed, and interactive requests route to it.'
+            'This is the under-ninety-second recovery drill. The mock primary is the preferred provider, the breaker is closed, and interactive requests route to it.'
         ),
     },
     {
@@ -84,7 +122,7 @@ SEGMENTS = [
         'id': '06-attribution',
         'title': 'The ledger preserves attribution',
         'text': (
-            'The request ledger shows the drill feature, the interactive class, the serving provider, the routing reason and the attempt trace. Attribution survives retries and failover, so the cost and volume records explain exactly what happened.'
+            'I open the ledger, filter to the drill feature and drill into one request. It shows the interactive class, serving provider, routing reason and attempt trace. Attribution survives retries and failover, so cost and volume records explain what happened.'
         ),
     },
     {
@@ -117,7 +155,7 @@ def probe_duration(path: Path) -> float:
 async def synth_one(text: str, destination: Path) -> None:
     import edge_tts
 
-    communicate = edge_tts.Communicate(text, VOICE, rate='+4%', pitch='-2Hz')
+    communicate = edge_tts.Communicate(text, VOICE, rate='+10%', pitch='-2Hz')
     await communicate.save(str(destination))
 
 
@@ -270,6 +308,23 @@ def pick(snap: dict[str, Any]) -> dict[str, Any]:
     return next(item for item in snap['providers'] if item['name'] == 'mock-primary')
 
 
+def grafana_storage_state(browser: Any) -> dict[str, Any] | None:
+    """Pre-authenticate Grafana before recording so its panels appear promptly."""
+    context = browser.new_context()
+    try:
+        page = context.new_page()
+        page.goto(GRAFANA + '/login', wait_until='domcontentloaded', timeout=20_000)
+        page.fill('input[name="user"]', GRAFANA_USER)
+        page.fill('input[name="password"]', GRAFANA_PASSWORD)
+        page.click('button[type="submit"]')
+        page.wait_for_timeout(2_000)
+        return context.storage_state()
+    except Exception:
+        return None
+    finally:
+        context.close()
+
+
 def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
     from playwright.sync_api import sync_playwright
 
@@ -278,16 +333,18 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
     if video_dir.exists():
         shutil.rmtree(video_dir)
     video_dir.mkdir(parents=True)
-    evidence: dict[str, Any] = {'segments': [], 'requests': []}
+    evidence: dict[str, Any] = {'segments': [], 'requests': [], 'interactions': []}
     clear_demo_state()
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
+        grafana_state = grafana_storage_state(browser)
         context = browser.new_context(
             viewport={'width': 1280, 'height': 720},
             device_scale_factor=1,
             record_video_dir=str(video_dir),
             record_video_size={'width': 1280, 'height': 720},
+            storage_state=grafana_state,
         )
         context.add_init_script(
             "(() => {"
@@ -296,6 +353,7 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
             f"sessionStorage.setItem('shg.chaos-key', {json.dumps(CHAOS_KEY)});"
             "})()"
         )
+        context.add_init_script(POINTER_SCRIPT)
         page = context.new_page()
         page.set_default_timeout(30_000)
         start = time.monotonic()
@@ -312,6 +370,28 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
         page.goto(BASE + '/dashboard/breakers', wait_until='domcontentloaded')
         page.wait_for_selector('text=Fail fast. Probe carefully.')
         wait_until(1.0)
+
+        def click_control(locator: Any, label: str) -> bool:
+            """Move the visible pointer to a real control and click it."""
+            try:
+                locator.scroll_into_view_if_needed(timeout=5_000)
+                box = locator.bounding_box(timeout=5_000)
+                if not box:
+                    return False
+                x = box['x'] + box['width'] / 2
+                y = box['y'] + box['height'] / 2
+                page.mouse.move(x, y, steps=24)
+                page.wait_for_timeout(260)
+                page.mouse.click(x, y)
+                evidence['interactions'].append({'label': label, 'clock': clock(), 'x': round(x), 'y': round(y)})
+                page.wait_for_timeout(500)
+                return True
+            except Exception as error:  # The recording must not fail on a cosmetic control.
+                evidence['interactions'].append({'label': label, 'clock': clock(), 'error': str(error)[:160]})
+                return False
+
+        click_control(page.locator('button:has-text("Refresh")').first, 'Refresh live breaker view')
+        wait_until(2.0)
 
         segment_ends: list[float] = []
         cursor = 0.0
@@ -413,10 +493,18 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
         wait_until(segment_ends[4])
         evidence['segments'].append({'id': '05-closed', 'clock': clock(), 'title': SEGMENTS[4]['title']})
 
-        # 6. Ledger detail.
+        # 6. Ledger detail, reached through real dashboard controls.
         rows = api('GET', '/api/admin/requests', headers=ADMIN, params={'feature': 'recovery-drill', 'limit': 1})['items']
         request_id = rows[0]['id']
-        page.goto(BASE + f'/dashboard/requests/{request_id}', wait_until='domcontentloaded')
+        click_control(page.locator('a:has-text("Requests")').first, 'Open Requests')
+        page.wait_for_selector('text=Every attempt, accounted for.')
+        feature_filter = page.locator('#feature')
+        feature_filter.scroll_into_view_if_needed()
+        feature_filter.fill('recovery-drill')
+        page.wait_for_timeout(900)
+        detail_link = page.locator('tbody tr a').first
+        if not click_control(detail_link, 'Drill into recovery request'):
+            page.goto(BASE + f'/dashboard/requests/{request_id}', wait_until='domcontentloaded')
         page.wait_for_selector('text=Attempt trace')
         install_hud(page)
         update_hud(page, clock(), '06 · Ledger preserves attribution', '<div>feature recovery-drill</div><div>class interactive · routing reason recorded</div><div>attempt trace: primary error → secondary success</div>', f'request {request_id[:12]}…')
@@ -424,16 +512,15 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
         evidence['request_detail'] = {'id': request_id, **{key: rows[0].get(key) for key in ('feature', 'request_class', 'provider', 'routing_reason', 'failover_count', 'retry_count', 'cost_source')}}
         evidence['segments'].append({'id': '06-attribution', 'clock': clock(), 'title': SEGMENTS[5]['title']})
 
-        # 7. Grafana evidence.
-        page.goto(GRAFANA + '/login', wait_until='domcontentloaded')
-        page.fill('input[name="user"]', GRAFANA_USER)
-        page.fill('input[name="password"]', GRAFANA_PASSWORD)
-        page.click('button[type="submit"]')
-        page.wait_for_timeout(2200)
+        # 7. Grafana evidence. The session was authenticated before recording,
+        # so the dashboard loads while the narration still describes it.
         page.goto(GRAFANA + '/d/shg-overview?orgId=1&from=now-30m&to=now&refresh=10s', wait_until='domcontentloaded')
         page.wait_for_selector('text=Requests / minute', timeout=30_000)
+        time_picker = page.locator('button[aria-label^="Time range selected"]').first
+        if click_control(time_picker, 'Open Grafana time range'):
+            click_control(page.get_by_text('Last 1 hour', exact=True).last, 'Set Grafana window to one hour')
         install_hud(page)
-        update_hud(page, clock(), '07 · Metrics expose the same drill', '<div>Prometheus + Grafana</div><div>request rate · error ratio · failovers · p95 latency</div>', 'window: last 30 minutes')
+        update_hud(page, clock(), '07 · Metrics expose the same drill', '<div>Prometheus + Grafana</div><div>request rate · error ratio · failovers · p95 latency</div>', 'window: last 1 hour · refreshed from the live dashboard')
         wait_until(segment_ends[6])
         evidence['segments'].append({'id': '07-metrics', 'clock': clock(), 'title': SEGMENTS[6]['title']})
 
@@ -449,7 +536,9 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
     return destination, evidence
 
 
-def assemble(video: Path, narration: Path, audio_seconds: float, durations: dict[str, float]) -> None:
+def assemble(
+    video: Path, narration: Path, audio_seconds: float, durations: dict[str, float], evidence: dict[str, Any] | None = None
+) -> None:
     video_seconds = probe_duration(video)
     # The recorder can hold the last scene longer than its narration. Keep the
     # published cut tied to the narration so the transcript timestamps match.
@@ -489,7 +578,7 @@ def assemble(video: Path, narration: Path, audio_seconds: float, durations: dict
     lines = [
         '# Recovery drill transcript',
         '',
-        'Narration and on-screen events from the ~90-second v1.1.0 recovery drill. Timestamps are offsets in the published video.',
+        'Narration and on-screen events from the interactive v1.2.0 recovery drill. The recording includes a visible pointer, real dashboard clicks and the live operator views. Timestamps are offsets in the published video.',
         '',
     ]
     for segment in SEGMENTS:
@@ -503,7 +592,14 @@ def assemble(video: Path, narration: Path, audio_seconds: float, durations: dict
         'The recorder collected live breaker, health and request snapshots while the video was running. They are saved in `docs/demo-recovery-evidence.json`; no values in this transcript are illustrative.',
         '',
     ])
-    transcript.write_text('\n'.join(lines), encoding='utf-8')
+    if evidence and evidence.get('interactions'):
+        lines.extend(['## Visible dashboard interactions', ''])
+        for item in evidence['interactions']:
+            if item.get('error'):
+                continue
+            lines.append(f"- {item['clock']} — {item['label']}")
+        lines.append('')
+    transcript.write_text('\n'.join(lines), encoding='utf-8', newline='\n')
     print('wrote', mp4, f'{mp4.stat().st_size / 1_000_000:.1f} MB')
     print('wrote', webm, f'{webm.stat().st_size / 1_000_000:.1f} MB')
     print('wrote', poster)
@@ -524,10 +620,12 @@ def main() -> None:
         assemble(BUILD / 'drill.webm', narration, audio_seconds, durations)
         return
     video, evidence = capture(durations)
-    (OUT / 'demo-recovery-evidence.json').write_text(json.dumps(evidence, indent=2), encoding='utf-8')
+    (OUT / 'demo-recovery-evidence.json').write_text(
+        json.dumps(evidence, indent=2), encoding='utf-8', newline='\n'
+    )
     if '--capture-only' in os.sys.argv:
         return
-    assemble(video, narration, audio_seconds, durations)
+    assemble(video, narration, audio_seconds, durations, evidence)
 
 
 if __name__ == '__main__':
