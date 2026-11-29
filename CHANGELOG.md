@@ -28,10 +28,14 @@ All notable changes to this project are documented here. The format follows Keep
 ### Fixed
 
 - SQLite returns naive UTC queue timestamps; Redis scheduling now normalizes them to UTC instead of interpreting them as local time, which had pushed due jobs hours into the future.
-- The Grafana cost SQL no longer adds a second `AS time` alias after `$__timeGroupAlias`, which caused a PostgreSQL syntax error and empty panels.
+- The Grafana cost SQL no longer adds a second `AS time` alias after `$__timeGroupAlias`, which caused a PostgreSQL syntax error and empty panels. It also sums winner plus hedge cost and excludes cache hits.
 - The Grafana container now receives `POSTGRES_PASSWORD`, so the provisioned PostgreSQL datasource authenticates after a Compose recreate.
 - Provider admin responses now include the `enabled` field that the PATCH contract returns; the frontend request-class cache is invalidated on updates.
-- Class/hedge persistence and accounting are covered by restart, invalid-file, opt-in, both-fail and fresh-session tests; queue retry/backoff/dead-letter and concurrent Redis claims have regression tests.
+- The Redis due index now pops one ID per claim. Popping a batch and claiming only the first could strand the other due jobs until the next reconciliation pass.
+- A fresh production database now bootstraps valid request-class rows without the demo seed; the built-in `interactive` spec previously used an invalid hedge keyword.
+- Admin cost/usage breakdowns, budget spend, public request status, deferred envelopes, the dashboard request detail and the Grafana tenant/feature cost panels now include the hedge call's cost and tokens. Cache hits remain excluded from billable cost.
+- The live smoke uses a unique temporary class name and restores provider state even when a check fails.
+- Class/hedge persistence and accounting are covered by restart, invalid-file, opt-in, both-fail and fresh-session tests; queue retry/backoff/dead-letter, stranded-claim and concurrent Redis claims have regression tests.
 
 ### Upgrade notes
 
