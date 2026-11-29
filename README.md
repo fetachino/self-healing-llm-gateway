@@ -562,22 +562,22 @@ Measured with [`benchmarks/bench.py`](benchmarks/bench.py) against the v1.1.0 Do
 
 | Scenario | Requests | Concurrency | Throughput | p50 | p95 | p99 | Success |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Normal | 120 | 16 | 29.34 req/s | 467.98 ms | 931.10 ms | 1124.67 ms | 100% |
-| Degraded primary (50% server errors) | 120 | 16 | 29.95 req/s | 481.32 ms | 780.47 ms | 910.08 ms | 100% |
-| Primary hard-down (100% server errors) | 80 | 16 | 27.41 req/s | 458.90 ms | 809.40 ms | 935.03 ms | 100% |
-| Healthy recovery (breaker closed) | 12 | 4 | 22.43 req/s | 155.60 ms | 209.22 ms | 224.18 ms | 100% |
-| Cache, 40 identical deterministic requests | 40 | 1 | 47.90 req/s | 17.44 ms | 22.86 ms | 137.32 ms | 39/40 hits |
+| Normal | 120 | 16 | 28.69 req/s | 446.56 ms | 1164.93 ms | 1369.84 ms | 100% |
+| Degraded primary (50% server errors) | 120 | 16 | 31.79 req/s | 431.40 ms | 827.76 ms | 1005.63 ms | 100% |
+| Primary hard-down (100% server errors) | 80 | 16 | 29.22 req/s | 442.44 ms | 902.80 ms | 1043.57 ms | 100% |
+| Healthy recovery (breaker closed) | 12 | 4 | 22.28 req/s | 160.67 ms | 184.08 ms | 194.32 ms | 100% |
+| Cache, 40 identical deterministic requests | 40 | 1 | 46.83 req/s | 17.62 ms | 23.77 ms | 141.62 ms | 39/40 hits |
 
 Scenario evidence from the same run:
 
 - **Error-rate breaker:** opened after 10 observations with a 100% opened error rate and open reason `error_rate_threshold`; all client requests still succeeded through failover.
-- **Latency breaker:** opened on `latency_p95_threshold` with p95 892.00 ms against a 400 ms threshold and 10 required observations.
-- **Half-open recovery:** the first successful probe left the breaker `half_open` at 1/2 probes; the second closed it. Cooldown measured 6.92 s.
+- **Latency breaker:** opened on `latency_p95_threshold` with p95 893.61 ms against a 400 ms threshold and 10 required observations.
+- **Half-open recovery:** the first successful probe left the breaker `half_open` at 1/2 probes; the second closed it. Cooldown measured 6.87 s.
 - **Classes:** `interactive` selected primary, `high_reliability` secondary, `batch` and `cost_sensitive` tertiary, and `standard` primary, all at 100% success with selection reasons preserved.
 - **Attribution:** response and filtered-ledger attribution accuracy were both 1.0 across three features and four classes. Cache savings were $0.001462 against $0.000037 billable cost for the isolated cache feature.
-- **Multi-worker consistency:** two workers returned the same usage total (1055 in that database state) and the same 25 rolling-health samples for `mock-primary` (delta 0).
+- **Multi-worker consistency:** two workers returned the same usage total (1475 in that database state) and the same 25 rolling-health samples for `mock-primary` (delta 0).
 
-The historical v1.0.1 baseline used a single-process host server without rolling-health writes (65.88 req/s normal). It is retained in [`benchmark-20261128T214542Z.json`](benchmarks/results/benchmark-20261128T214542Z.json), but its wall-clock numbers are not directly comparable to the two-worker v1.1.0 run; only behavioral outcomes are compared. Raw v1.1.0 output: [`benchmark-20261129T043400Z.json`](benchmarks/results/benchmark-20261129T043400Z.json). Full method, hardware, scenario notes and caveats: [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
+The historical v1.0.1 baseline used a single-process host server without rolling-health writes (65.88 req/s normal). It is retained in [`benchmark-20261128T214542Z.json`](benchmarks/results/benchmark-20261128T214542Z.json), but its wall-clock numbers are not directly comparable to the two-worker v1.1.0 run; only behavioral outcomes are compared. Raw v1.1.0 output: [`benchmark-20261129T051333Z.json`](benchmarks/results/benchmark-20261129T051333Z.json). Full method, hardware, scenario notes and caveats: [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
 
 ## 21. Operations, limitations, and license
 
