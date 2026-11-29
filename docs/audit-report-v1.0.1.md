@@ -77,11 +77,11 @@ Not just a scrape check: after a backend restart the harness sent six live reque
 | Pytest, PostgreSQL 16 | 89 passed in 64.39s |
 | Migration round-trip | `7b2f9c4d1a6e` -> base -> head; `alembic check` reports no new operations |
 | Compose | config valid; backend and frontend images build; six services start; `/readyz` and dashboard return 200 |
+| GitHub Actions (clean runner) | run 46210552012: backend SQLite 89 passed in 47.39s, PostgreSQL 89 passed in 26.01s, frontend build and image/Compose jobs succeeded |
 
 Additional caveats are recorded in `README.md` and `docs/architecture.md`: at-least-once queue delivery, the provider-cost/crash window around budgets, SQLite limits, and the network requirement when metrics auth is unset.
 
 ## Open before merge
 
-- Push the branch and let GitHub Actions run the SQLite and PostgreSQL jobs on a clean runner.
-- Final frontend build (465 modules; 658.68 kB JS / 187.00 kB gzip), both Docker image builds, and the six-service Compose smoke have been run locally. Clean-runner CI is still pending.
+- Review the PR and the residual risks above. All local gates and the clean-runner CI job are green.
 - Merge and tag only after review. `v1.0.0` remains untouched.
