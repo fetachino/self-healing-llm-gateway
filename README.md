@@ -10,13 +10,15 @@ A production-oriented, OpenAI-compatible gateway that routes across multiple LLM
 
 ![The actual operations homepage, with a healthy provider fleet and populated traffic](docs/screenshots/02-overview.png)
 
-*The real landing page at `/dashboard/` after the recovery drill: 460 live requests, 79 failovers, 100% success, all four providers healthy, and every breaker closed. Captured at 1600×900 from the running stack.*
+*The real landing page at `/dashboard/` after the recovery drill: 624 live requests, 99 failovers, 100% success, all four providers healthy, and every breaker closed. Captured at 1600×900 from the running stack.*
 
 ## Watch the 86.6-second recovery drill
 
-[![Play the recovery drill: primary breaker open at 100% errors, secondary serving traffic](docs/demo-recovery-poster.jpg)](https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@dfc57be6dc9a980850f67398eb96fe26659be4ef/docs/demo-recovery.mp4)
+https://github.com/user-attachments/assets/df3ba4f5-1d72-4ac6-aa85-58f14bdb9aa4
 
-[**Watch online**](https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@dfc57be6dc9a980850f67398eb96fe26659be4ef/docs/demo-recovery.mp4) · [MP4](https://raw.githubusercontent.com/fetachino/self-healing-llm-gateway/dfc57be6dc9a980850f67398eb96fe26659be4ef/docs/demo-recovery.mp4) · [WebM](https://raw.githubusercontent.com/fetachino/self-healing-llm-gateway/dfc57be6dc9a980850f67398eb96fe26659be4ef/docs/demo-recovery.webm) · [Timestamped transcript](docs/demo-recovery-transcript.md) · [Live evidence JSON](docs/demo-recovery-evidence.json) · **86.600 s MP4 / 86.608 s WebM**
+The player is embedded above; no download is required. It starts on the operations homepage and follows one real breaker drill through failure, failover, probes, close, attribution, and metrics.
+
+[Open the poster](https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@65251f4bb384dc0a27cb5523df9c3ab6eacedf74/docs/demo-recovery-poster.jpg) · [MP4](https://raw.githubusercontent.com/fetachino/self-healing-llm-gateway/65251f4bb384dc0a27cb5523df9c3ab6eacedf74/docs/demo-recovery.mp4) · [WebM](https://raw.githubusercontent.com/fetachino/self-healing-llm-gateway/65251f4bb384dc0a27cb5523df9c3ab6eacedf74/docs/demo-recovery.webm) · [Timestamped transcript](docs/demo-recovery-transcript.md) · [Live evidence JSON](docs/demo-recovery-evidence.json) · **86.600 s MP4 / 86.608 s WebM**
 
 ### What the drill shows
 
@@ -29,9 +31,9 @@ The primary demo opens on the homepage, not a login screen or a feature page. It
 5. **Half-open probe.** The fault is cleared and the 8-second cooldown expires. The first probe succeeds, but the breaker stays `half_open` at 1 of 2 required probes.
 6. **Breaker close.** The second probe succeeds and the breaker closes; the close clears the stale health window. Restored primary traffic then confirms 54 successes, so the final homepage is genuinely healthy.
 7. **Attribution and evidence.** The request detail preserves the failed primary attempt, the serving secondary, and the failover reason. Grafana shows the same request, error, and latency signals live.
-8. **Normal service.** The closing homepage shows 460 requests, 79 failovers, 100% success, the breaker closed, and all providers healthy.
+8. **Normal service.** The closing homepage shows 624 requests, 99 failovers, 100% success, the breaker closed, and all providers healthy.
 
-The 10 real interactions are: Refresh overview, open Breakers, open Requests, return to Breakers, return to Requests, filter to the secondary provider, drill into the failover request, open Grafana's time-range picker, select the last hour, and refresh the recovered overview.
+The interactive pass uses ten real dashboard clicks and deliberate full-page scrolls: Refresh overview, open Breakers, open Requests, return to Breakers, return to Requests, filter to the secondary provider, drill into the failover request, open Grafana's time-range picker, select the last hour, and refresh the recovered overview. Each visited page is panned to its lower content and held before the next action, then returned to its top.
 
 ### Selected views
 
