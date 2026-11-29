@@ -657,9 +657,9 @@ All screenshots were recaptured from the running v1.2.0 stack; none is a mockup.
 
 **Primary demo: recovery drill (87.900 s MP4 / 87.908 s WebM, under 90 seconds)**
 
-<video controls poster="https://github.com/fetachino/self-healing-llm-gateway/releases/download/v1.2.0/demo-recovery-poster.jpg" src="https://github.com/fetachino/self-healing-llm-gateway/releases/download/v1.2.0/demo-recovery.mp4" width="100%">
-  Your browser does not support HTML video. <a href="https://github.com/fetachino/self-healing-llm-gateway/releases/download/v1.2.0/demo-recovery.mp4">Watch the 87.9-second recovery drill</a>.
-</video>
+**▶ [Watch the 87.9-second recovery drill (MP4)](https://github.com/fetachino/self-healing-llm-gateway/releases/download/v1.2.0/demo-recovery.mp4)** · [WebM](https://github.com/fetachino/self-healing-llm-gateway/releases/download/v1.2.0/demo-recovery.webm)
+
+[![Play the 87.9-second recovery drill](docs/demo-recovery-poster.jpg)](https://github.com/fetachino/self-healing-llm-gateway/releases/download/v1.2.0/demo-recovery.mp4)
 
 This is the primary demonstration. It is one continuous screen recording against the running v1.2.0 stack, not a slideshow and not a post-hoc animation: healthy preferred provider, injected primary failure, threshold crossing, breaker open, secondary failover, cooldown, one `half_open` probe, a second successful probe, breaker close, traffic returning to primary, the request trace, and Grafana evidence. A visible pointer moves to and clicks real controls - Refresh, Requests, a drill-down row, and Grafana's time-range picker - and the live snapshots were captured during the same recording.
 
