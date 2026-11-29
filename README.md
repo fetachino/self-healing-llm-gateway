@@ -555,7 +555,7 @@ Raw output: [`benchmarks/results/benchmark-20261128T214542Z.json`](benchmarks/re
 | Queue | ![Queue](docs/screenshots/08-queue.png) |
 | Playground | ![Playground](docs/screenshots/09-playground.png) |
 
-**Narrated walkthrough** (5:19)
+**Narrated walkthrough** (5:18)
 
 <video controls src="https://github.com/user-attachments/assets/f0bab601-eee9-4584-bfd2-b5f345fbf9a7" width="100%">
   Your browser does not support HTML video. <a href="https://github.com/user-attachments/assets/f0bab601-eee9-4584-bfd2-b5f345fbf9a7">Watch the walkthrough</a>.
