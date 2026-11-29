@@ -278,8 +278,10 @@ def create_app() -> FastAPI:
             plain = expected.get_secret_value()
             scheme, _, credential = (authorization or "").partition(" ")
             bearer = credential.strip() if scheme.lower() == "bearer" else ""
-            provided = x_metrics_token or bearer
-            if not provided or not hmac.compare_digest(provided, plain):
+            # Accept either credential; a stray X-Metrics-Token header must not
+            # invalidate a correct Authorization header.
+            provided = [value for value in (x_metrics_token, bearer) if value]
+            if not any(hmac.compare_digest(value, plain) for value in provided):
                 return Response(
                     content='{"error":{"code":"unauthorized","message":"metrics token required"}}',
                     media_type="application/json",

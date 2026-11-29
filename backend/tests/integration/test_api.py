@@ -399,6 +399,18 @@ async def test_metrics_token_can_protect_the_endpoint(client) -> None:
         assert "shg_requests_total" in allowed.text
         lower = await client.get("/metrics", headers={"Authorization": "bearer metrics-secret"})
         assert lower.status_code == 200
+        alternative = await client.get("/metrics", headers={"X-Metrics-Token": "metrics-secret"})
+        assert alternative.status_code == 200
+        both = await client.get(
+            "/metrics",
+            headers={"X-Metrics-Token": "wrong", "Authorization": "Bearer metrics-secret"},
+        )
+        assert both.status_code == 200
+        both_alt = await client.get(
+            "/metrics",
+            headers={"X-Metrics-Token": "metrics-secret", "Authorization": "Bearer wrong"},
+        )
+        assert both_alt.status_code == 200
     finally:
         settings.metrics_token = previous
 
