@@ -16,7 +16,7 @@ A production-oriented, OpenAI-compatible gateway that routes across multiple LLM
 
 https://github.com/user-attachments/assets/df3ba4f5-1d72-4ac6-aa85-58f14bdb9aa4
 
-The player is embedded above; no download is required. It starts on the operations homepage and follows one real breaker drill through failure, failover, probes, close, attribution, and metrics.
+The player is embedded above; no download is required. It starts on the operations homepage and follows one real breaker drill through failure, failover, probes, close, attribution, and metrics. The linked poster is the open-breaker frame at 00:26, intentionally different from the homepage image above.
 
 [Open the poster](https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@65251f4bb384dc0a27cb5523df9c3ab6eacedf74/docs/demo-recovery-poster.jpg) · [MP4](https://raw.githubusercontent.com/fetachino/self-healing-llm-gateway/65251f4bb384dc0a27cb5523df9c3ab6eacedf74/docs/demo-recovery.mp4) · [WebM](https://raw.githubusercontent.com/fetachino/self-healing-llm-gateway/65251f4bb384dc0a27cb5523df9c3ab6eacedf74/docs/demo-recovery.webm) · [Timestamped transcript](docs/demo-recovery-transcript.md) · [Live evidence JSON](docs/demo-recovery-evidence.json) · **86.600 s MP4 / 86.608 s WebM**
 
