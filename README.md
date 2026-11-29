@@ -20,7 +20,7 @@ It is built as a real service rather than a routing demo: PostgreSQL stores tena
 
 **What is verified in this repository**
 
-- 176 backend tests pass (`pytest -q` on SQLite and against PostgreSQL 16 on the verification machine).
+- 179 backend tests pass (`pytest -q` on SQLite and against PostgreSQL 16 on the verification machine).
 - Ruff lint and formatting pass; MyPy reports no issues across the backend application package.
 - 4 frontend unit tests and 6 Playwright dashboard interaction tests pass; the React dashboard builds for production (473 modules; 683.74 kB JS). `npm audit` reports 0 vulnerabilities.
 - The Docker Compose stack builds and starts with PostgreSQL, Redis, backend, frontend, Prometheus, and Grafana; the frontend proxy, API, metrics target, and provisioned Grafana dashboard were exercised end to end.
@@ -578,9 +578,9 @@ docker compose build
 
 Current verification results:
 
-- `176 passed` on SQLite with Redis DB 15 for shared gateway state (134.0 s).
-- `176 passed` against PostgreSQL 16 with the same suite and a dedicated test database (157.7 s).
-- `ruff check app tests`: all checks passed; `ruff format --check app tests`: 72 files clean.
+- `179 passed` on SQLite with Redis DB 15 for shared gateway state (73.9 s).
+- `179 passed` against PostgreSQL 16 with the same suite and a dedicated test database (142.4 s).
+- `ruff check app tests`: all checks passed; `ruff format --check app tests`: 73 files clean.
 - `mypy app`: success, no issues in 38 source files.
 - 4 frontend unit tests pass (`vitest run`); all 6 Playwright dashboard interaction tests pass against the Vite dev server; the production build transforms 473 modules and emits 683.74 kB JS. `npm audit` reports 0 vulnerabilities.
 - Compose: config valid, both images build, all services start, backend `/readyz` returns `ready` at version `1.2.0`. With a token configured, unauthenticated `/metrics` returns `401`, a bearer/`X-Metrics-Token` request returns `200`, and the Prometheus target is `up`; nginx returns `404` for `/metrics`. The dashboard returns `200`; Grafana is healthy with the provisioned dashboard and both datasources.

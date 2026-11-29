@@ -40,7 +40,7 @@ Optional settings:
 | `SHG_LIVE_PROVIDER` | first credentialed | `openai`, `anthropic` or `gemini` |
 | `SHG_LIVE_STREAM` | `0` | Also exercise SSE streaming |
 | `SHG_LIVE_MAX_TOKENS` | `16` (cap 64) | Bounded completion size |
-| `SHG_LIVE_COST_BUDGET_USD` | `0.05` | Abort before a call whose conservative cost estimate exceeds the budget |
+| `SHG_LIVE_COST_BUDGET_USD` | `0.05` | Maximum billable cost the smoke accepts; it fails if the response reports more. This is not a provider-side hard cap, and `SHG_LIVE_MAX_TOKENS` bounds the call |
 
 ## What it checks
 
@@ -53,13 +53,15 @@ Optional settings:
 - The OpenAI-compatible response has one choice, a message, the selected
   provider/model and gateway routing metadata.
 - Usage fields are present and internally consistent.
-- Cost is present with a provenance value; a provider-reported cost is not
-  required.
-- The response/cost headers are present and the body's billable values are
-  coherent.
+- Cost is present with a known provenance and a positive amount; a
+  provider-reported cost is not required.
+- `X-Request-Id`, provider, cost and cost-source headers are present and the
+  header cost agrees with the body's billable values.
 - An unauthenticated client request returns the normalized `401` envelope.
-- With `SHG_LIVE_STREAM=1`, SSE chunks parse, end with `[DONE]` and include one
-  completion.
+- With `SHG_LIVE_STREAM=1`, SSE chunks parse, end with `[DONE]`, include one
+  completion, and the final chunk carries usage plus gateway cost metadata.
+  Streaming validates the body because provider-specific headers are not known
+  when the HTTP response starts.
 - The original provider enabled state and previous class are restored even on
   failure. No credential is printed or written.
 

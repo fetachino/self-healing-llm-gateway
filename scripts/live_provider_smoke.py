@@ -15,6 +15,7 @@ Optional: SHG_LIVE_PROVIDER=openai|anthropic|gemini, SHG_LIVE_STREAM=1,
 SHG_LIVE_COST_BUDGET_USD=0.05, SHG_LIVE_MAX_TOKENS=16.
 No credential is printed or written. Exit codes: 0 pass/skip, 1 failed.
 """
+
 from __future__ import annotations
 
 import json
@@ -36,7 +37,10 @@ class LiveCase:
 CASES = {
     "openai": LiveCase("openai", "litellm-openai", "openai/gpt-4o-mini", "OPENAI_API_KEY"),
     "anthropic": LiveCase(
-        "anthropic", "litellm-anthropic", "anthropic/claude-3-5-haiku-latest", "ANTHROPIC_API_KEY"
+        "anthropic",
+        "litellm-anthropic",
+        "anthropic/claude-3-5-haiku-latest",
+        "ANTHROPIC_API_KEY",
     ),
     "gemini": LiveCase("gemini", "litellm-gemini", "gemini/gemini-2.0-flash", "GEMINI_API_KEY"),
 }
@@ -97,7 +101,10 @@ def _ensure_class(client: httpx.Client, admin: dict[str, str], case: LiveCase) -
             "hedge_enabled": False,
         },
     )
-    _check(response.status_code in (200, 201), f"could not create smoke class: {_error_text(response)}")
+    _check(
+        response.status_code in (200, 201),
+        f"could not create smoke class: {_error_text(response)}",
+    )
     return name
 
 
@@ -105,11 +112,18 @@ def _enable(client: httpx.Client, admin: dict[str, str], case: LiveCase) -> None
     response = client.patch(
         f"/api/admin/providers/{case.deployment}", headers=admin, json={"enabled": True}
     )
-    _check(response.status_code == 200, f"could not enable provider: {_error_text(response)}")
+    _check(
+        response.status_code == 200,
+        f"could not enable provider: {_error_text(response)}",
+    )
 
 
 def _restore(client: httpx.Client, admin: dict[str, str], case: LiveCase, previous: bool) -> None:
-    client.patch(f"/api/admin/providers/{case.deployment}", headers=admin, json={"enabled": previous})
+    client.patch(
+        f"/api/admin/providers/{case.deployment}",
+        headers=admin,
+        json={"enabled": previous},
+    )
 
 
 def _run_completion(
@@ -129,7 +143,9 @@ def _run_completion(
         with client.stream("POST", "/v1/chat/completions", headers=headers, json=body) as response:
             if response.status_code != 200:
                 response.read()
-                raise SmokeFailure(f"streaming HTTP {response.status_code}: {_error_text(response)}")
+                raise SmokeFailure(
+                    f"streaming HTTP {response.status_code}: {_error_text(response)}"
+                )
             text = "".join(response.iter_text())
             response_headers = dict(response.headers)
         _check("data: [DONE]" in text, "stream did not terminate with [DONE]")
@@ -140,21 +156,42 @@ def _run_completion(
         ]
         _check(bool(chunks), "stream contained no chunks")
         content = ""
+        gateway: dict = {}
+        usage: dict = {}
         for chunk in chunks:
             payload = json.loads(chunk)
-            _check(payload.get("object") == "chat.completion.chunk", "stream chunk has wrong object")
+            _check(
+                payload.get("object") == "chat.completion.chunk",
+                "stream chunk has wrong object",
+            )
             for choice in payload.get("choices", []):
                 content += (choice.get("delta") or {}).get("content") or ""
+            if payload.get("gateway"):
+                gateway = payload["gateway"]
+            if payload.get("usage"):
+                usage = payload["usage"]
         _check(bool(content.strip()), "stream had no assistant content")
-        return {"streamed": True, "content": content}, response_headers
+        _check(bool(gateway), "stream had no final gateway metadata")
+        return {
+            "streamed": True,
+            "content": content,
+            "gateway": gateway,
+            "usage": usage,
+        }, response_headers
     response = client.post("/v1/chat/completions", headers=headers, json=body)
-    _check(response.status_code == 200, f"HTTP {response.status_code}: {_error_text(response)}")
+    _check(
+        response.status_code == 200,
+        f"HTTP {response.status_code}: {_error_text(response)}",
+    )
     payload = response.json()
     return payload, dict(response.headers)
 
 
 def _validate(payload: dict, headers: dict, case: LiveCase, budget: float) -> dict:
-    _check(payload.get("object") == "chat.completion", "response is not an OpenAI chat.completion")
+    _check(
+        payload.get("object") == "chat.completion",
+        "response is not an OpenAI chat.completion",
+    )
     _check(isinstance(payload.get("id"), str) and payload["id"], "response has no id")
     choices = payload.get("choices") or []
     _check(bool(choices), "response has no choices")
@@ -163,22 +200,101 @@ def _validate(payload: dict, headers: dict, case: LiveCase, budget: float) -> di
     _check(bool(str(message.get("content") or "").strip()), "assistant content is empty")
     usage = payload.get("usage") or {}
     _check(int(usage.get("total_tokens") or 0) > 0, "usage.total_tokens is missing or zero")
-    _check(int(usage.get("prompt_tokens") or 0) > 0, "usage.prompt_tokens is missing or zero")
+    _check(
+        int(usage.get("prompt_tokens") or 0) > 0,
+        "usage.prompt_tokens is missing or zero",
+    )
+    _check(
+        int(usage.get("completion_tokens") or 0) > 0,
+        "usage.completion_tokens is missing or zero",
+    )
+    _check(
+        int(usage.get("total_tokens") or 0)
+        == int(usage.get("prompt_tokens") or 0) + int(usage.get("completion_tokens") or 0),
+        "usage.total_tokens is not prompt_tokens + completion_tokens",
+    )
+    _check(bool(choices[0].get("finish_reason")), "choice finish_reason is empty")
     gateway = payload.get("gateway") or {}
-    _check(gateway.get("provider") == case.deployment, f"gateway.provider={gateway.get('provider')!r}")
+    _check(
+        gateway.get("provider") == case.deployment,
+        f"gateway.provider={gateway.get('provider')!r}",
+    )
     model = str(payload.get("model") or "")
     _check(bool(model), "response model is empty")
-    cost_source = gateway.get("cost_source")
-    _check(bool(cost_source), "gateway.cost_source is missing")
-    cost = float(gateway.get("billable_cost_usd") or gateway.get("cost_usd") or 0.0)
-    _check(cost >= 0, "negative cost")
+    _check(bool(gateway.get("served_model")), "gateway.served_model is empty")
+    cost_info = gateway.get("cost") or {}
+    cost_source = cost_info.get("source") or gateway.get("cost_source")
+    _check(bool(cost_source), "gateway cost source is missing")
+    _check(cost_source != "unavailable", "gateway could not price the commercial call")
+    cost = float(
+        gateway.get("billable_cost_usd") or cost_info.get("usd") or gateway.get("cost_usd") or 0.0
+    )
+    _check(cost > 0, "billable cost is not positive")
     _check(cost <= budget, f"cost ${cost:.6f} exceeds budget ${budget:.2f}")
+    billable_tokens = gateway.get("billable_tokens")
+    _check(
+        int(billable_tokens or 0) == int(usage.get("total_tokens") or 0),
+        "gateway.billable_tokens does not match usage",
+    )
     _check(
         headers.get("x-gateway-provider") == case.deployment,
         f"X-Gateway-Provider={headers.get('x-gateway-provider')!r}",
     )
+    _check(bool(headers.get("x-request-id")), "X-Request-Id header is missing")
+    _check(bool(headers.get("x-gateway-cost-usd")), "X-Gateway-Cost-USD header is missing")
+    _check(
+        headers.get("x-gateway-cost-source") == cost_source,
+        f"X-Gateway-Cost-Source={headers.get('x-gateway-cost-source')!r}",
+    )
+    header_cost = float(headers.get("x-gateway-cost-usd") or 0.0)
+    _check(abs(header_cost - cost) < 1e-8, "X-Gateway-Cost-USD does not match the body")
     return {
         "model": model,
+        "tokens": int(usage.get("total_tokens") or 0),
+        "cost_usd": cost,
+        "cost_source": cost_source,
+        "provider": gateway.get("provider"),
+    }
+
+
+def _validate_stream(payload: dict, headers: dict, case: LiveCase, budget: float) -> dict:
+    """Validate the final streamed chunk, where usage and gateway metadata live."""
+    _check(payload.get("streamed") is True, "stream marker is missing")
+    gateway = payload.get("gateway") or {}
+    usage = payload.get("usage") or {}
+    _check(
+        gateway.get("provider") == case.deployment,
+        f"gateway.provider={gateway.get('provider')!r}",
+    )
+    _check(bool(gateway.get("served_model")), "streamed served_model is empty")
+    _check(
+        int(usage.get("total_tokens") or 0) > 0,
+        "streamed usage.total_tokens is missing or zero",
+    )
+    _check(
+        int(usage.get("prompt_tokens") or 0) > 0,
+        "streamed usage.prompt_tokens is missing or zero",
+    )
+    _check(
+        int(usage.get("completion_tokens") or 0) > 0,
+        "streamed usage.completion_tokens is missing or zero",
+    )
+    cost_info = gateway.get("cost") or {}
+    cost_source = cost_info.get("source") or gateway.get("cost_source")
+    _check(bool(cost_source), "streamed cost source is missing")
+    _check(
+        cost_source != "unavailable",
+        "gateway could not price the streamed commercial call",
+    )
+    cost = float(gateway.get("billable_cost_usd") or cost_info.get("usd") or 0.0)
+    _check(cost > 0, "streamed billable cost is not positive")
+    _check(cost <= budget, f"cost ${cost:.6f} exceeds budget ${budget:.2f}")
+    _check(
+        headers.get("x-gateway-request-class") is not None,
+        "streaming response has no request-class header",
+    )
+    return {
+        "model": str(gateway.get("served_model") or case.model),
         "tokens": int(usage.get("total_tokens") or 0),
         "cost_usd": cost,
         "cost_source": cost_source,
@@ -213,6 +329,9 @@ def main() -> int:
         return 0
     base_url = os.environ.get("SHG_GATEWAY_URL", "http://localhost:8000").rstrip("/")
     budget = float(os.environ.get("SHG_LIVE_COST_BUDGET_USD", "0.05"))
+    if budget <= 0:
+        print("skipped: SHG_LIVE_COST_BUDGET_USD must be positive")
+        return 0
     max_tokens = max(1, min(int(os.environ.get("SHG_LIVE_MAX_TOKENS", "16")), 64))
     stream = os.environ.get("SHG_LIVE_STREAM") == "1"
     admin = {"X-Admin-Key": admin_key}
@@ -222,26 +341,22 @@ def main() -> int:
     try:
         with httpx.Client(base_url=base_url, timeout=60.0) as client:
             health = client.get("/healthz")
-            _check(health.status_code == 200, f"gateway /healthz returned {health.status_code}")
+            _check(
+                health.status_code == 200,
+                f"gateway /healthz returned {health.status_code}",
+            )
             validate = client.get(f"/api/admin/providers/{case.deployment}/validate", headers=admin)
-            _check(validate.status_code == 200, f"provider lookup failed: {_error_text(validate)}")
+            _check(
+                validate.status_code == 200,
+                f"provider lookup failed: {_error_text(validate)}",
+            )
             previous = bool(validate.json().get("enabled"))
             _enable(client, admin, case)
             class_name = _ensure_class(client, admin, case)
             _check_error_shapes(client)
             payload, headers = _run_completion(client, api_key, class_name, max_tokens, stream)
             if stream:
-                _check(
-                    headers.get("x-gateway-provider") == case.deployment,
-                    "stream provider header mismatch",
-                )
-                summary = {
-                    "model": payload.get("model", case.model),
-                    "tokens": 0,
-                    "cost_usd": 0.0,
-                    "cost_source": "n/a for streaming response body",
-                    "provider": case.deployment,
-                }
+                summary = _validate_stream(payload, headers, case, budget)
             else:
                 summary = _validate(payload, headers, case, budget)
     except (httpx.HTTPError, SmokeFailure, ValueError) as exc:

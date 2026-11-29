@@ -68,9 +68,10 @@ Playwright traces/screenshots.
 `scripts/live_provider_smoke.py` is opt-in and makes real billable calls. It is
 never part of pull-request CI. See
 [`live-provider-smoke.md`](live-provider-smoke.md) for the exact variables,
-assertions, cost bound and outcome classification. This release recorded
-**SKIPPED** because no provider credential was present; no live model response
-is claimed.
+assertions, cost bound and outcome classification. The envelope validation is
+also covered without credentials by `tests/unit/test_live_smoke_validation.py`.
+This release recorded **SKIPPED** because no provider credential was present;
+no live model response is claimed.
 
 ## Compose and monitoring
 
