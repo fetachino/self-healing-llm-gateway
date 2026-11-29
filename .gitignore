@@ -36,6 +36,7 @@ backend/app/static/
 
 # Local media staging
 docs/video-raw/
+docs/demo-build/
 
 # Editors and OS
 .idea/
