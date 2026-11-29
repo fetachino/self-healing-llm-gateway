@@ -8,8 +8,10 @@ production concern.
 The repository's regular tests use deterministic mock deployments. The opt-in
 live smoke test is the only path that proves a real commercial provider call.
 In this environment no `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or
-`GEMINI_API_KEY` was available, so the recorded result is **SKIPPED**. Mocked
-tests are not presented as a live provider pass.
+`GEMINI_API_KEY` was available, so the recorded result is **BLOCKED/NOT RUN**.
+Three real LiteLLM configurations exist and are structurally tested, but no
+commercial request was made. Mocked tests are not presented as a live provider
+pass.
 
 ## Cache provenance
 
@@ -30,13 +32,15 @@ The elevated demo limit is not a production default.
 
 ## Benchmark comparability
 
-The v1.1.0 headline benchmark (28.69 req/s normal) is **not directly
-comparable** to the v1.0.1 baseline (65.88 req/s). The v1.1.0 run used two
-Uvicorn workers behind the Compose frontend plus Redis rolling-health writes on
-every attempt; the v1.0.1 baseline was a single-process host server without
-those writes. Only behavioral outcomes are compared. Any future v1.2.0 run must
-state its worker count, datastores, hardware and client type; a wall-clock
-number from a differently shaped stack is not a capacity claim.
+The current v1.3.0 run (38.91 req/s normal, p95 1026.62 ms) used two host
+Uvicorn workers, PostgreSQL 16, Redis rolling-health writes and the mock fleet.
+It is **not directly comparable** to the historical v1.0.1 baseline (65.88 req/s,
+single process, no rolling-health writes) or the v1.1.0 run (28.69 req/s,
+two workers through the Compose frontend). Only behavioral outcomes are
+compared across those runs. The v1.3.0 numbers are a single-workstation,
+mock-provider measurement, not commercial LLM latency or a cloud capacity
+claim. Any future run must state its worker count, datastores, hardware and
+client type.
 
 ## Deferred delivery is at-least-once
 
@@ -57,10 +61,11 @@ latency and wake-up behavior degrade.
 
 ## Budget guards are not hard financial caps
 
-Admission reserves a conservative bound; a provider may report more tokens or a
-higher price than the bound, and a crash after the provider call but before the
-ledger commit can lose that individual spend. The tenant budget is an admission
-guard, not an invoice-level hard stop.
+Admission reserves the worst-case attempt/hedge bound before the first upstream
+call; a provider may still report more tokens or a higher price than the bound,
+and a crash after the provider call but before the ledger commit can lose that
+individual spend. Tenant and feature scopes are independent admission guards,
+not invoice-level hard stops. Set provider-side budgets and alerts as well.
 
 ## Hedging costs money
 
@@ -85,7 +90,10 @@ network, terminate TLS at a trusted proxy, rotate keys and back up PostgreSQL.
 
 ## Single-host Compose reference
 
-The Compose stack is a reference deployment with loopback port bindings. It is
-not a multi-region or highly available control plane. Production deployments
-must supply managed PostgreSQL/Redis, external secret management, backups,
-network policy and independent monitoring.
+The Compose stack is a reference deployment. The frontend is published on the
+host; the API, Prometheus and Grafana ports bind to loopback by default, and
+PostgreSQL/Redis have no host ports. It is not a multi-region or highly
+available control plane. Production deployments must supply TLS termination,
+managed PostgreSQL/Redis, external secret management, backups/restore drills,
+network policy, alert routing and independent monitoring. A fresh production
+database is intentionally not ready until a provider is registered.

@@ -32,8 +32,18 @@ Coverage relevant to this release:
   fallback claim during a Redis outage, retry/backoff scheduling, dead-letter
   after the attempt budget, and two concurrent workers producing one winner;
 - populated v1.1.0 migration to head, downgrade and re-upgrade;
-- existing rolling-health, breaker, class ordering, attribution, budget,
-  streaming, cache, idempotency and tenant-isolation suites.
+- per-attempt accounting for success, failure, streaming success, streaming
+  cancellation, retries and hedges;
+- tenant and feature budget admission, concurrent feature isolation, worst-case
+  attempt reservation and same-scope holds;
+- production secret/CORS validation, provider credential presence and Compose
+  hardening assets;
+- existing rolling-health, breaker, class ordering, attribution, streaming,
+  cache, idempotency and tenant-isolation suites.
+
+The readiness run recorded `229 passed in 135.25s` on SQLite and `229 passed in
+179.60s` against PostgreSQL 16, with `76 files already formatted` and no MyPy
+issues in 38 source files.
 
 ## Frontend
 
@@ -70,22 +80,33 @@ never part of pull-request CI. See
 [`live-provider-smoke.md`](live-provider-smoke.md) for the exact variables,
 assertions, cost bound and outcome classification. The envelope validation is
 also covered without credentials by `tests/unit/test_live_smoke_validation.py`.
-This release recorded **SKIPPED** because no provider credential was present;
-no live model response is claimed.
+This release records **BLOCKED/NOT RUN** because no provider credential was
+present. No live model response, latency or invoice is claimed. The three
+LiteLLM configurations are structurally tested only; the mock suite is not a
+live-provider pass.
 
 ## Compose and monitoring
 
 ```bash
 docker compose config --quiet
 docker compose build backend frontend
-docker compose up -d --wait
+docker compose up -d postgres redis backend
+# register and enable a provider before readiness, then:
+docker compose up -d frontend prometheus grafana
 curl -fsS http://localhost:8000/readyz
 curl -fsS http://localhost:8000/metrics -H "Authorization: Bearer $SHG_METRICS_TOKEN"
 node scripts/verify_grafana_panels.mjs
 ```
 
+The development Compose stack seeds mock providers and can use `up --wait`.
+The production profile deliberately has no provider on a fresh database, so
+`/readyz` remains `503` until one is registered; do not use `up --wait` for
+that first boot. See [`production-deployment.md`](production-deployment.md).
+
 The Grafana verifier queries every panel through Grafana's API and fails if a
-panel returns an error or no frames. See [`grafana.md`](grafana.md).
+panel returns an error or no frames. Rate panels need at least two scrape
+intervals, and the failover/retry panels use `vector(0)` so they render zero
+before the first event. See [`grafana.md`](grafana.md).
 
 ## Recovery demo
 
