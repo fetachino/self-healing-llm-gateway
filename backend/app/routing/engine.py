@@ -525,7 +525,7 @@ class Router:
         TOKENS_TOTAL.labels(provider=outcome.provider, model=outcome.served_model, direction="output").inc(
             outcome.usage.output_tokens
         )
-        if outcome.cost.usd > 0:
+        if outcome.cost.usd > 0 and outcome.provider != "cache":
             ESTIMATED_COST.labels(
                 provider=outcome.provider, model=outcome.served_model, tenant=auth.tenant_name
             ).inc(outcome.cost.usd)
