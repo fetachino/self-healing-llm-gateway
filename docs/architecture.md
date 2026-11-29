@@ -131,6 +131,10 @@ Errors are normalized into a small class set. Retryable classes are `timeout`, `
 
 `max_attempts_per_request` bounds total provider calls, not just retries. Backoff uses `min(base * 2^(attempt-1), cap)` with full jitter. Candidate rotation starts after the last selected provider so repeated failures walk the ordered fleet instead of hammering one endpoint.
 
+### Hedging
+
+For a class with `hedging.enabled`, the router starts the primary candidate and, if that call is still running after `hedge_delay_ms`, starts the next healthy candidate. The first successful completion wins; the other call is cancelled where the adapter supports cancellation. Streaming requests bypass hedging because replaying a partial stream would duplicate output. The loser still incurs provider cost, so the request stores separate `hedge_*` usage and cost fields and a `routing_events` row with `is_hedge = true`; the public response reports billable cost/tokens as the sum of both calls. If both calls fail, the normal bounded failure path returns one error. Hedging is opt-in per class and there is no per-request override.
+
 ### Breaker
 
 ```mermaid
@@ -154,7 +158,7 @@ Each attempt appends a success/failure and latency sample to a bounded Redis lis
 ```mermaid
 stateDiagram-v2
     [*] --> pending: 202 accepted + committed
-    pending --> running: worker claim (SKIP LOCKED)
+    pending --> running: Redis due-ID claim or SKIP LOCKED fallback
     running --> succeeded: router success
     running --> pending: retryable failure + backoff
     running --> dead: attempts exhausted or terminal failure
@@ -162,7 +166,9 @@ stateDiagram-v2
     pending --> cancelled: operator cancel (model supports state)
 ```
 
-Queue jobs are durable rows. Redis is a latency optimization: if the wake-up is lost, the worker's poll loop still finds due jobs. PostgreSQL claims use `FOR UPDATE SKIP LOCKED`; the SQLite fallback uses a compare-and-swap update so two workers cannot both claim the same pending row. Each claim carries an owner, a random lease token, and an expiry. A heartbeat renews the lease at one third of the lease interval, and every completion/retry update is fenced by `(state=running, lease_token=token)`; a stale worker can no longer overwrite a newer owner's result.
+Queue jobs are durable PostgreSQL rows. Enqueue commits the row and adds its ID to a Redis sorted set scored by due time. Workers atomically pop due IDs, then issue a conditional PostgreSQL claim; the conditional update is the final authority, so a stale index entry cannot steal a running job. The index is rebuilt from PostgreSQL at startup, reconciled every `SHG_QUEUE_REDIS_RECONCILE_SECONDS`, and bypassed by a `FOR UPDATE SKIP LOCKED` scan when Redis is unavailable. A process that dies after popping IDs but before claiming loses only index hints until the next reconciliation. The SQLite fallback uses a compare-and-swap claim.
+
+Each claim carries an owner, a random lease token, and an expiry. A heartbeat renews the lease at one third of the lease interval, and every completion/retry update is fenced by `(state=running, lease_token=token)`; a stale worker can no longer overwrite a newer owner's result. Fenced failures update the row to retry/dead only when the token still owns it, and only then add or remove the Redis index member.
 
 Delivery is **at-least-once**, not exactly-once. If a worker is paused long enough for its lease to expire, recovery may hand the job to another worker while the first is still inside a provider call. Fencing prevents duplicate database transitions, but it cannot undo an upstream call that has already happened. Closing that hole requires provider-side idempotency keys, which are not available for every adapter. This limitation is explicit rather than hidden behind the lease.
 
@@ -174,8 +180,8 @@ Delivery is **at-least-once**, not exactly-once. If a worker is paused long enou
 | `api_keys` | Prefix + SHA-256 hash, tenant, revocation and last-use timestamps |
 | `providers` | Deployment config: kind, model alias, priority, weight, prices, context, tools, enabled, health window and per-provider breaker policy |
 | `requests` | One row per gateway request: status, provider, latency, tokens, cost/provenance, feature/class attribution, routing reason, cache, source, client fingerprint |
-| `request_classes` | Server-owned class preferences, per-class attempt budget, enabled flag, audit timestamp |
-| `routing_events` | Ordered attempt trace including breaker skips and chaos flags |
+| `request_classes` | Server-owned class preferences, per-class attempt budget, hedge enabled/delay, enabled flag, audit timestamp |
+| `routing_events` | Ordered attempt trace including breaker skips, chaos flags and hedge calls |
 | `breaker_transitions` | Durable audit of state changes and reasons |
 | `queue_jobs` | Payload, state, attempts, next attempt, owner/token/lease expiry, response, last error |
 | `budget_holds` | Durable per-tenant admission reservations with period, amount, and expiry |
@@ -191,7 +197,7 @@ PostgreSQL is the system of record. Redis is treated as rebuildable coordination
 - **Rate limiting:** a single Lua script increments and expires the window, returning a retry-after value when denied.
 - **Breaker and health:** breaker state, probe permits, failure timestamps, and bounded rolling health samples are updated atomically in Redis; PostgreSQL records breaker transitions and request attribution for history.
 - **Attribution:** feature and class are validated and persisted per request; retries and failovers preserve both dimensions, and cache hits retain the current request attribution while recording avoided cost.
-- **Queue:** PostgreSQL row locks plus `SKIP LOCKED` allow multiple workers. SQLite claims use a conditional update. Expired leases are recoverable, live leases are renewed, and terminal updates are token-fenced. Delivery is at-least-once, not exactly-once.
+- **Queue:** The Redis due index serializes due-ID delivery; PostgreSQL conditional claims plus row locks make the database state authoritative across workers. SQLite claims use a conditional update. Expired leases are recoverable, live leases are renewed, and terminal updates are token-fenced. Delivery is at-least-once, not exactly-once.
 - **Cache:** tenant ID is part of the key, so a hit is only readable by the tenant that stored it.
 - **Budgets:** admission takes a per-tenant PostgreSQL advisory lock, sums committed request cost plus unexpired `budget_holds`, and commits the hold before the provider call. The request record and hold release commit in one transaction. Redis is not in this path, so flushing Redis cannot reset spend or limits. SQLite uses a process-local lock and is a development/test fallback only.
 - **Budget limits are admission guards, not hard financial caps.** The reservation is a conservative token/price bound, but a provider may report more tokens or a higher cost than that bound, and a process crash after the provider call but before the ledger commit can lose that spend. Active requests renew their holds at one third of `budget_hold_seconds` (default 600); abandoned holds expire after that base lifetime. Renewal only updates unexpired rows, so a delayed heartbeat cannot resurrect a hold that admission has already reused.
@@ -202,7 +208,7 @@ Streaming is handled by `StreamingSession`. The router chooses and attempts a pr
 
 ## Observability
 
-The application exports a dedicated Prometheus registry at `/metrics`. Grafana is provisioned with a dashboard for traffic, errors, latency percentiles, breaker state, failover/retry rates, cache results, queue depth, tokens, and estimated cost. Feature and request-class attribution live in PostgreSQL-backed admin/usage queries; they are deliberately not Prometheus labels because they are tenant-defined and unbounded. The endpoint contains aggregate counters, bounded labels, and latency histograms, never prompts, API keys, or response bodies.
+The application exports a dedicated Prometheus registry at `/metrics`. Grafana is provisioned with a 14-panel dashboard for traffic, errors, latency percentiles, breaker state, failover/retry rates, cache results, queue depth/retries, tokens, estimated cost, and PostgreSQL-backed cost per hour by tenant and by feature. All panels are checked through Grafana's datasource API, not just parsed from JSON. Feature and request-class attribution live in PostgreSQL-backed admin/usage queries; they are deliberately not Prometheus labels because they are tenant-defined and unbounded. The endpoint contains aggregate counters, bounded labels, and latency histograms, never prompts, API keys, or response bodies.
 
 Set `SHG_METRICS_TOKEN` to require `Authorization: Bearer <token>` or `X-Metrics-Token: <token>` on `/metrics`; either valid credential is accepted. The Compose Prometheus entrypoint renders the token into a `credentials_file`, so enabling protection does not break scraping. When it is unset, the endpoint is unauthenticated by design for the single-host Compose reference: Prometheus scrapes it over the internal network, nginx does not proxy the path, and the backend, Prometheus, and Grafana host ports bind to loopback. In any other topology, set the token or enforce a network policy that allows only the monitoring scraper. This is a deployment decision, not an application default that silently assumes isolation.
 
@@ -227,5 +233,6 @@ For production, put the frontend behind a TLS-terminating proxy, use managed Pos
 - **Exact-match cache** over semantic cache: predictable correctness and tenant isolation, at the cost of lower hit rates.
 - **Priority + weight** over learned routing: explainable, reproducible behavior; no training data or opaque scoring.
 - **Breaker-gated routing** over EWMA-only selection: one clear eligibility authority, with health retained for operators.
-- **PostgreSQL queue** over Redis-only queue: durable accepted work and dead-letter inspection; Redis remains the wake-up path.
+- **PostgreSQL ledger plus Redis index** over a Redis-only queue: durable accepted work, dead-letter inspection and a rebuildable index; the cost is a reconciliation path and at-least-once delivery rather than a single-system exactly-once claim.
 - **Bounded attempts** over unlimited retries: predictable tail latency and cost during an outage.
+- **Opt-in hedging** over hedging every request: lower tail latency only where the class asks for it, at the cost of duplicated provider spend and load during the overlap window.

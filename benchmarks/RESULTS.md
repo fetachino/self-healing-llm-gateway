@@ -2,6 +2,8 @@
 
 These numbers were measured on 2026-11-29 with the committed harness against the v1.1.0 gateway running in the local Docker Compose stack. They are mock-provider measurements, not commercial LLM performance. Raw output is in `benchmark-20261129T051333Z.json`.
 
+> **v1.2.0 note:** this release did not repeat the load run. It added production request-class configuration, opt-in hedging and a Redis due-work index; the numbers below remain v1.1.0 observations and are not a v1.2.0 capacity claim. The v1.0.1 baseline (65.88 req/s) is also not directly comparable: it used one host process without rolling-health writes.
+
 ## Environment
 
 | | |
