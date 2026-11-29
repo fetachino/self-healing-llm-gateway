@@ -2,6 +2,39 @@
 
 All notable changes to this project are documented here. The format follows Keep a Changelog; versions use semantic versioning.
 
+## [1.1.0] - 2026-11-29
+
+### Added
+
+- Genuine LiteLLM deployments for three independent provider families: OpenAI (`openai/gpt-4o-mini`), Anthropic (`anthropic/claude-3-5-haiku-latest`), and Gemini (`gemini/gemini-2.0-flash`). Each row has its own model, key environment variable, priority, capability set, and disabled-by-default seed state; startup validation and an opt-in live smoke test report missing credentials without exposing values.
+- Request attribution for tenant, feature/application, and request class, with provider, model, token, cost-source, cache-savings, retry, and failover provenance persisted through the request ledger and exposed in `/v1/usage` and admin cost breakdowns.
+- Bounded rolling provider health in Redis: success/error rates, p50/p95/p99 latency, normalized error classes, TTL expiry, a hard sample cap, atomic Lua writes, multi-worker reads, and a minimum-sample safety gate.
+- Latency- and error-rate-aware circuit breakers with per-provider thresholds, minimum observations, rolling windows, cooldown escalation, half-open probes, required successful probes, shared Redis state, persisted transition reasons, and operator reset.
+- Server-owned request classes (`interactive`, `standard`, `batch`, `high_reliability`, `cost_sensitive`) with ordered provider preferences, weights, model compatibility, class-specific attempt budgets, fallback preservation, breaker respect, and a recorded selection reason. Clients submit only a validated class name; arbitrary provider/routing metadata is rejected.
+- Dashboard cost, volume, token, feature, class, and cache-savings breakdowns with filters and request drill-down; provider pages and breakers expose health, thresholds, open reason, and probe results.
+- Expanded benchmark suite covering normal, degraded, complete primary failure, error-rate and p95 breaker opening, half-open recovery, class routing, attribution, cache savings, multi-worker consistency, and healthy recovery. The 2026-11-29 run measured 120 normal requests at 32.65 req/s, 100% success, p95 854.06 ms on the two-worker Compose stack; the isolated error-rate breaker opened at 60% with reason `error_rate_threshold`, the p95 breaker opened at 892.39 ms, the first half-open probe stayed half-open at 1/2, the second closed it, and two workers reported identical 25-sample health windows.
+- A separate 1:33 recovery-drill video built from the running v1.1.0 app, with timestamped narration, live breaker/health/request evidence JSON, MP4/WebM, and a poster. The longer walkthrough remains available.
+- Regression tests for rolling-health percentiles, expiry, concurrency and multi-worker reads, threshold and per-provider breaker policy, half-open probes, class ordering/retries/bypass resistance, attribution, feature/class migration indexes, and the populated v1.0.1 upgrade/downgrade/re-upgrade path.
+
+### Changed
+
+- Version bumped to 1.1.0 across the application, backend package, frontend package, and documentation.
+- The admin provider list exposes only enabled deployments; disabled LiteLLM seeds still validate at startup and report readiness without being routable.
+- README, architecture, API, reliability, benchmark, and demo documentation cover rolling health, threshold breakers, request classes, attribution, cardinality limits, the three provider families, and the new metrics.
+- CI now runs 151 backend tests on SQLite and PostgreSQL 16, 4 frontend tests, the production frontend build, Ruff/format/MyPy, Compose startup, metrics-auth checks, dashboard/Prometheus/Grafana readiness, and migration checks. Live paid-provider calls are never part of CI.
+
+### Fixed
+
+- Provider configuration validation reports disabled rows' missing credentials as warnings rather than failing startup, while enabled rows remain strict.
+- Class routing cannot be bypassed with request metadata, cannot select incompatible models, and still yields to an open breaker.
+- Filtered attribution benchmark queries are isolated from historical rows so repeated runs report exact feature/class counts.
+
+### Upgrade notes
+
+- Run `alembic upgrade head`. Migration `8d4b2f1c9a70` adds provider health/breaker policy columns, request attribution columns and indexes, and the `request_classes` table. Its downgrade removes them; the migration suite verifies upgrade from a populated v1.0.1 schema, downgrade, and re-upgrade.
+- Request classes are seeded only when `SHG_SEED_DEMO_DATA=true`. Production deployments must create their class rows explicitly; an unknown class returns `400 unknown_request_class`.
+- `SHG_BREAKER_ERROR_RATE_THRESHOLD`, `SHG_BREAKER_P95_LATENCY_MS`, `SHG_BREAKER_MIN_OBSERVATIONS`, `SHG_HEALTH_WINDOW_SECONDS`, `SHG_HEALTH_MAX_SAMPLES`, and `SHG_HEALTH_MIN_SAMPLES` control the new health/breaker behavior. A threshold of `0` disables that threshold; the legacy failure-count path applies only when both are disabled.
+
 ## [1.0.1] - 2026-11-29
 
 ### Fixed

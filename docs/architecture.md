@@ -18,9 +18,10 @@ flowchart TB
     subgraph Gateway
         API[FastAPI API]
         AUTH[Key auth + rate limit]
-        ROUTER[Routing engine]
+        ROUTER[Routing engine + class policy]
         CACHE[Exact-match cache]
-        BREAKER[Breaker client]
+        HEALTH[Rolling health]
+        BREAKER[Threshold breaker]
         QUEUE[Deferred queue worker]
         METRICS[Prometheus collector]
     end
@@ -46,6 +47,7 @@ flowchart TB
     NGINX --> API
     API --> AUTH --> ROUTER
     ROUTER --> CACHE
+    ROUTER --> HEALTH
     ROUTER --> BREAKER
     ROUTER --> MOCK
     ROUTER --> LITELLM --> UP
@@ -61,8 +63,9 @@ flowchart TB
 | --- | --- | --- |
 | nginx | TLS boundary in production, static SPA, request proxying, streaming-friendly buffering | Routing or retries |
 | FastAPI API | Authentication, validation, rate limits, response contract, streaming, queue admission | Provider-specific protocol details |
-| Routing engine | Candidate order, breaker permit, attempts, failover, persistence, usage/cost | Provider credentials |
-| Breaker | Rolling failure accounting, open/half-open transitions, cooldown escalation | Request retry policy |
+| Routing engine | Class resolution, candidate order, breaker permit, attempts, failover, persistence, usage/cost attribution | Provider credentials |
+| Rolling health | Bounded success/error/latency samples and exact p50/p95/p99 per provider | Breaker eligibility |
+| Breaker | Error-rate/p95 threshold evaluation, open/half-open transitions, cooldown escalation, probe accounting | Request retry policy |
 | Redis | Shared ephemeral coordination: breaker state, rate windows, cache, idempotency, health, chaos, queue wake-up | System of record |
 | PostgreSQL | Tenants, keys, providers, requests, routing events, queue jobs, breakers transitions, audit log, seed rows | Hot-path synchronization |
 | Queue worker | Durable deferred delivery, leases, backoff, dead-letter transitions | Client-facing HTTP response |
@@ -88,7 +91,8 @@ sequenceDiagram
         A->>X: reserve key + fingerprint
     end
     A->>R: complete(request)
-    R->>R: select candidates by model, priority, weight
+    R->>R: resolve server-owned request class
+    R->>R: select candidates by model, class order, priority, weight
     R->>X: cache lookup (if eligible)
     alt cache hit
         R-->>A: cached outcome
@@ -103,7 +107,7 @@ sequenceDiagram
                 alt success
                     P-->>R: content + usage
                     R->>B: record success
-                    R->>X: record health sample
+                    R->>X: bounded health sample (latency, class)
                 else retryable failure
                     P-->>R: normalized error
                     R->>B: record failure
@@ -132,18 +136,18 @@ Errors are normalized into a small class set. Retryable classes are `timeout`, `
 ```mermaid
 stateDiagram-v2
     [*] --> closed
-    closed --> open: failures >= threshold within window
+    closed --> open: error rate or p95 threshold crossed (minimum samples)
     open --> half_open: cooldown expires
     half_open --> closed: probes succeed
     half_open --> open: probe fails; cooldown *= multiplier (capped)
     open --> closed: operator reset
 ```
 
-The breaker is keyed by provider name and stored in Redis. Failure timestamps live in a sorted set trimmed to the rolling window. State transitions and probe permits run as Lua scripts so replicas cannot both over-admit probes. After the configured number of probe successes (default 2), the breaker closes; any probe failure reopens it with an escalated cooldown.
+The breaker is keyed by provider name and stored in Redis. Failure timestamps live in a sorted set trimmed to the rolling window, while rolling success and latency samples live in a bounded health list. A provider opens when either the configured error-rate threshold or p95 latency threshold is crossed after the minimum observation count; the legacy absolute failure count still works when both thresholds are disabled. State transitions and probe permits run as Lua scripts so replicas cannot both over-admit probes. After the configured number of probe successes (default 2), the breaker closes and clears the pre-recovery health window; any probe failure reopens it with an escalated cooldown. Per-provider rows can override thresholds, window, minimum observations, and cooldown.
 
 ### Health telemetry
 
-Each attempt records success/latency into a Redis EWMA and persists periodic provider health snapshots. The dashboard and admin API expose these signals for humans. Routing eligibility itself is governed by the breaker; health is advisory rather than a second, conflicting routing authority.
+Each attempt appends a success/failure and latency sample to a bounded Redis list per provider. Writes use one Lua script (`LPUSH`/`LTRIM`/`PEXPIRE`), so concurrent workers cannot grow memory without bound. Readers ignore expired samples and compute exact p50/p95/p99, success/error rates, normalized error classes, and timestamps; rates stay explicitly insufficient below the minimum sample count. A second worker sees the same window. The dashboard and admin API expose these signals for humans. Routing eligibility itself is governed by the breaker; health is advisory rather than a second, conflicting routing authority.
 
 ### Queue failure path
 
@@ -168,8 +172,9 @@ Delivery is **at-least-once**, not exactly-once. If a worker is paused long enou
 | --- | --- |
 | `tenants` | Rate limit, cache toggle, daily/monthly budget, active flag |
 | `api_keys` | Prefix + SHA-256 hash, tenant, revocation and last-use timestamps |
-| `providers` | Deployment config: kind, model alias, priority, weight, prices, context, tools, enabled |
-| `requests` | One row per gateway request: status, provider, latency, tokens, cost/provenance, cache, source, client fingerprint |
+| `providers` | Deployment config: kind, model alias, priority, weight, prices, context, tools, enabled, health window and per-provider breaker policy |
+| `requests` | One row per gateway request: status, provider, latency, tokens, cost/provenance, feature/class attribution, routing reason, cache, source, client fingerprint |
+| `request_classes` | Server-owned class preferences, per-class attempt budget, enabled flag, audit timestamp |
 | `routing_events` | Ordered attempt trace including breaker skips and chaos flags |
 | `breaker_transitions` | Durable audit of state changes and reasons |
 | `queue_jobs` | Payload, state, attempts, next attempt, owner/token/lease expiry, response, last error |
@@ -184,7 +189,8 @@ PostgreSQL is the system of record. Redis is treated as rebuildable coordination
 
 - **Idempotency:** Redis reservations prevent concurrent duplicate work; the final response is stored after success. PostgreSQL queue enqueue also checks a tenant-scoped idempotency key.
 - **Rate limiting:** a single Lua script increments and expires the window, returning a retry-after value when denied.
-- **Breaker:** state and probe permits are updated atomically in Redis; PostgreSQL records transitions for history.
+- **Breaker and health:** breaker state, probe permits, failure timestamps, and bounded rolling health samples are updated atomically in Redis; PostgreSQL records breaker transitions and request attribution for history.
+- **Attribution:** feature and class are validated and persisted per request; retries and failovers preserve both dimensions, and cache hits retain the current request attribution while recording avoided cost.
 - **Queue:** PostgreSQL row locks plus `SKIP LOCKED` allow multiple workers. SQLite claims use a conditional update. Expired leases are recoverable, live leases are renewed, and terminal updates are token-fenced. Delivery is at-least-once, not exactly-once.
 - **Cache:** tenant ID is part of the key, so a hit is only readable by the tenant that stored it.
 - **Budgets:** admission takes a per-tenant PostgreSQL advisory lock, sums committed request cost plus unexpired `budget_holds`, and commits the hold before the provider call. The request record and hold release commit in one transaction. Redis is not in this path, so flushing Redis cannot reset spend or limits. SQLite uses a process-local lock and is a development/test fallback only.
@@ -196,7 +202,7 @@ Streaming is handled by `StreamingSession`. The router chooses and attempts a pr
 
 ## Observability
 
-The application exports a dedicated Prometheus registry at `/metrics`. Grafana is provisioned with a dashboard for traffic, errors, latency percentiles, breaker state, failover/retry rates, cache results, queue depth, tokens, and estimated cost. The endpoint contains aggregate counters, labels, and latency histograms, never prompts, API keys, or response bodies.
+The application exports a dedicated Prometheus registry at `/metrics`. Grafana is provisioned with a dashboard for traffic, errors, latency percentiles, breaker state, failover/retry rates, cache results, queue depth, tokens, and estimated cost. Feature and request-class attribution live in PostgreSQL-backed admin/usage queries; they are deliberately not Prometheus labels because they are tenant-defined and unbounded. The endpoint contains aggregate counters, bounded labels, and latency histograms, never prompts, API keys, or response bodies.
 
 Set `SHG_METRICS_TOKEN` to require `Authorization: Bearer <token>` or `X-Metrics-Token: <token>` on `/metrics`; either valid credential is accepted. The Compose Prometheus entrypoint renders the token into a `credentials_file`, so enabling protection does not break scraping. When it is unset, the endpoint is unauthenticated by design for the single-host Compose reference: Prometheus scrapes it over the internal network, nginx does not proxy the path, and the backend, Prometheus, and Grafana host ports bind to loopback. In any other topology, set the token or enforce a network policy that allows only the monitoring scraper. This is a deployment decision, not an application default that silently assumes isolation.
 
