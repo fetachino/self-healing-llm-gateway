@@ -1,0 +1,17 @@
+apiVersion: 1
+
+datasources:
+  - name: GatewayPostgres
+    uid: gateway-postgres
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    database: gateway
+    user: gateway
+    secureJsonData:
+      password: $POSTGRES_PASSWORD
+    jsonData:
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: false
+    editable: false
