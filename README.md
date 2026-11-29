@@ -555,7 +555,15 @@ Raw output: [`benchmarks/results/benchmark-20261128T214542Z.json`](benchmarks/re
 | Queue | ![Queue](docs/screenshots/08-queue.png) |
 | Playground | ![Playground](docs/screenshots/09-playground.png) |
 
-Video: [`docs/demo-walkthrough.mp4`](docs/demo-walkthrough.mp4) (H.264; the WebM source is also included).
+**Narrated walkthrough** (5:19)
+
+<video controls preload="metadata" poster="https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@bbc6dc8/docs/demo-poster.jpg" width="100%">
+  <source src="https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@bbc6dc8/docs/demo-walkthrough.webm" type="video/webm">
+  <source src="https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@bbc6dc8/docs/demo-walkthrough.mp4" type="video/mp4">
+  Your browser does not support HTML video. <a href="https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@bbc6dc8/docs/demo-walkthrough.mp4">Watch the MP4</a>.
+</video>
+
+[Chaptered transcript](docs/demo-transcript.md) · [MP4](https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@bbc6dc8/docs/demo-walkthrough.mp4) · [WebM](https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@bbc6dc8/docs/demo-walkthrough.webm)
 
 **License**
 
