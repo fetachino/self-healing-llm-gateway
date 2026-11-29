@@ -56,7 +56,7 @@ CI runs the complete backend suite twice: the SQLite fallback and PostgreSQL 16 
 
 ### 7. Metrics and Grafana with real traffic
 
-Not just a scrape check: after a backend restart the harness sent six live requests, confirmed `shg_requests_total{status="success"} 6`, input/output token samples, estimated cost, and `shg_request_duration_seconds_count 6` at `/metrics`; Prometheus returned `up{job="gateway"} = 1` and a nonzero 5-minute request rate. Sustained traffic then populated the provisioned Grafana dashboard, which was captured at 1440x900. The "Requests / minute" panel query was corrected from a 1-minute `increase` to `sum(rate(...[5m])) * 60` so it does not read zero immediately after traffic.
+Not just a scrape check: after a backend restart the harness sent six live requests, confirmed `shg_requests_total{status="success"} 6`, input/output token samples, estimated cost, and `shg_request_duration_seconds_count 6` at `/metrics`; Prometheus returned `up{job="gateway"} = 1` and a nonzero 5-minute request rate. Sustained traffic then populated the provisioned Grafana dashboard, which was captured at 1440x900. The "Requests / minute" panel query was corrected from a 1-minute `increase` to `sum(rate(...[5m])) * 60` so it does not read zero immediately after traffic. A final cache miss/hit check showed `shg_cache_savings_usd_estimated_total` increasing while no `shg_estimated_cost_usd_total{provider="cache"}` series was emitted, so cache hits are not counted as spend.
 
 ## Regression coverage added
 
@@ -70,11 +70,11 @@ Not just a scrape check: after a backend restart the harness sent six live reque
 
 | Gate | Result |
 | --- | --- |
-| Ruff format check | 54 files already formatted |
+| Ruff format check | 55 files already formatted |
 | Ruff check | all checks passed |
 | MyPy | no issues in 33 source files |
-| Pytest, SQLite | 87 passed in 43.49s |
-| Pytest, PostgreSQL 16 | 87 passed in 65.25s |
+| Pytest, SQLite | 89 passed in 36.23s |
+| Pytest, PostgreSQL 16 | 89 passed in 64.39s |
 | Migration round-trip | `7b2f9c4d1a6e` -> base -> head; `alembic check` reports no new operations |
 | Compose | config valid; backend and frontend images build; six services start; `/readyz` and dashboard return 200 |
 

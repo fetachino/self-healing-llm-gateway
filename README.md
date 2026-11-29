@@ -451,7 +451,7 @@ When a limit is reached the gateway returns `402 budget_exceeded` with scope, li
 | Provider health | `shg_provider_healthy` |
 | Cache results and savings | `shg_cache_events_total`, `shg_cache_savings_usd_estimated` |
 | Queue depth and enqueue count | `shg_queue_depth`, `shg_queue_enqueued_total` |
-| Tokens, estimated cost | `shg_tokens_total`, `shg_estimated_cost_usd_total` |
+| Tokens, estimated cost | `shg_tokens_total`, `shg_estimated_cost_usd_total` (cache hits are counted as savings, not spend) |
 | Inflight, rate-limited, budget-rejected | `shg_inflight_requests`, `shg_rate_limited_total`, `shg_budget_rejected_total` |
 
 `/metrics` is scraped by the provisioned Prometheus service. It exposes aggregate counters, labels, and latency histograms, never prompts, API keys, or response bodies. Set `SHG_METRICS_TOKEN` to require `Authorization: Bearer <token>` (or `X-Metrics-Token`). When it is unset, the endpoint is unauthenticated for the single-host Compose reference and must be protected by network policy; nginx does not publish it. Any multi-host or public deployment should set the token or restrict the scrape path. Grafana is provisioned with the `Self-Healing LLM Gateway` dashboard (datasource `prometheus`, dashboard UID `shg-overview`), covering traffic, error ratio, p50/p95/p99 latency, breaker state, failovers/retries, cache events, queue depth, tokens, and estimated cost.
@@ -495,10 +495,10 @@ docker compose build
 
 Current verification results:
 
-- `87 passed in 43.49s` on SQLite (local Redis DB 15 for shared gateway state).
-- `87 passed in 65.25s` against PostgreSQL 16 with the same suite (`SHG_TEST_DATABASE_URL` pointed at the dedicated test database).
+- `89 passed in 36.23s` on SQLite (local Redis DB 15 for shared gateway state).
+- `89 passed in 64.39s` against PostgreSQL 16 with the same suite (`SHG_TEST_DATABASE_URL` pointed at the dedicated test database).
 - `ruff check`: all checks passed.
-- `ruff format --check`: 54 files already formatted.
+- `ruff format --check`: 55 files already formatted.
 - `mypy`: success, no issues in 33 source files.
 - React production build: 465 modules transformed; 658.68 kB JS (187.00 kB gzip), 17.97 kB CSS.
 - Compose: config valid, both images build, all six services start, backend `/readyz` healthy, `/metrics` target `up`, dashboard and nginx API proxy return `200`, Grafana healthy with the provisioned dashboard.

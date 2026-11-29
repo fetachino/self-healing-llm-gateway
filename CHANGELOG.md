@@ -20,7 +20,7 @@ All notable changes to this project are documented here. The format follows Keep
 - `/metrics` can require a bearer token via `SHG_METRICS_TOKEN`; an empty value is treated as unset. The unauthenticated default is documented as requiring network isolation.
 - The breaker test no longer depends on a sub-second cooldown elapsing while PostgreSQL work runs.
 - Terminal provider errors and mid-stream failures no longer record a successful provider attempt/breaker success for a stream that then fails. Streaming now forwards tool-call deltas and provider usage chunks, and records cost for partial streams and client cancellations.
-- Admin cost totals no longer count cache-hit cost as billable spend; cache savings remain visible separately.
+- Admin cost totals and the Prometheus estimated-cost counter no longer count cache-hit cost as billable spend; cache savings remain visible separately.
 - Gateway secret redaction now covers URL-safe key secrets, request IDs are bounded and validated before use, and chunked request bodies are capped before parsing.
 - Missing provider token usage on non-streaming responses is estimated instead of recorded as zero, and failed requests attribute the provider that actually failed rather than a breaker-skipped candidate.
 
