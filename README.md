@@ -14,9 +14,9 @@ A production-oriented, OpenAI-compatible gateway that routes across multiple LLM
 
 ## Watch the 86.6-second recovery drill
 
-[![Play the recovery drill: primary breaker open at 100% errors, secondary serving traffic](docs/demo-recovery-poster.jpg)](https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@main/docs/demo-recovery.mp4)
+[![Play the recovery drill: primary breaker open at 100% errors, secondary serving traffic](docs/demo-recovery-poster.jpg)](https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@dfc57be6dc9a980850f67398eb96fe26659be4ef/docs/demo-recovery.mp4)
 
-[**Watch online**](https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@main/docs/demo-recovery.mp4) · [MP4](https://github.com/fetachino/self-healing-llm-gateway/raw/main/docs/demo-recovery.mp4) · [WebM](https://github.com/fetachino/self-healing-llm-gateway/raw/main/docs/demo-recovery.webm) · [Timestamped transcript](docs/demo-recovery-transcript.md) · [Live evidence JSON](docs/demo-recovery-evidence.json) · **86.600 s MP4 / 86.608 s WebM**
+[**Watch online**](https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@dfc57be6dc9a980850f67398eb96fe26659be4ef/docs/demo-recovery.mp4) · [MP4](https://raw.githubusercontent.com/fetachino/self-healing-llm-gateway/dfc57be6dc9a980850f67398eb96fe26659be4ef/docs/demo-recovery.mp4) · [WebM](https://raw.githubusercontent.com/fetachino/self-healing-llm-gateway/dfc57be6dc9a980850f67398eb96fe26659be4ef/docs/demo-recovery.webm) · [Timestamped transcript](docs/demo-recovery-transcript.md) · [Live evidence JSON](docs/demo-recovery-evidence.json) · **86.600 s MP4 / 86.608 s WebM**
 
 ### What the drill shows
 
