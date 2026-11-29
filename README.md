@@ -49,7 +49,7 @@ This gateway centralizes those concerns. Failure handling becomes a property of 
 | Health | Per-provider success/latency EWMA snapshots, recent request outcomes, breaker state, and adapter readiness |
 | Cost control | Token accounting, provider-reported or gateway-estimated USD cost, provenance, daily/monthly tenant budgets |
 | Caching | Tenant-isolated exact-match cache for deterministic requests, with explicit eligibility rules and `X-Gateway-Cache` |
-| Deferred work | Durable PostgreSQL queue, Redis wake-ups, retry/backoff, dead-letter state, idempotent enqueue, bounded depth |
+| Deferred work | Durable PostgreSQL queue, Redis wake-ups, retry/backoff, dead-letter state, tenant-scoped idempotent enqueue, global and per-tenant depth bounds |
 | Observability | Prometheus metrics, provisioned Grafana dashboard, structured logs with request IDs, optional OpenTelemetry and Langfuse |
 | Operations | React dashboard for traffic, requests, providers, breakers, queue, costs, errors, config, audit, and a live playground |
 | Fault testing | Authenticated chaos control plane for timeout, rate-limit, server-error, unavailable, slow, and connection faults |
@@ -84,7 +84,8 @@ flowchart LR
 | `backend/app/routing` | Candidate selection, retries/backoff, breaker client, streaming session, provider adapters |
 | `backend/app/providers` | `mock` and LiteLLM-backed adapters with normalized usage and error classes |
 | `backend/app/queue_service.py` | Durable deferred queue, claim/lease, backoff, dead-letter transitions |
-| `backend/app/redis_state.py` | Lua-backed breaker, rate limit, idempotency, cache, health, budget and chaos state |
+| `backend/app/budget.py` | Durable PostgreSQL budget reservations and ledger-based spend checks |
+| `backend/app/redis_state.py` | Lua-backed breaker, rate limit, idempotency, cache, health and chaos state |
 | `frontend/` | React + TypeScript operator dashboard built into the backend image |
 | `docker/` | Multi-stage images, nginx config, Prometheus scrape config, Grafana datasource and dashboard |
 
@@ -100,11 +101,19 @@ docs/             Architecture, API reference, screenshots, walkthrough video
 docker-compose.yml
 ```
 
+### Software and tech stack
+
+**Backend:** Python 3.12, FastAPI, Pydantic 2, async SQLAlchemy 2 with asyncpg/aiosqlite, Alembic, Redis 7, PostgreSQL 16, LiteLLM, Prometheus client, optional OpenTelemetry and Langfuse.
+
+**Frontend:** React 18, TypeScript, Vite, React Router, Recharts, nginx for the production SPA and API proxy.
+
+**Infrastructure and tools:** Docker Compose, Prometheus, Grafana, GitHub Actions, pytest, Ruff, MyPy, and a small Python load harness for the benchmark results below.
+
 ## 5. Request lifecycle
 
 1. **Authenticate and limit.** The bearer key is looked up by its public prefix, compared with a SHA-256 hash in constant time, and charged against the key's Redis rate-limit window. The tenant's cache and budget settings are loaded with it.
 2. **Deduplicate.** When `Idempotency-Key` (or the request body's `idempotency_key`) is supplied, Redis reserves the key and fingerprints the request. A completed replay returns the stored envelope.
-3. **Cache and budget.** Deterministic requests may be served from the tenant-scoped cache. Otherwise the gateway checks the tenant's daily and monthly spend before calling a provider.
+3. **Cache and budget.** Deterministic requests may be served from the tenant-scoped cache. Otherwise the gateway takes a per-tenant PostgreSQL advisory lock, sums committed spend plus active reservations, and commits a durable `budget_holds` reservation before calling a provider.
 4. **Select a candidate.** Providers serving the requested public model are ordered by priority, with weighted randomization inside a priority band. The breaker must permit the provider before an attempt starts.
 5. **Attempt and classify.** The adapter call is timed; failures are normalized into `timeout`, `rate_limit`, `server_error`, `unavailable`, `connection`, `auth`, `bad_request`, `context_length`, `content_policy`, and related classes. Only retryable classes continue.
 6. **Retry or fail over.** A retryable failure may be retried on the same provider or move to the next candidate, up to four attempts. The next candidate is selected from the ordered list, with open breakers skipped.
@@ -147,7 +156,7 @@ stateDiagram-v2
 
 - Failure observations are kept in a Redis sorted set over a rolling window (default 60 s); the threshold is three failures.
 - Opening a breaker sets a cooldown (default 10 s). Repeated failed probes reopen it with an exponentially increasing cooldown, capped at 300 s.
-- In `half_open`, a limited number of probes (default 2) are allowed. Success closes the breaker; failure reopens it.
+- In `half_open`, a limited number of probes (default 2) are allowed. The configured number of probe successes (default 2) closes the breaker; any probe failure reopens it.
 - State transitions are atomic Lua operations, so multiple gateway replicas share the same breaker view.
 - `POST /api/admin/breakers/{provider}/reset` is an explicit operator action and is audit-logged.
 
@@ -279,9 +288,12 @@ All backend settings use the `SHG_` prefix and can be supplied as environment va
 | `SHG_BREAKER_HALF_OPEN_PROBES` | `2` | Probe permits while half-open |
 | `SHG_CACHE_ENABLED` | `true` | Gateway-wide cache switch |
 | `SHG_CACHE_TTL_SECONDS` | `300` | Cache entry lifetime |
+| `SHG_BUDGET_HOLD_SECONDS` | `600` | Expiry for an abandoned budget reservation |
+| `SHG_METRICS_TOKEN` | unset | Optional bearer token for `/metrics`; empty means unauthenticated |
 | `SHG_QUEUE_MAX_DEPTH` | `1000` | Maximum pending + running deferred jobs |
 | `SHG_QUEUE_MAX_ATTEMPTS` | `5` | Deferred delivery attempts before dead-letter |
 | `SHG_QUEUE_WORKER_CONCURRENCY` | `2` | Concurrent queue workers per process |
+| `SHG_QUEUE_LEASE_SECONDS` | `300` | Queue lease length; workers renew at one third of it |
 | `SHG_CORS_ORIGINS` | local Vite/8080 origins | Comma-separated allowed browser origins |
 | `SHG_LOG_JSON` | `true` | JSON structured logs; redaction is applied to secrets |
 | `SHG_OTEL_ENABLED` | `false` | Enable OpenTelemetry export |
@@ -383,10 +395,12 @@ The gateway returns `202` with a job `id`, `status`, `poll_url`, `attempts`, and
 Queue guarantees:
 
 - Jobs are committed to PostgreSQL before `202` is returned; Redis only wakes the worker.
-- PostgreSQL `FOR UPDATE SKIP LOCKED` claims work safely across replicas.
-- Retryable failures use jittered exponential backoff; exhausted jobs become `dead` and can be retried by an operator.
-- Enqueue is idempotent by explicit key or derived request fingerprint.
-- Queue depth is bounded; a full queue returns `429 queue_full`.
+- PostgreSQL `FOR UPDATE SKIP LOCKED` claims work safely across replicas; the SQLite fallback uses a compare-and-swap claim.
+- A claim carries a renewable lease and a random token. Completion and retry updates are fenced by that token, so a stale worker cannot overwrite a newer owner's result. Live leases are renewed; only expired leases are recovered.
+- Delivery is at-least-once. If a worker is paused past its lease and recovery starts the same job elsewhere, the provider call can happen twice; fencing protects database state, not the upstream side effect. See `docs/architecture.md` for the exact guarantee.
+- Retryable failures use jittered exponential backoff; exhausted jobs become `dead` and can be retried by an operator. A job that exhausts its attempts while a worker is lost is dead-lettered on recovery rather than retried again.
+- Enqueue is idempotent by explicit key or derived request fingerprint. Keys are scoped to a tenant, and reusing a key with a different payload returns `422 idempotency_key_reused`.
+- The depth check and insert are serialized with a PostgreSQL transaction advisory lock (process-local lock on SQLite), so concurrent enqueues cannot both pass the last slot. Queue depth is bounded globally and per tenant; a full queue returns `429 queue_full`.
 - Deferred requests cannot stream or call tools.
 
 ## 14. Caching
@@ -399,10 +413,10 @@ The cache is exact-match and tenant-isolated. It is deliberately conservative: a
 - The request does not set `cache: false`.
 - `stream` and `deferred` are false.
 - The request has no tools (tool calls can have side effects).
-- `temperature` is explicitly `0` **or** a `seed` is supplied.
+- `temperature` is explicitly `0`, or `temperature` is omitted and a `seed` is supplied. Non-zero temperatures bypass the cache even when a seed is present.
 - The canonical parameter payload is at most 64 KiB.
 
-A hit is served from Redis, records a routing event with provider `cache`, returns `X-Gateway-Cache: hit`, and contributes to `shg_cache_events_total{result="hit"}` and estimated cache savings. The cache key covers model, messages, temperature, top_p, max_tokens, stop, tools, tool_choice, response_format, penalties, and seed. Entries expire after 300 seconds by default.
+A hit is served from Redis, records a routing event with provider `cache`, returns `X-Gateway-Cache: hit`, and contributes to `shg_cache_events_total{result="hit"}` and estimated cache savings. The cache key covers model, messages, temperature, top_p, max_tokens, stop, tools, tool_choice, response_format, penalties, logit_bias, and seed. Entries expire after 300 seconds by default.
 
 ## 15. Cost accounting and budgets
 
@@ -414,7 +428,16 @@ Each successful attempt yields normalized input/output token usage. Cost is reco
 
 Costs are estimates, not invoices. The request row, response `gateway.cost`, `X-Gateway-Cost-USD`, dashboard, and `/api/admin/costs` expose the same provenance. Cache hits retain the original cost metadata and add estimated savings.
 
-Tenant budgets default to $5/day and $50/month. Before a provider call, the gateway sums spend for the day/month from request records; when a limit is reached it returns `402 budget_exceeded` with the scope, limit, and spend. Budgets are per tenant, not per API key.
+Tenant budgets default to $5/day and $50/month. Admission works against the PostgreSQL request ledger rather than Redis counters:
+
+1. A per-tenant advisory lock serializes concurrent admissions (a process-local lock on SQLite).
+2. Expired holds are removed, committed request cost in the current day/month window is summed, and unexpired `budget_holds` are added.
+3. A conservative upper bound for this request (request bytes plus `max_tokens`/context window at the highest eligible price) is reserved in `budget_holds`.
+4. The request record and hold release commit in the same transaction; the recorded cost is the spend.
+
+When a limit is reached the gateway returns `402 budget_exceeded` with scope, limit, spend, and active reservations. Cache hits do not spend. Budgets are per tenant, not per API key. Flushing Redis cannot reset spend or limits.
+
+**Limits of the guarantee.** This is an admission guard, not a hard financial cap. A provider can report more tokens or a higher cost than the price bound used for the reservation, and a crash after the provider call but before the ledger commit can lose that individual spend. Holds expire after `SHG_BUDGET_HOLD_SECONDS` (default 600) so abandoned work cannot reserve capacity forever. Concurrent admissions for one tenant are serialized; admissions across tenants intentionally proceed in parallel.
 
 ## 16. Observability
 
@@ -431,7 +454,7 @@ Tenant budgets default to $5/day and $50/month. Before a provider call, the gate
 | Tokens, estimated cost | `shg_tokens_total`, `shg_estimated_cost_usd_total` |
 | Inflight, rate-limited, budget-rejected | `shg_inflight_requests`, `shg_rate_limited_total`, `shg_budget_rejected_total` |
 
-`/metrics` is scraped by the provisioned Prometheus service. Grafana is provisioned with the `Self-Healing LLM Gateway` dashboard (datasource `prometheus`, dashboard UID `shg-overview`), covering traffic, error ratio, p50/p95/p99 latency, breaker state, failovers/retries, cache events, queue depth, tokens, and estimated cost.
+`/metrics` is scraped by the provisioned Prometheus service. It exposes aggregate counters, labels, and latency histograms, never prompts, API keys, or response bodies. Set `SHG_METRICS_TOKEN` to require `Authorization: Bearer <token>` (or `X-Metrics-Token`). When it is unset, the endpoint is unauthenticated for the single-host Compose reference and must be protected by network policy; nginx does not publish it. Any multi-host or public deployment should set the token or restrict the scrape path. Grafana is provisioned with the `Self-Healing LLM Gateway` dashboard (datasource `prometheus`, dashboard UID `shg-overview`), covering traffic, error ratio, p50/p95/p99 latency, breaker state, failovers/retries, cache events, queue depth, tokens, and estimated cost.
 
 ![Grafana dashboard](docs/screenshots/13-grafana.png)
 
@@ -472,14 +495,15 @@ docker compose build
 
 Current verification results:
 
-- `41 passed in 16.70s` (pytest using SQLite for the database and a local Redis instance on DB 15 for shared gateway state).
+- `87 passed in 43.49s` on SQLite (local Redis DB 15 for shared gateway state).
+- `87 passed in 65.25s` against PostgreSQL 16 with the same suite (`SHG_TEST_DATABASE_URL` pointed at the dedicated test database).
 - `ruff check`: all checks passed.
-- `ruff format --check`: 46 files already formatted.
-- `mypy`: success, no issues in 32 source files.
-- React production build: 465 modules transformed; 658.70 kB JS (187.00 kB gzip), 17.97 kB CSS.
+- `ruff format --check`: 54 files already formatted.
+- `mypy`: success, no issues in 33 source files.
+- React production build: 465 modules transformed; 658.68 kB JS (187.00 kB gzip), 17.97 kB CSS.
 - Compose: config valid, both images build, all six services start, backend `/readyz` healthy, `/metrics` target `up`, dashboard and nginx API proxy return `200`, Grafana healthy with the provisioned dashboard.
 
-The suite covers breaker transitions, retry/failover behavior, cache eligibility and isolation, cost/budget enforcement, streaming, idempotency, deferred queue success/dead-letter/retry, API validation and error envelopes, chaos injection/clearing, authentication, and admin analytics. CI runs the backend gates, frontend build, and a Compose configuration check.
+The suite covers breaker transitions, retry/failover behavior, cache eligibility and isolation, atomic budget admission, streaming cancellation cleanup, idempotency, deferred queue success/dead-letter/retry/lease fencing/depth races, API validation and error envelopes, chaos injection/clearing, authentication, and admin analytics. CI runs Ruff, MyPy, the full backend suite on SQLite and PostgreSQL 16, the frontend production build, and a Compose configuration check.
 
 ## 19. Benchmarks
 
@@ -512,7 +536,10 @@ Raw output: [`benchmarks/results/benchmark-20261128T214542Z.json`](benchmarks/re
 - The demo fleet uses deterministic mock providers. No commercial model output is claimed, and costs are estimates.
 - Provider configuration is database/seed-driven; there is no provider CRUD form in the dashboard.
 - The cache is exact-match only. There is no semantic cache, and requests with unspecified temperature are deliberately bypassed.
-- Streaming has no cross-provider replay once bytes have been sent; failover is decided before the stream commits.
+- Streaming has no cross-provider replay once bytes have been sent; failover is decided before the stream commits. Streaming requests reject idempotency keys because a partially delivered stream cannot be replayed safely.
+- Deferred delivery is at-least-once. A worker paused past its lease can repeat an upstream call even though token fencing prevents it from overwriting the newer database result. Provider-side idempotency is not available for every adapter.
+- Budgets are admission guards, not hard financial caps. A provider can report more tokens or a higher cost than the reserved bound, and an individual crash between the provider call and the ledger commit can lose that spend.
+- When `SHG_METRICS_TOKEN` is unset, `/metrics` is unauthenticated. The Compose reference keeps it on the internal network and nginx does not publish it; any other deployment must set the token or enforce a network policy.
 - Prompt-injection/content controls and per-user RBAC are out of scope; use a dedicated policy layer if required.
 - The dashboard stores the admin key in browser `sessionStorage` for the session; it is not a full SSO/RBAC console.
 - Local benchmark numbers reflect one machine and the mock fleet; they should not be extrapolated to provider throughput.
