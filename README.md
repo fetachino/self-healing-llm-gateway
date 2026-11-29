@@ -557,13 +557,11 @@ Raw output: [`benchmarks/results/benchmark-20261128T214542Z.json`](benchmarks/re
 
 **Narrated walkthrough** (5:19)
 
-<video controls preload="metadata" poster="https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@bbc6dc8/docs/demo-poster.jpg" width="100%">
-  <source src="https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@bbc6dc8/docs/demo-walkthrough.webm" type="video/webm">
-  <source src="https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@bbc6dc8/docs/demo-walkthrough.mp4" type="video/mp4">
-  Your browser does not support HTML video. <a href="https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@bbc6dc8/docs/demo-walkthrough.mp4">Watch the MP4</a>.
+<video controls src="https://github.com/user-attachments/assets/f0bab601-eee9-4584-bfd2-b5f345fbf9a7" width="100%">
+  Your browser does not support HTML video. <a href="https://github.com/user-attachments/assets/f0bab601-eee9-4584-bfd2-b5f345fbf9a7">Watch the walkthrough</a>.
 </video>
 
-[Chaptered transcript](docs/demo-transcript.md) · [MP4](https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@bbc6dc8/docs/demo-walkthrough.mp4) · [WebM](https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@bbc6dc8/docs/demo-walkthrough.webm)
+[Chaptered transcript](docs/demo-transcript.md) · [GitHub-hosted MP4](https://github.com/user-attachments/assets/f0bab601-eee9-4584-bfd2-b5f345fbf9a7) · [WebM (jsDelivr)](https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@bbc6dc8/docs/demo-walkthrough.webm)
 
 **License**
 
