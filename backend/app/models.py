@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import (
@@ -92,6 +93,12 @@ class Provider(Base):
     supports_streaming: Mapped[bool] = mapped_column(Boolean, default=True)
     supports_tools: Mapped[bool] = mapped_column(Boolean, default=False)
     base_latency_ms: Mapped[int] = mapped_column(Integer, default=40)
+    # Optional per-provider policy overrides. NULL means use the global setting.
+    health_window_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    breaker_error_rate_threshold: Mapped[float | None] = mapped_column(Float, nullable=True)
+    breaker_p95_latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    breaker_min_observations: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    breaker_cooldown_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -107,6 +114,11 @@ class RequestRecord(Base):
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True)
     api_key_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     provider: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    feature: Mapped[str | None] = mapped_column(String(80), default="default", nullable=True, index=True)
+    request_class: Mapped[str | None] = mapped_column(
+        String(40), default="default", nullable=True, index=True
+    )
+    routing_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
     public_model: Mapped[str | None] = mapped_column(String(120), nullable=True)
     model: Mapped[str | None] = mapped_column(String(160), nullable=True)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
@@ -137,6 +149,7 @@ class RequestRecord(Base):
 
     __table_args__ = (
         Index("ix_requests_tenant_started", "tenant_id", "started_at"),
+        Index("ix_requests_tenant_feature_started", "tenant_id", "feature", "started_at"),
         Index("ix_requests_provider_started", "provider", "started_at"),
         Index("ix_requests_status_started", "status", "started_at"),
     )
@@ -174,6 +187,19 @@ class RoutingEvent(Base):
     chaos: Mapped[bool] = mapped_column(Boolean, default=False)
     detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class RequestClass(Base):
+    """Server-owned request-class preferences. Clients cannot supply provider names."""
+
+    __tablename__ = "request_classes"
+
+    name: Mapped[str] = mapped_column(String(40), primary_key=True)
+    description: Mapped[str] = mapped_column(String(240), default="")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    preferences: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    max_attempts: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
 class BreakerTransition(Base):

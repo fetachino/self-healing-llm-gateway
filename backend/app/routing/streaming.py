@@ -31,6 +31,13 @@ from app.metrics import (
 from app.models import RequestRecord, RoutingEvent, utcnow
 from app.providers.base import Deployment, Usage, estimate_tokens, prompt_text
 from app.routing.backoff import backoff_delay
+from app.routing.breaker import policy_for
+from app.routing.classes import (
+    RoutingClassPolicy,
+    load_request_classes,
+    resolve_class,
+    selection_reason,
+)
 from app.routing.engine import ADAPTERS, AttemptRecord, GatewayOutcome, Router
 from app.routing.registry import load_deployments, select_candidates
 from app.schemas import ChatCompletionRequest
@@ -60,6 +67,7 @@ class StreamingSession:
         self.source = source
         self.client_fingerprint = client_fingerprint
         self._candidates: list[Deployment] = []
+        self._class_policy: RoutingClassPolicy | None = None
         self._budget_hold: BudgetReservation | None = None
 
     async def preflight(self) -> None:
@@ -70,11 +78,13 @@ class StreamingSession:
         """
         async with get_session_factory()() as session:
             deployments = await load_deployments(session)
+            self._class_policy = resolve_class(self.body.request_class, await load_request_classes(session))
             self._candidates = select_candidates(
                 deployments,
                 self.body.model,
                 require_tools=bool(self.body.tools),
                 require_streaming=True,
+                class_policy=self._class_policy,
             )
             self._budget_hold = await self.router._check_budget(
                 session, self.auth, self.body, self._candidates
@@ -105,12 +115,18 @@ class StreamingSession:
                 if not self._candidates:
                     await self.preflight()
                 candidates = self._candidates
+                assert self._class_policy is not None
+                class_policy = self._class_policy
                 max_attempts = max(1, get_settings().max_attempts_per_request)
+                if class_policy.max_attempts is not None:
+                    max_attempts = max(1, min(max_attempts, class_policy.max_attempts))
                 while attempts < max_attempts:
                     selected: Deployment | None = None
                     for offset in range(len(candidates)):
                         deployment = candidates[(candidate_index + offset) % len(candidates)]
-                        permit = await self.router.breaker.permit(deployment.name)
+                        permit = await self.router.breaker.permit(
+                            deployment.name, policy=policy_for(deployment)
+                        )
                         if permit.allowed:
                             selected = deployment
                             candidate_index = (candidate_index + offset + 1) % len(candidates)
@@ -160,17 +176,19 @@ class StreamingSession:
                     if failure is not None:
                         last_error = failure
                         previous_provider = selected.name
+                        health = await self.router._record_health(
+                            selected,
+                            ok=False,
+                            latency_ms=latency_ms,
+                            error_class=str(failure.error_class),
+                        )
                         if failure.error_class not in TERMINAL_CLASSES:
                             await self.router.breaker.record_failure(
                                 selected.name,
                                 error_class=str(failure.error_class),
                                 request_id=self.request_id,
-                            )
-                            await self.router.store.record_health(
-                                selected.name,
-                                ok=False,
-                                latency_ms=latency_ms,
-                                error_class=str(failure.error_class),
+                                health=health,
+                                policy=policy_for(selected),
                             )
                         PROVIDER_LATENCY.labels(provider=selected.name, outcome="error").observe(
                             latency_ms / 1000
@@ -231,17 +249,19 @@ class StreamingSession:
                     except Exception as exc:
                         failure = self.router._wrap_exception(selected, exc)
                         elapsed_ms = (time.perf_counter() - started) * 1000
+                        health = await self.router._record_health(
+                            selected,
+                            ok=False,
+                            latency_ms=elapsed_ms,
+                            error_class=str(failure.error_class),
+                        )
                         if failure.error_class not in TERMINAL_CLASSES:
                             await self.router.breaker.record_failure(
                                 selected.name,
                                 error_class=str(failure.error_class),
                                 request_id=self.request_id,
-                            )
-                            await self.router.store.record_health(
-                                selected.name,
-                                ok=False,
-                                latency_ms=elapsed_ms,
-                                error_class=str(failure.error_class),
+                                health=health,
+                                policy=policy_for(selected),
                             )
                         PROVIDER_LATENCY.labels(provider=selected.name, outcome="error").observe(
                             elapsed_ms / 1000
@@ -349,6 +369,12 @@ class StreamingSession:
                     latency_ms=latency_ms,
                     tool_calls=None,
                     routing_outcome=Router._routing_outcome(failover_count),
+                    feature=self.body.feature,
+                    request_class=class_policy.name,
+                    routing_reason=(
+                        selection_reason(chosen, candidates, class_policy)
+                        + (f"; failover_count={failover_count}" if failover_count else "")
+                    ),
                     created_at=started_at,
                 )
                 attempt_records.append(
@@ -362,12 +388,14 @@ class StreamingSession:
                 )
                 UPSTREAM_ATTEMPTS.labels(provider=chosen.name, outcome="success", error_class="").inc()
                 PROVIDER_LATENCY.labels(provider=chosen.name, outcome="success").observe(latency_ms / 1000)
-                await self.router.breaker.record_success(chosen.name, request_id=self.request_id)
-                await self.router.store.record_health(
+                health = await self.router._record_health(
+                    chosen, ok=True, latency_ms=latency_ms, error_class=None
+                )
+                await self.router.breaker.record_success(
                     chosen.name,
-                    ok=True,
-                    latency_ms=latency_ms,
-                    error_class=None,
+                    request_id=self.request_id,
+                    health=health,
+                    policy=policy_for(chosen),
                 )
                 await self._persist(
                     session,
@@ -384,6 +412,7 @@ class StreamingSession:
                     served_model=chosen.model,
                     cost=cost,
                     started_at=started_at,
+                    routing_reason=outcome.routing_reason,
                 )
                 TOKENS_TOTAL.labels(provider=chosen.name, model=chosen.model, direction="input").inc(
                     usage.input_tokens
@@ -477,13 +506,18 @@ class StreamingSession:
         served_model: str | None = None,
         cost: CostBreakdown | None = None,
         started_at: datetime | None = None,
+        routing_reason: str | None = None,
     ) -> None:
         cost = cost or CostBreakdown(0.0, "unavailable")
+        class_name = self._class_policy.name if self._class_policy else self.body.request_class.lower()
         record = RequestRecord(
             id=self.request_id,
             tenant_id=self.auth.tenant_id,
             api_key_id=self.auth.api_key_id,
             provider=provider,
+            feature=self.body.feature,
+            request_class=class_name,
+            routing_reason=routing_reason or f"class={class_name}; status={status}",
             public_model=self.body.model,
             model=served_model or provider,
             started_at=started_at or utcnow(),

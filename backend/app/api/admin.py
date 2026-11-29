@@ -23,17 +23,25 @@ from app.models import (
     BreakerTransition,
     Provider,
     QueueJob,
+    RequestClass,
     RequestRecord,
     RoutingEvent,
     Tenant,
     utcnow,
 )
+from app.providers.base import Deployment
+from app.providers.config import validate_deployment
 from app.queue_service import get_worker, queue_depth
 from app.redis_state import get_store
-from app.routing.breaker import BreakerSnapshot, CircuitBreaker
+from app.routing.breaker import BreakerSnapshot, CircuitBreaker, policy_for
+from app.routing.classes import (
+    load_request_classes,
+    parse_preferences,
+)
 from app.routing.engine import ADAPTERS
 from app.routing.health import evaluate
-from app.routing.registry import load_deployments
+from app.routing.registry import invalidate_provider_cache, load_deployments
+from app.schemas import RequestClassUpdate
 from app.security import require_admin
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -219,8 +227,11 @@ async def providers(
     deployments = await load_deployments(session, force=True)
     names = [item.name for item in deployments]
     store = get_store()
-    health = await store.health_snapshots(names)
-    breakers = await CircuitBreaker(store).snapshots(names)
+    policies = {deployment.name: policy_for(deployment) for deployment in deployments}
+    health = await store.health_snapshots(
+        names, windows={deployment.name: deployment.health_window_seconds for deployment in deployments}
+    )
+    breakers = await CircuitBreaker(store).snapshots(names, policies=policies)
     since = utcnow() - timedelta(hours=1)
     attempt_rows = (
         await session.execute(
@@ -253,11 +264,12 @@ async def providers(
             deployment.name,
             BreakerSnapshot(deployment.name, "closed", 0, 0, 0, 0, 0),
         )
-        status = evaluate(deployment.name, snapshot, breaker).status
+        evaluated = evaluate(deployment.name, snapshot, breaker)
+        status = evaluated.status
         data.append(
             {
                 **deployment.to_public_dict(),
-                "health": {**snapshot, "status": status},
+                "health": {**evaluated.to_dict(), "status": status, "raw": snapshot},
                 "breaker": breaker.to_dict(),
                 "recent": attempt_stats.get(
                     deployment.name, {"attempts": 0, "successes": 0, "failures": 0, "avg_latency_ms": 0.0}
@@ -268,10 +280,96 @@ async def providers(
     return {"providers": data, "generated_at": utcnow().isoformat()}
 
 
+@router.get("/providers/{provider_name}/validate")
+async def validate_provider(
+    provider_name: str, session: AsyncSession = Depends(get_session)
+) -> dict[str, Any]:
+    row = (await session.execute(select(Provider).where(Provider.name == provider_name))).scalar_one_or_none()
+    if row is None:
+        raise NotFoundError(f"Provider {provider_name!r} does not exist")
+    report = validate_deployment(Deployment.from_row(row))
+    report["enabled"] = bool(row.enabled)
+    return report
+
+
+@router.get("/request-classes")
+async def request_classes(session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
+    rows = (await session.execute(select(RequestClass).order_by(RequestClass.name))).scalars().all()
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        item: dict[str, Any] = {
+            "name": row.name,
+            "description": row.description,
+            "enabled": row.enabled,
+            "preferences": row.preferences,
+            "max_attempts": row.max_attempts,
+            "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        }
+        try:
+            parse_preferences(row.preferences)
+            item["valid"] = True
+        except ValueError as exc:
+            item["valid"] = False
+            item["validation_error"] = str(exc)
+        items.append(item)
+    return {"classes": items, "routing_classes": sorted(await load_request_classes(session, force=True))}
+
+
+@router.put("/request-classes/{name}")
+async def update_request_class(
+    name: str,
+    payload: RequestClassUpdate,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    class_name = name.strip().lower()
+    if (
+        not class_name
+        or len(class_name) > 40
+        or not all(character.isalnum() or character in "._:-" for character in class_name)
+    ):
+        raise InvalidRequestError(
+            "Request class names accept 1-40 letters, digits, dot, underscore, colon and hyphen"
+        )
+    try:
+        parse_preferences([item.model_dump(exclude_none=True) for item in payload.preferences])
+    except ValueError as exc:
+        raise InvalidRequestError(str(exc), code="invalid_request_class") from exc
+    deployments = await load_deployments(session)
+    known = {item.name for item in deployments}
+    missing = [item.provider for item in payload.preferences if item.provider not in known]
+    if missing:
+        raise InvalidRequestError(f"Unknown provider(s): {', '.join(missing)}", code="invalid_request_class")
+    row = (
+        await session.execute(select(RequestClass).where(RequestClass.name == class_name))
+    ).scalar_one_or_none()
+    if row is None:
+        row = RequestClass(name=class_name)
+        session.add(row)
+    row.description = payload.description
+    row.preferences = [item.model_dump(exclude_none=True) for item in payload.preferences]
+    row.max_attempts = payload.max_attempts
+    row.enabled = payload.enabled
+    await session.commit()
+    invalidate_provider_cache()
+    await _audit(session, "request_class.update", class_name)
+    return {
+        "name": row.name,
+        "description": row.description,
+        "enabled": row.enabled,
+        "preferences": row.preferences,
+        "max_attempts": row.max_attempts,
+    }
+
+
 @router.get("/breakers")
 async def breakers(session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
-    names = [item.name for item in await load_deployments(session, force=True)]
-    snapshots = await CircuitBreaker(get_store()).snapshots(names)
+    deployments = await load_deployments(session, force=True)
+    names = [item.name for item in deployments]
+    policies = {item.name: policy_for(item) for item in deployments}
+    snapshots = await CircuitBreaker(get_store()).snapshots(names, policies=policies)
+    health = await get_store().health_snapshots(
+        names, windows={item.name: item.health_window_seconds for item in deployments}
+    )
     transitions = (
         (
             await session.execute(
@@ -282,7 +380,10 @@ async def breakers(session: AsyncSession = Depends(get_session)) -> dict[str, An
         .all()
     )
     return {
-        "breakers": {name: snapshot.to_dict() for name, snapshot in snapshots.items()},
+        "breakers": {
+            name: {**snapshot.to_dict(), "health": health.get(name, {})}
+            for name, snapshot in snapshots.items()
+        },
         "transitions": [
             {
                 "provider": row.provider,
@@ -315,6 +416,9 @@ async def requests_list(
     offset: int = Query(default=0, ge=0),
     status: str | None = Query(default=None),
     provider: str | None = Query(default=None),
+    tenant_id: str | None = Query(default=None),
+    feature: str | None = Query(default=None),
+    request_class: str | None = Query(default=None),
     source: str | None = Query(default=None),
     search: str | None = Query(default=None, max_length=120),
     session: AsyncSession = Depends(get_session),
@@ -324,6 +428,12 @@ async def requests_list(
         stmt = stmt.where(RequestRecord.status == status)
     if provider:
         stmt = stmt.where(RequestRecord.provider == provider)
+    if tenant_id:
+        stmt = stmt.where(RequestRecord.tenant_id == tenant_id)
+    if feature:
+        stmt = stmt.where(RequestRecord.feature == feature)
+    if request_class:
+        stmt = stmt.where(RequestRecord.request_class == request_class.lower())
     if source:
         stmt = stmt.where(RequestRecord.source == source)
     if search:
@@ -341,6 +451,10 @@ async def requests_list(
                 "id": row.id,
                 "status": row.status,
                 "provider": row.provider,
+                "tenant_id": row.tenant_id,
+                "feature": row.feature or "default",
+                "request_class": row.request_class or "default",
+                "routing_reason": row.routing_reason,
                 "public_model": row.public_model,
                 "model": row.model,
                 "started_at": row.started_at.isoformat(),
@@ -383,6 +497,9 @@ async def request_detail(request_id: str, session: AsyncSession = Depends(get_se
             "api_key_id": row.api_key_id,
             "status": row.status,
             "provider": row.provider,
+            "feature": row.feature or "default",
+            "request_class": row.request_class or "default",
+            "routing_reason": row.routing_reason,
             "public_model": row.public_model,
             "model": row.model,
             "started_at": row.started_at.isoformat(),
@@ -477,39 +594,84 @@ async def retry_job(job_id: str, session: AsyncSession = Depends(get_session)) -
 @router.get("/costs")
 async def costs(
     window_minutes: int = Query(default=1440, ge=1, le=10080),
+    tenant_id: str | None = Query(default=None),
+    feature: str | None = Query(default=None),
+    request_class: str | None = Query(default=None),
+    provider: str | None = Query(default=None),
+    model: str | None = Query(default=None),
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
     since = utcnow() - timedelta(minutes=window_minutes)
-    rows = (
-        (
-            await session.execute(
-                select(RequestRecord).where(RequestRecord.started_at >= since, RequestRecord.source == "live")
-            )
-        )
-        .scalars()
-        .all()
-    )
-    by_provider: dict[str, dict[str, Any]] = defaultdict(
-        lambda: {"requests": 0, "cost_usd": 0.0, "tokens": 0}
-    )
-    by_model: dict[str, dict[str, Any]] = defaultdict(lambda: {"requests": 0, "cost_usd": 0.0, "tokens": 0})
+    stmt = select(RequestRecord).where(RequestRecord.started_at >= since, RequestRecord.source == "live")
+    if tenant_id:
+        stmt = stmt.where(RequestRecord.tenant_id == tenant_id)
+    if feature:
+        stmt = stmt.where(RequestRecord.feature == feature)
+    if request_class:
+        stmt = stmt.where(RequestRecord.request_class == request_class.lower())
+    if provider:
+        stmt = stmt.where(RequestRecord.provider == provider)
+    if model:
+        stmt = stmt.where(RequestRecord.public_model == model)
+    rows = (await session.execute(stmt.order_by(RequestRecord.started_at.desc()))).scalars().all()
+    tenant_names = {row.id: row.name for row in (await session.execute(select(Tenant.id, Tenant.name))).all()}
+
+    def bucket() -> dict[str, Any]:
+        return {"requests": 0, "cost_usd": 0.0, "tokens": 0, "cache_savings_usd": 0.0, "errors": 0}
+
+    by_provider: dict[str, dict[str, Any]] = defaultdict(bucket)
+    by_model: dict[str, dict[str, Any]] = defaultdict(bucket)
+    by_tenant: dict[str, dict[str, Any]] = defaultdict(bucket)
+    by_feature: dict[str, dict[str, Any]] = defaultdict(bucket)
+    by_class: dict[str, dict[str, Any]] = defaultdict(bucket)
     by_source: dict[str, float] = defaultdict(float)
-    billable = [row for row in rows if not row.cache_hit]
     for row in rows:
-        provider = row.provider or "none"
-        by_provider[provider]["requests"] += 1
-        by_provider[provider]["tokens"] += int(row.total_tokens or 0)
-        model = row.public_model or "unknown"
-        by_model[model]["requests"] += 1
-        by_model[model]["tokens"] += int(row.total_tokens or 0)
-        if row.cache_hit:
-            continue
         cost = float(row.cost_usd or 0.0)
-        by_provider[provider]["cost_usd"] += cost
-        by_model[model]["cost_usd"] += cost
-        by_source[row.cost_source] += cost
+        values = {
+            "requests": 1,
+            "tokens": int(row.total_tokens or 0),
+            "cost_usd": 0.0 if row.cache_hit else cost,
+            "cache_savings_usd": cost if row.cache_hit else 0.0,
+            "errors": 1 if row.status == "error" else 0,
+        }
+        for target in (
+            by_provider[row.provider or "none"],
+            by_model[row.public_model or "unknown"],
+            by_tenant[tenant_names.get(row.tenant_id, row.tenant_id)],
+            by_feature[row.feature or "default"],
+            by_class[row.request_class or "default"],
+        ):
+            for key, value in values.items():
+                target[key] += value
+        if not row.cache_hit:
+            by_source[row.cost_source] += cost
+    billable = [row for row in rows if not row.cache_hit]
+
+    def grouped(data: dict[str, dict[str, Any]], key: str) -> list[dict[str, Any]]:
+        return [
+            {
+                key: name,
+                **{
+                    field: round(value, 6) if field.endswith("_usd") else value
+                    for field, value in values.items()
+                },
+            }
+            for name, values in sorted(data.items(), key=lambda item: item[1]["cost_usd"], reverse=True)
+        ]
+
     return {
         "window_minutes": window_minutes,
+        "tenants": [
+            {"id": key, "name": value}
+            for key, value in sorted(tenant_names.items(), key=lambda item: item[1])
+        ],
+        "filters": {
+            "tenant_id": tenant_id,
+            "feature": feature,
+            "request_class": request_class,
+            "provider": provider,
+            "model": model,
+        },
         "totals": {
             "requests": len(rows),
             "billable_requests": len(billable),
@@ -520,14 +682,11 @@ async def costs(
             "gateway_estimated_usd": round(by_source.get("gateway_estimate", 0.0), 6),
             "unavailable_pricing_usd": round(by_source.get("unavailable", 0.0), 6),
         },
-        "by_provider": [
-            {"provider": key, **value, "cost_usd": round(value["cost_usd"], 6)}
-            for key, value in sorted(by_provider.items(), key=lambda item: item[1]["cost_usd"], reverse=True)
-        ],
-        "by_model": [
-            {"model": key, **value, "cost_usd": round(value["cost_usd"], 6)}
-            for key, value in sorted(by_model.items(), key=lambda item: item[1]["cost_usd"], reverse=True)
-        ],
+        "by_provider": grouped(by_provider, "provider"),
+        "by_model": grouped(by_model, "model"),
+        "by_tenant": grouped(by_tenant, "tenant"),
+        "by_feature": grouped(by_feature, "feature"),
+        "by_request_class": grouped(by_class, "request_class"),
         "note": (
             "Billable cost excludes cache hits; cache_savings_usd is the avoided cost. "
             "Costs are gateway estimates unless cost_source is provider_reported. Not billing data."

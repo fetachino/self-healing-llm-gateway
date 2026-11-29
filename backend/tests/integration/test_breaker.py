@@ -11,6 +11,8 @@ from app.routing.breaker import CLOSED, HALF_OPEN, OPEN, CircuitBreaker
 async def test_breaker_trips_half_opens_and_recovers(client, monkeypatch) -> None:
     settings = get_settings()
     monkeypatch.setattr(settings, "breaker_failure_threshold", 2)
+    monkeypatch.setattr(settings, "breaker_error_rate_threshold", 0.0)
+    monkeypatch.setattr(settings, "breaker_p95_latency_ms", 0.0)
     monkeypatch.setattr(settings, "breaker_cooldown_seconds", 2.0)
     monkeypatch.setattr(settings, "breaker_max_cooldown_seconds", 0.2)
     monkeypatch.setattr(settings, "breaker_half_open_probes", 2)
@@ -35,6 +37,8 @@ async def test_breaker_trips_half_opens_and_recovers(client, monkeypatch) -> Non
 async def test_success_keeps_failures_inside_the_rolling_window(client, monkeypatch) -> None:
     settings = get_settings()
     monkeypatch.setattr(settings, "breaker_failure_threshold", 3)
+    monkeypatch.setattr(settings, "breaker_error_rate_threshold", 0.0)
+    monkeypatch.setattr(settings, "breaker_p95_latency_ms", 0.0)
     breaker = CircuitBreaker()
     provider = "unit-breaker-window"
     await breaker.record_failure(provider, error_class="timeout")
@@ -50,6 +54,8 @@ async def test_success_keeps_failures_inside_the_rolling_window(client, monkeypa
 async def test_stale_success_does_not_clear_evidence_while_open(client, monkeypatch) -> None:
     settings = get_settings()
     monkeypatch.setattr(settings, "breaker_failure_threshold", 1)
+    monkeypatch.setattr(settings, "breaker_error_rate_threshold", 0.0)
+    monkeypatch.setattr(settings, "breaker_p95_latency_ms", 0.0)
     breaker = CircuitBreaker()
     provider = "unit-breaker-stale-success"
     await breaker.record_failure(provider, error_class="server_error")
@@ -62,6 +68,8 @@ async def test_stale_success_does_not_clear_evidence_while_open(client, monkeypa
 async def test_half_open_failure_reopens_with_longer_cooldown(client, monkeypatch) -> None:
     settings = get_settings()
     monkeypatch.setattr(settings, "breaker_failure_threshold", 1)
+    monkeypatch.setattr(settings, "breaker_error_rate_threshold", 0.0)
+    monkeypatch.setattr(settings, "breaker_p95_latency_ms", 0.0)
     monkeypatch.setattr(settings, "breaker_cooldown_seconds", 0.05)
     monkeypatch.setattr(settings, "breaker_max_cooldown_seconds", 5.0)
     breaker = CircuitBreaker()

@@ -50,6 +50,20 @@ class ChatCompletionRequest(BaseModel):
     deferred: bool = False
     cache: bool | None = None
     idempotency_key: str | None = Field(default=None, max_length=120)
+    # Attribution dimensions. Both are validated again against server-owned
+    # configuration before routing; arbitrary provider names are never accepted.
+    feature: str = Field(default="default", min_length=1, max_length=80)
+    request_class: str = Field(default="default", min_length=1, max_length=40)
+
+    @field_validator("feature", "request_class")
+    @classmethod
+    def _validate_attribution_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned or not all(character.isalnum() or character in "._:-" for character in cleaned):
+            raise ValueError(
+                "feature and request_class accept letters, digits, dot, underscore, colon and hyphen"
+            )
+        return cleaned
 
     @field_validator("stop")
     @classmethod
@@ -118,6 +132,9 @@ class GatewayMetadata(BaseModel):
     deferred: bool = False
     cost: CostOut
     routing_outcome: str
+    feature: str = "default"
+    request_class: str = "default"
+    routing_reason: str | None = None
 
 
 class ChatCompletionResponse(BaseModel):
@@ -152,3 +169,20 @@ class ModelCard(BaseModel):
 class ModelList(BaseModel):
     object: Literal["list"] = "list"
     data: list[ModelCard]
+
+
+class RequestClassPreference(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    provider: str = Field(min_length=1, max_length=80)
+    priority: int | None = Field(default=None, ge=0, le=10000)
+    weight: float | None = Field(default=None, gt=0, le=1000)
+
+
+class RequestClassUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    description: str = Field(default="", max_length=240)
+    preferences: list[RequestClassPreference] = Field(default_factory=list, max_length=20)
+    max_attempts: int | None = Field(default=None, ge=1, le=10)
+    enabled: bool = True

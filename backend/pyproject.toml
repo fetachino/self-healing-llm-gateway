@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "self-healing-gateway"
-version = "1.0.1"
+version = "1.1.0"
 description = "Self-healing LLM gateway: multi-provider routing, circuit breakers, failover, cost accounting, and observability."
 readme = "README.md"
 requires-python = ">=3.12"

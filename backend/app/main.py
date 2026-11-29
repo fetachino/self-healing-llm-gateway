@@ -18,13 +18,14 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text
 
-from app.api import admin, chaos_api, gateway
+from app.api import admin, chaos_api, gateway, usage
 from app.bootstrap import bootstrap
 from app.config import get_settings
 from app.db import create_all, dispose_engine, get_engine, get_session_factory
 from app.errors import GatewayError, RateLimitExceeded
 from app.logging_setup import configure_logging, log_extra
 from app.metrics import render_metrics
+from app.providers.config import log_provider_configuration, provider_configuration
 from app.queue_service import get_worker
 from app.redis_state import get_store
 from app.telemetry import configure_telemetry
@@ -52,6 +53,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     log.info("gateway starting", extra=log_extra(environment=settings.environment, version=settings.version))
     await _prepare_database()
     await bootstrap()
+    async with get_session_factory()() as session:
+        await log_provider_configuration(session)
     worker = get_worker()
     if settings.queue_enabled:
         await worker.start()
@@ -159,6 +162,8 @@ def create_app() -> FastAPI:
             "X-Chaos-Key",
             "Idempotency-Key",
             "X-Request-Id",
+            "X-Gateway-Feature",
+            "X-Gateway-Request-Class",
         ],
         expose_headers=[
             "X-Request-Id",
@@ -169,6 +174,9 @@ def create_app() -> FastAPI:
             "X-Gateway-Cache",
             "X-Gateway-Cost-USD",
             "X-Gateway-Cost-Source",
+            "X-Gateway-Feature",
+            "X-Gateway-Request-Class",
+            "X-Gateway-Routing-Reason",
             "X-RateLimit-Limit",
             "X-RateLimit-Remaining",
             "Idempotency-Replayed",
@@ -229,6 +237,7 @@ def create_app() -> FastAPI:
         )
 
     app.include_router(gateway.router)
+    app.include_router(usage.router)
     app.include_router(admin.router)
     app.include_router(chaos_api.router)
 
@@ -254,9 +263,13 @@ def create_app() -> FastAPI:
         try:
             async with get_session_factory()() as session:
                 await session.execute(select(1))
+                reports = await provider_configuration(session)
             checks["database"] = True
+            enabled = [report for report in reports if report["enabled"]]
+            checks["providers"] = bool(enabled) and all(report["configured"] for report in enabled)
         except Exception:
             checks["database"] = False
+            checks["providers"] = False
         try:
             checks["redis"] = await get_store().ping()
         except Exception:

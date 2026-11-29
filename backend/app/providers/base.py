@@ -28,6 +28,19 @@ class Deployment:
     supports_streaming: bool
     supports_tools: bool
     base_latency_ms: int = 0
+    health_window_seconds: float | None = None
+    breaker_error_rate_threshold: float | None = None
+    breaker_p95_latency_ms: float | None = None
+    breaker_min_observations: int | None = None
+    breaker_cooldown_seconds: float | None = None
+
+    @property
+    def provider_family(self) -> str:
+        """The upstream dialect; mock deployments are not LiteLLM providers."""
+        if self.kind == "mock":
+            return "mock"
+        model = self.litellm_model or self.model
+        return model.split("/", 1)[0] if "/" in model else self.kind
 
     def to_public_dict(self) -> dict[str, Any]:
         return {
@@ -48,6 +61,12 @@ class Deployment:
             "supports_streaming": self.supports_streaming,
             "supports_tools": self.supports_tools,
             "base_latency_ms": self.base_latency_ms,
+            "provider_family": self.provider_family,
+            "health_window_seconds": self.health_window_seconds,
+            "breaker_error_rate_threshold": self.breaker_error_rate_threshold,
+            "breaker_p95_latency_ms": self.breaker_p95_latency_ms,
+            "breaker_min_observations": self.breaker_min_observations,
+            "breaker_cooldown_seconds": self.breaker_cooldown_seconds,
         }
 
     @classmethod
@@ -70,6 +89,11 @@ class Deployment:
             supports_streaming=row.supports_streaming,
             supports_tools=row.supports_tools,
             base_latency_ms=row.base_latency_ms,
+            health_window_seconds=getattr(row, "health_window_seconds", None),
+            breaker_error_rate_threshold=getattr(row, "breaker_error_rate_threshold", None),
+            breaker_p95_latency_ms=getattr(row, "breaker_p95_latency_ms", None),
+            breaker_min_observations=getattr(row, "breaker_min_observations", None),
+            breaker_cooldown_seconds=getattr(row, "breaker_cooldown_seconds", None),
         )
 
 

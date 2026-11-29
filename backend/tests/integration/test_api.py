@@ -4,7 +4,10 @@ import asyncio
 
 import pytest
 from app.config import get_settings
+from app.db import get_session_factory
+from app.models import Provider
 from pydantic import SecretStr
+from sqlalchemy import select
 
 from tests.conftest import ADMIN_HEADERS, AUTH_HEADERS, CHAOS_HEADERS
 
@@ -21,6 +24,17 @@ async def test_authentication_is_required(client) -> None:
     assert response.status_code == 401
     assert response.json()["error"]["class"] == "auth"
     assert response.headers["X-Request-Id"]
+
+
+async def test_readiness_fails_for_enabled_provider_without_credentials(client, monkeypatch) -> None:
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    async with get_session_factory()() as session:
+        row = (await session.execute(select(Provider).where(Provider.name == "litellm-openai"))).scalar_one()
+        row.enabled = True
+        await session.commit()
+    response = await client.get("/readyz")
+    assert response.status_code == 503
+    assert response.json()["checks"]["providers"] is False
 
 
 async def test_client_request_id_must_be_bounded(client) -> None:

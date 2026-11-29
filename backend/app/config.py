@@ -20,7 +20,7 @@ class Settings(BaseSettings):
 
     # --- identity -------------------------------------------------------
     app_name: str = "Self-Healing LLM Gateway"
-    version: str = "1.0.1"
+    version: str = "1.1.0"
     environment: Literal["development", "test", "production"] = "development"
     log_level: str = "INFO"
     log_json: bool = True
@@ -48,12 +48,21 @@ class Settings(BaseSettings):
     max_attempts_per_request: int = 4
     retry_base_delay_seconds: float = 0.15
     retry_max_delay_seconds: float = 3.0
-    breaker_failure_threshold: int = 3
-    breaker_window_seconds: float = 60.0
-    breaker_cooldown_seconds: float = 10.0
-    breaker_max_cooldown_seconds: float = 300.0
-    breaker_cooldown_multiplier: float = 2.0
-    breaker_half_open_probes: int = 2
+    breaker_failure_threshold: int = Field(default=3, ge=1)
+    breaker_window_seconds: float = Field(default=60.0, gt=0.0)
+    breaker_cooldown_seconds: float = Field(default=10.0, gt=0.0)
+    breaker_max_cooldown_seconds: float = Field(default=300.0, gt=0.0)
+    breaker_cooldown_multiplier: float = Field(default=2.0, ge=1.0)
+    breaker_half_open_probes: int = Field(default=2, ge=1)
+    # Rolling-provider-health and threshold policy defaults. A provider row may
+    # override any of these; zero disables a threshold. The legacy absolute
+    # failure count is only used when both rolling thresholds are disabled.
+    breaker_error_rate_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
+    breaker_p95_latency_ms: float = Field(default=0.0, ge=0.0)
+    breaker_min_observations: int = Field(default=10, ge=1)
+    health_window_seconds: float = Field(default=300.0, gt=0.0)
+    health_max_samples: int = Field(default=512, ge=1, le=100000)
+    health_min_samples: int = Field(default=10, ge=1)
     health_ewma_alpha: float = 0.3
 
     # --- rate limits & budget -------------------------------------------

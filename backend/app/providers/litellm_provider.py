@@ -52,6 +52,7 @@ class LiteLLMProvider:
             "model": model,
             "messages": request.messages,
             "timeout": request.timeout_seconds,
+            "max_retries": 0,
             "api_key": self._credentials(deployment),
         }
         if deployment.api_base:

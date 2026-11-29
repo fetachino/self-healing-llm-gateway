@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
+from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -11,8 +13,9 @@ from typing import Any
 import redis.asyncio as redis
 
 from app.config import get_settings
+from app.stats import percentile
 
-HEALTH_TTL_SECONDS = 86_400
+log = logging.getLogger(__name__)
 NOTIFY_KEY = "shg:queue:wake"
 
 
@@ -81,6 +84,14 @@ redis.call("EXPIRE", KEYS[1], 86400)
 return tostring(ewma)
 """
 
+_HEALTH_SAMPLE_LUA = """
+local key = KEYS[1]
+redis.call("LPUSH", key, ARGV[1])
+redis.call("LTRIM", key, 0, tonumber(ARGV[2]) - 1)
+redis.call("EXPIRE", key, tonumber(ARGV[3]))
+return redis.call("LLEN", key)
+"""
+
 _IDEMPOTENCY_LUA = """
 local current = redis.call("GET", KEYS[1])
 if current then
@@ -128,6 +139,7 @@ class StateStore:
         self.client = client
         self._rate_script = client.register_script(_RATE_LIMIT_LUA)
         self._health_script = client.register_script(_HEALTH_LUA)
+        self._health_sample_script = client.register_script(_HEALTH_SAMPLE_LUA)
         self._idem_script = client.register_script(_IDEMPOTENCY_LUA)
         self._chaos_script = client.register_script(_CHAOS_LUA)
 
@@ -158,7 +170,6 @@ class StateStore:
         )
         return RateDecision(bool(int(allowed)), int(remaining), int(retry_after))
 
-    # --- cache ----------------------------------------------------------
     # --- cache ----------------------------------------------------------
     async def cache_get(self, key: str) -> dict[str, Any] | None:
         raw = await self.client.get(key)
@@ -260,72 +271,216 @@ class StateStore:
 
     # --- provider health ------------------------------------------------
     async def record_health(
-        self, provider: str, *, ok: bool, latency_ms: float, error_class: str | None
-    ) -> float:
-        raw = await self._health_script(
-            keys=[f"shg:health:{provider}"],
-            args=[
-                "1" if ok else "0",
-                f"{max(0.0, latency_ms):.3f}",
-                error_class or "",
-                _now_iso(),
-                str(get_settings().health_ewma_alpha),
-            ],
-        )
-        try:
-            return float(raw)
-        except (TypeError, ValueError):
-            return latency_ms
+        self,
+        provider: str,
+        *,
+        ok: bool,
+        latency_ms: float,
+        error_class: str | None,
+        window_seconds: float | None = None,
+        max_samples: int | None = None,
+    ) -> dict[str, Any] | None:
+        """Append one bounded rolling observation and return the new window.
 
-    async def health_snapshot(self, provider: str) -> dict[str, Any]:
-        data = await self.client.hgetall(f"shg:health:{provider}")
-        snapshot = _normalize_health(data)
+        The list write, trim and expiry execute atomically in Redis. A Redis
+        outage returns None so the request path can fail open instead of making
+        an otherwise-routable request impossible.
+        """
+        settings = get_settings()
+        window = float(window_seconds or settings.health_window_seconds)
+        maximum = int(max_samples or settings.health_max_samples)
+        now_ms = int(time.time() * 1000)
+        sample = {
+            "ts": now_ms,
+            "ok": bool(ok),
+            "latency_ms": round(max(0.0, latency_ms), 3),
+            "error_class": error_class,
+        }
+        ttl = max(60, int(window * 2))
+        try:
+            await self._health_sample_script(
+                keys=[f"shg:health:samples:{provider}"],
+                args=[json.dumps(sample, separators=(",", ":")), max(1, maximum), ttl],
+            )
+            return await self.health_snapshot(provider, window_seconds=window, max_samples=maximum)
+        except Exception:
+            log.exception("provider health write failed; continuing without health statistics")
+            return None
+
+    async def clear_health(self, provider: str) -> None:
+        """Start a fresh rolling window after recovery or an operator reset."""
+        try:
+            await self.client.delete(f"shg:health:samples:{provider}")
+        except Exception:
+            log.exception("provider health clear failed")
+
+    async def health_snapshot(
+        self,
+        provider: str,
+        *,
+        window_seconds: float | None = None,
+        max_samples: int | None = None,
+    ) -> dict[str, Any]:
+        settings = get_settings()
+        window = float(window_seconds or settings.health_window_seconds)
+        maximum = int(max_samples or settings.health_max_samples)
+        try:
+            raw = await self.client.lrange(f"shg:health:samples:{provider}", 0, max(0, maximum - 1))
+        except Exception:
+            log.exception("provider health read failed; reporting an unavailable snapshot")
+            snapshot = _empty_health(window)
+            snapshot.update({"provider": provider, "redis_available": False})
+            return snapshot
+        snapshot = _normalize_samples(raw, window_seconds=window)
         snapshot["provider"] = provider
         return snapshot
 
-    async def health_snapshots(self, providers: list[str]) -> dict[str, dict[str, Any]]:
+    async def health_snapshots(
+        self,
+        providers: list[str],
+        *,
+        windows: dict[str, float | None] | None = None,
+        max_samples: int | None = None,
+    ) -> dict[str, dict[str, Any]]:
         if not providers:
             return {}
-        async with self.client.pipeline(transaction=False) as pipe:
-            for provider in providers:
-                pipe.hgetall(f"shg:health:{provider}")
-            results = await pipe.execute()
+        settings = get_settings()
+        maximum = int(max_samples or settings.health_max_samples)
+        windows = windows or {}
+        try:
+            async with self.client.pipeline(transaction=False) as pipe:
+                for provider in providers:
+                    pipe.lrange(f"shg:health:samples:{provider}", 0, max(0, maximum - 1))
+                results = await pipe.execute()
+        except Exception:
+            log.exception("provider health bulk read failed; reporting unavailable snapshots")
+            return {
+                provider: {
+                    **_empty_health(float(windows.get(provider) or settings.health_window_seconds)),
+                    "provider": provider,
+                    "redis_available": False,
+                }
+                for provider in providers
+            }
         snapshots: dict[str, dict[str, Any]] = {}
-        for provider, data in zip(providers, results, strict=True):
-            snapshot = _normalize_health(data or {})
+        for provider, raw in zip(providers, results, strict=True):
+            snapshot = _normalize_samples(
+                raw or [],
+                window_seconds=float(windows.get(provider) or settings.health_window_seconds),
+            )
             snapshot["provider"] = provider
             snapshots[provider] = snapshot
         return snapshots
 
 
-def _normalize_health(data: dict[str, Any]) -> dict[str, Any]:
-    def as_int(name: str) -> int:
-        try:
-            return int(float(data.get(name, 0) or 0))
-        except (TypeError, ValueError):
-            return 0
-
-    def as_float(name: str) -> float:
-        try:
-            return float(data.get(name, 0) or 0)
-        except (TypeError, ValueError):
-            return 0.0
-
-    successes = as_int("successes")
-    failures = as_int("failures")
-    attempts = successes + failures
+def _empty_health(window_seconds: float) -> dict[str, Any]:
+    settings = get_settings()
     return {
-        "successes": successes,
-        "failures": failures,
-        "timeouts": as_int("timeouts"),
-        "rate_limits": as_int("rate_limits"),
-        "consecutive_failures": as_int("consecutive_failures"),
-        "success_rate": round(successes / attempts, 4) if attempts else 1.0,
-        "ewma_latency_ms": round(as_float("ewma_latency_ms"), 2),
-        "last_success_at": data.get("last_success_at"),
-        "last_failure_at": data.get("last_failure_at"),
-        "last_error_class": data.get("last_error_class"),
+        "successes": 0,
+        "failures": 0,
+        "timeouts": 0,
+        "rate_limits": 0,
+        "consecutive_failures": 0,
+        "success_rate": 1.0,
+        "error_rate": 0.0,
+        "ewma_latency_ms": 0.0,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "p99_ms": 0.0,
+        "sample_count": 0,
+        "sufficient_samples": False,
+        "min_samples": settings.health_min_samples,
+        "window_seconds": window_seconds,
+        "max_samples": settings.health_max_samples,
+        "error_classes": {},
+        "last_success_at": None,
+        "last_failure_at": None,
+        "last_error_class": None,
+        "redis_available": True,
     }
+
+
+def _normalize_samples(raw: list[Any], *, window_seconds: float) -> dict[str, Any]:
+    settings = get_settings()
+    now_ms = int(time.time() * 1000)
+    cutoff = now_ms - int(window_seconds * 1000)
+    samples: list[dict[str, Any]] = []
+    for item in raw:
+        try:
+            decoded = json.loads(item) if isinstance(item, str | bytes) else item
+            if not isinstance(decoded, dict):
+                continue
+            ts = float(decoded.get("ts", 0))
+            if ts < cutoff or ts > now_ms + 60_000:
+                continue
+            samples.append(
+                {
+                    "ts": ts,
+                    "ok": bool(decoded.get("ok")),
+                    "latency_ms": max(0.0, float(decoded.get("latency_ms", 0.0))),
+                    "error_class": str(decoded.get("error_class") or "") or None,
+                }
+            )
+        except (TypeError, ValueError, json.JSONDecodeError):
+            continue
+    # Redis returned newest first. Chronological order is needed for a stable EWMA;
+    # newest-first order is needed for consecutive failures and timestamps.
+    chronological = list(reversed(samples))
+    latencies = [sample["latency_ms"] for sample in chronological]
+    successes = sum(1 for sample in chronological if sample["ok"])
+    failures = len(chronological) - successes
+    attempts = len(chronological)
+    consecutive = 0
+    consecutive_open = True
+    last_success_at: str | None = None
+    last_failure_at: str | None = None
+    last_error_class: str | None = None
+    for sample in samples:
+        if consecutive_open:
+            if sample["ok"]:
+                consecutive_open = False
+            else:
+                consecutive += 1
+        if sample["ok"]:
+            last_success_at = last_success_at or _iso_from_ms(sample["ts"])
+        else:
+            last_failure_at = last_failure_at or _iso_from_ms(sample["ts"])
+            last_error_class = last_error_class or sample["error_class"]
+    error_classes = Counter(
+        sample["error_class"] or "unknown" for sample in chronological if not sample["ok"]
+    )
+    ewma = 0.0
+    alpha = float(settings.health_ewma_alpha)
+    for sample in chronological:
+        ewma = sample["latency_ms"] if ewma == 0.0 else alpha * sample["latency_ms"] + (1.0 - alpha) * ewma
+    successes_count = successes
+    return {
+        "successes": successes_count,
+        "failures": failures,
+        "timeouts": int(error_classes.get("timeout", 0)),
+        "rate_limits": int(error_classes.get("rate_limit", 0)),
+        "consecutive_failures": consecutive,
+        "success_rate": round(successes / attempts, 4) if attempts else 1.0,
+        "error_rate": round(failures / attempts, 4) if attempts else 0.0,
+        "ewma_latency_ms": round(ewma, 2),
+        "p50_ms": round(percentile(latencies, 0.50), 2),
+        "p95_ms": round(percentile(latencies, 0.95), 2),
+        "p99_ms": round(percentile(latencies, 0.99), 2),
+        "sample_count": attempts,
+        "sufficient_samples": attempts >= int(settings.health_min_samples),
+        "min_samples": int(settings.health_min_samples),
+        "window_seconds": window_seconds,
+        "max_samples": int(settings.health_max_samples),
+        "error_classes": dict(sorted(error_classes.items())),
+        "last_success_at": last_success_at,
+        "last_failure_at": last_failure_at,
+        "last_error_class": last_error_class,
+        "redis_available": True,
+    }
+
+
+def _iso_from_ms(value: float) -> str:
+    return datetime.fromtimestamp(value / 1000, tz=UTC).isoformat()
 
 
 _STORE: StateStore | None = None

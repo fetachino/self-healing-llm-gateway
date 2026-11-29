@@ -18,18 +18,19 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.drop_constraint('uq_queue_jobs_idempotency_key', 'queue_jobs', type_='unique')
-    op.create_unique_constraint(
-        'uq_queue_jobs_tenant_idempotency_key',
-        'queue_jobs',
-        ['tenant_id', 'idempotency_key'],
-    )
+    # Batch mode makes this constraint swap work on SQLite as well as PostgreSQL.
+    with op.batch_alter_table("queue_jobs") as batch:
+        batch.drop_constraint('uq_queue_jobs_idempotency_key', type_='unique')
+        batch.create_unique_constraint(
+            'uq_queue_jobs_tenant_idempotency_key',
+            ['tenant_id', 'idempotency_key'],
+        )
 
 
 def downgrade() -> None:
-    op.drop_constraint('uq_queue_jobs_tenant_idempotency_key', 'queue_jobs', type_='unique')
-    op.create_unique_constraint(
-        'uq_queue_jobs_idempotency_key',
-        'queue_jobs',
-        ['idempotency_key'],
-    )
+    with op.batch_alter_table("queue_jobs") as batch:
+        batch.drop_constraint('uq_queue_jobs_tenant_idempotency_key', type_='unique')
+        batch.create_unique_constraint(
+            'uq_queue_jobs_idempotency_key',
+            ['idempotency_key'],
+        )
