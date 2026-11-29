@@ -9,7 +9,7 @@ import logging
 import os
 import time
 from contextlib import asynccontextmanager, suppress
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings, get_settings
 from app.db import get_session_factory
 from app.errors import ErrorClass, GatewayError, QueueFull
-from app.metrics import QUEUE_DEPTH, QUEUE_ENQUEUED
+from app.metrics import QUEUE_DEPTH, QUEUE_ENQUEUED, QUEUE_REDIS_DUE, QUEUE_RETRIES
 from app.models import QueueJob, Tenant, utcnow
 from app.redis_state import StateStore, get_store
 from app.routing.backoff import backoff_delay
@@ -31,6 +31,15 @@ from app.security import AuthContext
 log = logging.getLogger(__name__)
 
 TERMINAL_STATES = ("succeeded", "dead", "cancelled")
+
+
+def _due_timestamp(value: datetime | None) -> float:
+    """SQLite returns naive datetimes; they are UTC, not process-local time."""
+    if value is None:
+        return time.time()
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return value.timestamp()
 
 
 def _canonical_payload(body: ChatCompletionRequest) -> dict[str, Any]:
@@ -108,6 +117,8 @@ async def enqueue(
         if existing is not None:
             if not _payload_matches(existing.payload, body):
                 raise _idempotency_conflict()
+            if existing.state == "pending":
+                await schedule_redis_job(existing.id, _due_timestamp(existing.next_attempt_at))
             return existing
         depth = await queue_depth(session)
         outstanding = depth.get("pending", 0) + depth.get("running", 0)
@@ -155,14 +166,49 @@ async def enqueue(
                 raise
             if not _payload_matches(existing.payload, body):
                 raise _idempotency_conflict() from None
+            if existing.state == "pending":
+                await schedule_redis_job(existing.id, _due_timestamp(existing.next_attempt_at))
             return existing
     await session.refresh(job)
     QUEUE_ENQUEUED.inc()
+    await schedule_redis_job(job.id, _due_timestamp(job.next_attempt_at))
     try:
         await get_store().notify_queue()
     except Exception:
         log.exception("failed to signal queue worker")
     return job
+
+
+async def schedule_redis_job(job_id: str, due_at: float | None = None) -> None:
+    """Best-effort index update. PostgreSQL remains authoritative."""
+    settings = get_settings()
+    try:
+        await get_store().queue_schedule(
+            job_id, float(due_at if due_at is not None else time.time()), settings.queue_redis_key
+        )
+    except Exception:
+        log.warning(
+            "Redis queue index unavailable; PostgreSQL fallback will reconcile",
+            extra={"extra_fields": {"job_id": job_id}},
+        )
+
+
+async def reconcile_queue_index(session: AsyncSession, settings: Settings) -> int:
+    """Rebuild the due index from pending PostgreSQL rows.
+
+    Called at startup and periodically. It makes Redis loss recoverable without
+    making Redis the source of truth, and it also indexes scheduled retries.
+    """
+    rows = (
+        await session.execute(
+            select(QueueJob.id, QueueJob.next_attempt_at).where(QueueJob.state == "pending")
+        )
+    ).all()
+    for job_id, due_at in rows:
+        await schedule_redis_job(job_id, _due_timestamp(due_at))
+    with suppress(Exception):
+        QUEUE_REDIS_DUE.set(await get_store().queue_size(settings.queue_redis_key))
+    return len(rows)
 
 
 async def recover_stale_jobs(session: AsyncSession, settings: Settings) -> int:
@@ -220,37 +266,23 @@ async def recover_stale_jobs(session: AsyncSession, settings: Settings) -> int:
     return int(requeued.rowcount or 0) + int(dead.rowcount or 0)
 
 
-async def claim_next_job(session: AsyncSession, settings: Settings | None = None) -> QueueJob | None:
-    """Claim one due job and attach a renewable, owner-fenced lease.
+async def _claim_job(session: AsyncSession, job: QueueJob, settings: Settings) -> QueueJob | None:
+    """Compare-and-swap one row from pending to running.
 
-    Postgres uses SKIP LOCKED so parallel workers never double-claim. The lease
-    token prevents a worker whose lease expired from committing a result after
-    another worker has reclaimed the job.
+    Even on SQLite, two workers may select the same pending row; only the update
+    that still sees state=pending wins. The lease token fences later writes.
     """
-    settings = settings or get_settings()
     now = utcnow()
     lease_expires = now + timedelta(seconds=max(30, settings.queue_lease_seconds))
     token = str(uuid4())
     owner = f"{os.getpid()}:{uuid4()}"
-    dialect = session.bind.dialect.name if session.bind is not None else ""
-    stmt = (
-        select(QueueJob)
-        .where(QueueJob.state == "pending", QueueJob.next_attempt_at <= now)
-        .order_by(QueueJob.next_attempt_at)
-        .limit(1)
-    )
-    if dialect == "postgresql":
-        stmt = stmt.with_for_update(skip_locked=True)
-    job = (await session.execute(stmt)).scalar_one_or_none()
-    if job is None:
-        if dialect == "postgresql":
-            await session.rollback()
-        return None
-    # Compare-and-swap even on SQLite: two workers may select the same row, but
-    # only the update that still sees state=pending wins.
     result = await session.execute(
         update(QueueJob)
-        .where(QueueJob.id == job.id, QueueJob.state == "pending")
+        .where(
+            QueueJob.id == job.id,
+            QueueJob.state == "pending",
+            QueueJob.next_attempt_at <= now,
+        )
         .values(
             state="running",
             attempts=QueueJob.attempts + 1,
@@ -266,6 +298,56 @@ async def claim_next_job(session: AsyncSession, settings: Settings | None = None
         return None
     await session.commit()
     return await session.get(QueueJob, job.id, populate_existing=True)
+
+
+async def claim_next_job(session: AsyncSession, settings: Settings | None = None) -> QueueJob | None:
+    """Claim one due job directly from PostgreSQL (fallback and tests).
+
+    Postgres uses SKIP LOCKED so parallel workers never double-claim. The lease
+    token prevents a worker whose lease expired from committing a result after
+    another worker has reclaimed the job.
+    """
+    settings = settings or get_settings()
+    now = utcnow()
+    dialect = session.bind.dialect.name if session.bind is not None else ""
+    stmt = (
+        select(QueueJob)
+        .where(QueueJob.state == "pending", QueueJob.next_attempt_at <= now)
+        .order_by(QueueJob.next_attempt_at)
+        .limit(1)
+    )
+    if dialect == "postgresql":
+        stmt = stmt.with_for_update(skip_locked=True)
+    job = (await session.execute(stmt)).scalar_one_or_none()
+    if job is None:
+        if dialect == "postgresql":
+            await session.rollback()
+        return None
+    return await _claim_job(session, job, settings)
+
+
+async def claim_next_job_redis(session: AsyncSession, settings: Settings | None = None) -> QueueJob | None:
+    """Claim the earliest due job through Redis, falling back to PostgreSQL.
+
+    Redis is the hot scheduling/claim path. A Redis outage must not stop deferred
+    work: when the index is unavailable the worker reverts to a durable
+    PostgreSQL scan. Jobs popped from Redis are still claimed with a conditional
+    database update, so an expired or duplicate index entry cannot double-run.
+    """
+    settings = settings or get_settings()
+    try:
+        due_ids = await get_store().queue_pop_due(settings.queue_redis_key, time.time(), limit=10)
+    except Exception:
+        log.warning("Redis queue unavailable; falling back to PostgreSQL")
+        return await claim_next_job(session, settings)
+    for job_id in due_ids:
+        job = await session.get(QueueJob, job_id)
+        if job is None or job.state != "pending":
+            continue
+        claimed = await _claim_job(session, job, settings)
+        if claimed is not None:
+            return claimed
+    return None
 
 
 async def renew_lease(session: AsyncSession, job_id: str, token: str, lease_seconds: int) -> bool:
@@ -422,6 +504,13 @@ async def execute_job(job: QueueJob, router: Router) -> None:
             except GatewayError as exc:
                 now = utcnow()
                 error_text = f"{exc.error_class}: {exc.message}"[:1000]
+                retry_at = now + timedelta(
+                    seconds=backoff_delay(
+                        job.attempts,
+                        base_seconds=settings.queue_base_backoff_seconds,
+                        max_seconds=settings.queue_max_backoff_seconds,
+                    )
+                )
                 pending = await session.execute(
                     update(QueueJob)
                     .where(
@@ -434,14 +523,7 @@ async def execute_job(job: QueueJob, router: Router) -> None:
                         state="pending",
                         last_error=error_text,
                         request_id=request_id,
-                        next_attempt_at=now
-                        + timedelta(
-                            seconds=backoff_delay(
-                                job.attempts,
-                                base_seconds=settings.queue_base_backoff_seconds,
-                                max_seconds=settings.queue_max_backoff_seconds,
-                            )
-                        ),
+                        next_attempt_at=retry_at,
                         lease_owner=None,
                         lease_token=None,
                         lease_expires_at=None,
@@ -481,6 +563,9 @@ async def execute_job(job: QueueJob, router: Router) -> None:
                         return
                     status = "dead"
                 await session.commit()
+                if status == "pending":
+                    QUEUE_RETRIES.inc()
+                    await schedule_redis_job(job.id, _due_timestamp(retry_at))
                 log.warning(
                     "deferred job failed",
                     extra={
@@ -548,6 +633,7 @@ class QueueWorker:
             recovered = await recover_stale_jobs(session, settings)
             if recovered:
                 log.warning("recovered stale queue jobs", extra={"extra_fields": {"count": recovered}})
+            await reconcile_queue_index(session, settings)
         self.running = True
         for index in range(max(1, settings.queue_worker_concurrency)):
             self._tasks.append(asyncio.create_task(self._loop(index), name=f"queue-worker-{index}"))
@@ -564,20 +650,17 @@ class QueueWorker:
 
     async def _loop(self, index: int) -> None:
         settings = get_settings()
+        last_reconcile = 0.0
         while not self._stop.is_set():
             try:
-                await self._tick()
+                worked = await self._tick()
                 await self._refresh_depth()
-                async with get_session_factory()() as session:
-                    has_due = (
-                        await session.execute(
-                            select(func.count())
-                            .select_from(QueueJob)
-                            .where(QueueJob.state == "pending", QueueJob.next_attempt_at <= utcnow())
-                        )
-                    ).scalar_one()
-                if has_due:
-                    await asyncio.sleep(0.05)
+                if time.monotonic() - last_reconcile >= settings.queue_redis_reconcile_seconds:
+                    async with get_session_factory()() as session:
+                        await reconcile_queue_index(session, settings)
+                    last_reconcile = time.monotonic()
+                if worked:
+                    await asyncio.sleep(0.01)
                     continue
                 await self._wait(settings.queue_poll_interval_seconds)
             except asyncio.CancelledError:
@@ -607,33 +690,40 @@ class QueueWorker:
                 task.cancel()
             await asyncio.gather(stop_task, signal_task, return_exceptions=True)
 
-    async def _tick(self) -> None:
+    async def _tick(self) -> bool:
         settings = get_settings()
         async with get_session_factory()() as session:
-            job = await claim_next_job(session, settings)
+            job = await claim_next_job_redis(session, settings)
         if job is None:
-            return
+            return False
         token = job.lease_token
         if not token:
-            return
+            return False
         try:
             await execute_job(job, self.router)
         except asyncio.CancelledError:
             async with get_session_factory()() as session:
                 with suppress(Exception):
                     await release_lease(session, job.id, token, "worker stopped during execution")
+                with suppress(Exception):
+                    await schedule_redis_job(job.id)
             raise
         except Exception:
             log.exception("deferred job execution crashed")
             async with get_session_factory()() as session:
                 with suppress(Exception):
                     await release_lease(session, job.id, token, "worker crashed while executing job")
+                with suppress(Exception):
+                    await schedule_redis_job(job.id)
+        return True
 
     async def _refresh_depth(self) -> None:
         async with get_session_factory()() as session:
             depth = await queue_depth(session)
         for state in ("pending", "running", "succeeded", "dead", "cancelled"):
             QUEUE_DEPTH.labels(state=state).set(depth.get(state, 0))
+        with suppress(Exception):
+            QUEUE_REDIS_DUE.set(await get_store().queue_size(get_settings().queue_redis_key))
 
 
 _WORKER: QueueWorker | None = None

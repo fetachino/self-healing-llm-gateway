@@ -92,6 +92,16 @@ QUEUE_ENQUEUED = Counter(
     "Deferred jobs accepted into the queue.",
     registry=REGISTRY,
 )
+QUEUE_RETRIES = Counter(
+    "shg_queue_retries_total",
+    "Deferred jobs rescheduled after a failure or expired lease.",
+    registry=REGISTRY,
+)
+QUEUE_REDIS_DUE = Gauge(
+    "shg_queue_redis_due",
+    "Pending jobs currently indexed in the Redis due set.",
+    registry=REGISTRY,
+)
 TOKENS_TOTAL = Counter(
     "shg_tokens_total",
     "Tokens processed by direction.",
