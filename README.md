@@ -288,7 +288,7 @@ All backend settings use the `SHG_` prefix and can be supplied as environment va
 | `SHG_BREAKER_HALF_OPEN_PROBES` | `2` | Probe permits while half-open |
 | `SHG_CACHE_ENABLED` | `true` | Gateway-wide cache switch |
 | `SHG_CACHE_TTL_SECONDS` | `300` | Cache entry lifetime |
-| `SHG_BUDGET_HOLD_SECONDS` | `600` | Expiry for an abandoned budget reservation |
+| `SHG_BUDGET_HOLD_SECONDS` | `600` | Base budget reservation lifetime; active requests renew, abandoned holds expire |
 | `SHG_METRICS_TOKEN` | unset | Optional bearer token for `/metrics`; empty means unauthenticated |
 | `SHG_QUEUE_MAX_DEPTH` | `1000` | Maximum pending + running deferred jobs |
 | `SHG_QUEUE_MAX_ATTEMPTS` | `5` | Deferred delivery attempts before dead-letter |
@@ -299,7 +299,7 @@ All backend settings use the `SHG_` prefix and can be supplied as environment va
 | `SHG_OTEL_ENABLED` | `false` | Enable OpenTelemetry export |
 | `SHG_LANGFUSE_ENABLED` | `false` | Enable optional Langfuse export |
 
-`POSTGRES_PASSWORD`, `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`, and `SHG_FRONTEND_PORT` are Compose-level settings in `.env.example`.
+`POSTGRES_PASSWORD`, `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`, `SHG_FRONTEND_PORT`, `SHG_BACKEND_PORT`, `SHG_PROMETHEUS_PORT`, and `SHG_GRAFANA_PORT` are Compose-level settings in `.env.example`. The backend, Prometheus, and Grafana host ports bind to loopback by default.
 
 ## 12. OpenAI-compatible API
 
@@ -437,7 +437,7 @@ Tenant budgets default to $5/day and $50/month. Admission works against the Post
 
 When a limit is reached the gateway returns `402 budget_exceeded` with scope, limit, spend, and active reservations. Cache hits do not spend. Budgets are per tenant, not per API key. Flushing Redis cannot reset spend or limits.
 
-**Limits of the guarantee.** This is an admission guard, not a hard financial cap. A provider can report more tokens or a higher cost than the price bound used for the reservation, and a crash after the provider call but before the ledger commit can lose that individual spend. Holds expire after `SHG_BUDGET_HOLD_SECONDS` (default 600) so abandoned work cannot reserve capacity forever. Concurrent admissions for one tenant are serialized; admissions across tenants intentionally proceed in parallel.
+**Limits of the guarantee.** This is an admission guard, not a hard financial cap. A provider can report more tokens or a higher cost than the price bound used for the reservation, and a crash after the provider call but before the ledger commit can lose that individual spend. Active requests renew their holds every third of `SHG_BUDGET_HOLD_SECONDS` (default 600); abandoned work expires after that base lifetime and cannot reserve capacity forever. Renewal refuses to resurrect a hold that has already expired, so a late heartbeat cannot erase capacity another admission has already reused. Concurrent admissions for one tenant are serialized; admissions across tenants intentionally proceed in parallel.
 
 ## 16. Observability
 
@@ -454,7 +454,7 @@ When a limit is reached the gateway returns `402 budget_exceeded` with scope, li
 | Tokens, estimated cost | `shg_tokens_total`, `shg_estimated_cost_usd_total` (cache hits are counted as savings, not spend) |
 | Inflight, rate-limited, budget-rejected | `shg_inflight_requests`, `shg_rate_limited_total`, `shg_budget_rejected_total` |
 
-`/metrics` is scraped by the provisioned Prometheus service. It exposes aggregate counters, labels, and latency histograms, never prompts, API keys, or response bodies. Set `SHG_METRICS_TOKEN` to require `Authorization: Bearer <token>` (or `X-Metrics-Token`). When it is unset, the endpoint is unauthenticated for the single-host Compose reference and must be protected by network policy; nginx does not publish it. Any multi-host or public deployment should set the token or restrict the scrape path. Grafana is provisioned with the `Self-Healing LLM Gateway` dashboard (datasource `prometheus`, dashboard UID `shg-overview`), covering traffic, error ratio, p50/p95/p99 latency, breaker state, failovers/retries, cache events, queue depth, tokens, and estimated cost.
+`/metrics` is scraped by the provisioned Prometheus service. It exposes aggregate counters, labels, and latency histograms, never prompts, API keys, or response bodies. Set `SHG_METRICS_TOKEN` to require `Authorization: Bearer <token>` or `X-Metrics-Token: <token>`; either valid credential is accepted. The Compose Prometheus entrypoint renders the token into a protected `credentials_file`, so the scrape continues to work when the token is set. When it is unset, the endpoint is unauthenticated for the single-host Compose reference. nginx does not proxy `/metrics`, and the backend, Prometheus, and Grafana host ports bind to `127.0.0.1`; any multi-host or public deployment should still set the token or restrict the scrape path. Grafana is provisioned with the `Self-Healing LLM Gateway` dashboard (datasource `prometheus`, dashboard UID `shg-overview`), covering traffic, error ratio, p50/p95/p99 latency, breaker state, failovers/retries, cache events, queue depth, tokens, and estimated cost.
 
 ![Grafana dashboard](docs/screenshots/13-grafana.png)
 
@@ -495,13 +495,13 @@ docker compose build
 
 Current verification results:
 
-- `89 passed in 36.23s` on SQLite (local Redis DB 15 for shared gateway state).
-- `89 passed in 64.39s` against PostgreSQL 16 with the same suite (`SHG_TEST_DATABASE_URL` pointed at the dedicated test database).
+- `95 passed in 38.54s` on SQLite (local Redis DB 15 for shared gateway state).
+- `95 passed in 68.25s` against PostgreSQL 16 with the same suite (`SHG_TEST_DATABASE_URL` pointed at the dedicated test database).
 - `ruff check`: all checks passed.
-- `ruff format --check`: 55 files already formatted.
+- `ruff format --check`: 56 files already formatted.
 - `mypy`: success, no issues in 33 source files.
 - React production build: 465 modules transformed; 658.68 kB JS (187.00 kB gzip), 17.97 kB CSS.
-- Compose: config valid, both images build, all six services start, backend `/readyz` healthy, `/metrics` target `up`, dashboard and nginx API proxy return `200`, Grafana healthy with the provisioned dashboard.
+- Compose: config valid, both images build, all six services start, backend `/readyz` healthy. With a token configured, unauthenticated `/metrics` returns `401`, a bearer/`X-Metrics-Token` request returns `200`, and the Prometheus target is `up`; nginx returns `404` for `/metrics`. The backend, Prometheus, and Grafana host ports bind to loopback; the dashboard returns `200` after its `/dashboard/` redirect and Grafana is healthy with the provisioned dashboard.
 
 The suite covers breaker transitions, retry/failover behavior, cache eligibility and isolation, atomic budget admission, streaming cancellation cleanup, idempotency, deferred queue success/dead-letter/retry/lease fencing/depth races, API validation and error envelopes, chaos injection/clearing, authentication, and admin analytics. CI runs Ruff, MyPy, the full backend suite on SQLite and PostgreSQL 16, the frontend production build, and a Compose configuration check.
 
@@ -539,7 +539,7 @@ Raw output: [`benchmarks/results/benchmark-20261128T214542Z.json`](benchmarks/re
 - Streaming has no cross-provider replay once bytes have been sent; failover is decided before the stream commits. Streaming requests reject idempotency keys because a partially delivered stream cannot be replayed safely.
 - Deferred delivery is at-least-once. A worker paused past its lease can repeat an upstream call even though token fencing prevents it from overwriting the newer database result. Provider-side idempotency is not available for every adapter.
 - Budgets are admission guards, not hard financial caps. A provider can report more tokens or a higher cost than the reserved bound, and an individual crash between the provider call and the ledger commit can lose that spend.
-- When `SHG_METRICS_TOKEN` is unset, `/metrics` is unauthenticated. The Compose reference keeps it on the internal network and nginx does not publish it; any other deployment must set the token or enforce a network policy.
+- When `SHG_METRICS_TOKEN` is unset, `/metrics` is unauthenticated. The Compose reference keeps it off nginx and binds the backend, Prometheus, and Grafana host ports to loopback; any other deployment must set the token or enforce a network policy.
 - Prompt-injection/content controls and per-user RBAC are out of scope; use a dedicated policy layer if required.
 - The dashboard stores the admin key in browser `sessionStorage` for the session; it is not a full SSO/RBAC console.
 - Local benchmark numbers reflect one machine and the mock fleet; they should not be extrapolated to provider throughput.

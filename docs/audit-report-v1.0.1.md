@@ -2,7 +2,7 @@
 
 Branch: `audit/post-release-v1.0.1` (based on `main` at `991ce46`, `v1.0.0` untouched).
 
-Status: Phase 1 code and tests are complete locally. The branch has not been merged or released; `v1.0.1` has not been tagged.
+Status: audit fixes are implemented and under final verification on the PR branch. `v1.0.1` has not been tagged; `v1.0.0` remains untouched.
 
 ## Findings and fixes
 
@@ -16,6 +16,7 @@ Status: Phase 1 code and tests are complete locally. The branch has not been mer
 - The request record and hold release commit in the same transaction. Redis is not in the budget path.
 - Cache-hit cost is explicitly excluded from the spend sum because a cache hit does not spend.
 - SQLite uses a process-local lock and is documented as a development/test fallback, not a multi-process budget authority.
+- Active requests renew their holds at one third of `SHG_BUDGET_HOLD_SECONDS`. Renewal only updates rows that have not already expired, so a delayed heartbeat cannot resurrect a hold that admission has reused. Abandoned holds still expire.
 - Provider-reported cost can exceed the reserved bound; the reservation is an admission guard, not a hard financial cap. This is documented in README and architecture.
 
 Files: `backend/app/budget.py`, `backend/app/routing/engine.py`, `backend/app/routing/streaming.py`, `backend/app/models.py`, `backend/app/errors.py`, `backend/app/config.py`, migration `7b2f9c4d1a6e`.
@@ -52,7 +53,9 @@ CI runs the complete backend suite twice: the SQLite fallback and PostgreSQL 16 
 
 ### 6. `/metrics` exposure
 
-`/metrics` now accepts an optional `SHG_METRICS_TOKEN` (bearer or `X-Metrics-Token`). When unset it remains unauthenticated for the single-host Compose reference; that deployment relies on the internal network and nginx not publishing the path. README, API docs, architecture, `.env.example`, and Compose state this explicitly. Empty values are treated as unset, and the bearer scheme is case-insensitive.
+`/metrics` now accepts an optional `SHG_METRICS_TOKEN` (bearer or `X-Metrics-Token`). Either valid credential is accepted; a wrong value in one header no longer invalidates a valid value in the other. Empty values are treated as unset, and the bearer scheme is case-insensitive.
+
+The deployment mismatch was also closed. The nginx config previously proxied `/metrics` even though the docs said it did not; that location is removed. The backend host port is bound to `127.0.0.1` (configurable through `SHG_BACKEND_PORT`) instead of all interfaces, and Prometheus and Grafana are loopback-bound too. The Compose Prometheus entrypoint renders `SHG_METRICS_TOKEN` into a `credentials_file`, so setting the token does not break scraping. Static deployment-asset tests cover all three properties.
 
 ### 7. Metrics and Grafana with real traffic
 
@@ -60,28 +63,29 @@ Not just a scrape check: after a backend restart the harness sent six live reque
 
 ## Regression coverage added
 
-- `tests/integration/test_budget_atomic.py`: concurrent admission cannot both overspend; spend survives a Redis flush; cache-hit cost does not consume budget; released holds disappear.
+- `tests/integration/test_budget_atomic.py`: concurrent admission cannot both overspend; spend survives a Redis flush; cache-hit cost does not consume budget; released holds disappear; active holds renew; expired holds are not resurrected; the heartbeat loop extends a live hold.
 - `tests/integration/test_queue.py`: concurrent enqueue cannot exceed depth; a live lease is not recovered; an expired lease is recovered; an expired exhausted lease is dead-lettered; a stale owner cannot release a reclaimed job.
 - `tests/integration/test_streaming_cancel.py`: closing a stream records cancellation and releases the reservation.
-- `tests/integration/test_api.py`: metrics token protection and lowercase bearer.
+- `tests/integration/test_api.py`: metrics token protection, lowercase bearer, alternative header, and precedence-independence.
 - `tests/unit/test_config.py`: empty metrics token means unset.
+- `tests/unit/test_deployment_assets.py`: nginx does not publish `/metrics`; backend and Prometheus ports bind loopback; Prometheus renders the optional bearer credential.
 
 ## Local verification
 
 | Gate | Result |
 | --- | --- |
-| Ruff format check | 55 files already formatted |
+| Ruff format check | 56 files already formatted |
 | Ruff check | all checks passed |
 | MyPy | no issues in 33 source files |
-| Pytest, SQLite | 89 passed in 36.23s |
-| Pytest, PostgreSQL 16 | 89 passed in 64.39s |
-| Migration round-trip | `7b2f9c4d1a6e` -> base -> head; `alembic check` reports no new operations |
-| Compose | config valid; backend and frontend images build; six services start; `/readyz` and dashboard return 200 |
-| GitHub Actions (clean runner) | run 46210868683 on the current head: backend SQLite 89 passed in 18.25s, PostgreSQL 89 passed in 27.83s, frontend build and image/Compose jobs succeeded |
+| Pytest, SQLite | 95 passed in 38.54s |
+| Pytest, PostgreSQL 16 | 95 passed in 68.25s |
+| Migration round-trip | clean schema -> head -> base -> head; `alembic check` reports no new operations |
+| Compose | config valid; backend and frontend images build; six services start; `/readyz` healthy; with a token, unauthenticated `/metrics` returns 401, authenticated metrics returns 200, Prometheus target `up`, nginx `/metrics` 404; backend/Prometheus/Grafana ports are loopback-only |
+| GitHub Actions (clean runner) | pending final run on this head |
 
 Additional caveats are recorded in `README.md` and `docs/architecture.md`: at-least-once queue delivery, the provider-cost/crash window around budgets, SQLite limits, and the network requirement when metrics auth is unset.
 
 ## Open before merge
 
-- Review the PR and the residual risks above. All local gates and the clean-runner CI job are green.
+- Review the PR and the residual risks above. All local gates are green; the final clean-runner CI run is pending.
 - Merge and tag only after review. `v1.0.0` remains untouched.
