@@ -21,7 +21,7 @@ All notable changes to this project are documented here. The format follows Keep
 - Version bumped to 1.1.0 across the application, backend package, frontend package, and documentation.
 - The admin provider list exposes only enabled deployments; disabled LiteLLM seeds still validate at startup and report readiness without being routable.
 - README, architecture, API, reliability, benchmark, and demo documentation cover rolling health, threshold breakers, request classes, attribution, cardinality limits, the three provider families, and the new metrics.
-- CI now runs 151 backend tests on SQLite and PostgreSQL 16, 4 frontend tests, the production frontend build, Ruff/format/MyPy, Compose startup, metrics-auth checks, dashboard/Prometheus/Grafana readiness, and migration checks. Live paid-provider calls are never part of CI.
+- CI now runs 154 backend tests on SQLite and PostgreSQL 16, 4 frontend tests, the production frontend build, Ruff/format/MyPy, Compose startup, metrics-auth checks, dashboard/Prometheus/Grafana readiness, and migration checks. Live paid-provider calls are never part of CI.
 
 ### Fixed
 

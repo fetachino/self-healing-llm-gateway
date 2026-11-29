@@ -11,6 +11,7 @@ import logging
 import time
 from dataclasses import dataclass
 from typing import Any
+from uuid import uuid4
 
 from app.config import get_settings
 from app.db import get_session_factory
@@ -349,7 +350,7 @@ class CircuitBreaker:
                 int(policy.cooldown_seconds * 1000),
                 int(policy.max_cooldown_seconds * 1000),
                 policy.cooldown_multiplier,
-                f"{time.time_ns()}",
+                f"{time.time_ns()}:{uuid4().hex}",
                 error_class,
                 policy.error_rate_threshold,
                 policy.latency_p95_threshold_ms,
@@ -451,7 +452,11 @@ class CircuitBreaker:
         opened_at = _to_float(data.get("opened_at"))
         stored_cooldown = _optional_float(data.get("cooldown_ms"))
         cooldown_ms = (
-            int(stored_cooldown) if stored_cooldown is not None else int(policy.cooldown_seconds * 1000)
+            0
+            if state == CLOSED
+            else (
+                int(stored_cooldown) if stored_cooldown is not None else int(policy.cooldown_seconds * 1000)
+            )
         )
         remaining = 0
         if state == OPEN and opened_at:

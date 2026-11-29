@@ -14,7 +14,7 @@ async def test_breaker_trips_half_opens_and_recovers(client, monkeypatch) -> Non
     monkeypatch.setattr(settings, "breaker_error_rate_threshold", 0.0)
     monkeypatch.setattr(settings, "breaker_p95_latency_ms", 0.0)
     monkeypatch.setattr(settings, "breaker_cooldown_seconds", 2.0)
-    monkeypatch.setattr(settings, "breaker_max_cooldown_seconds", 0.2)
+    monkeypatch.setattr(settings, "breaker_max_cooldown_seconds", 10.0)
     monkeypatch.setattr(settings, "breaker_half_open_probes", 2)
     breaker = CircuitBreaker()
     provider = "unit-breaker"
@@ -34,6 +34,22 @@ async def test_breaker_trips_half_opens_and_recovers(client, monkeypatch) -> Non
     assert (await breaker.snapshot(provider)).state == CLOSED
 
 
+async def test_rapid_failures_are_distinct_observations(client, monkeypatch) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "breaker_failure_threshold", 2)
+    monkeypatch.setattr(settings, "breaker_error_rate_threshold", 0.0)
+    monkeypatch.setattr(settings, "breaker_p95_latency_ms", 0.0)
+    # A coarse clock must not collapse two observations into one sorted-set member.
+    monkeypatch.setattr(time, "time_ns", lambda: 1_700_000_000_000_000_000)
+    breaker = CircuitBreaker()
+    provider = "unit-breaker-rapid"
+    await breaker.record_failure(provider, error_class="timeout")
+    await breaker.record_failure(provider, error_class="timeout")
+    snapshot = await breaker.snapshot(provider)
+    assert snapshot.failures_in_window == 2
+    assert snapshot.state == OPEN
+
+
 async def test_success_keeps_failures_inside_the_rolling_window(client, monkeypatch) -> None:
     settings = get_settings()
     monkeypatch.setattr(settings, "breaker_failure_threshold", 3)
@@ -47,6 +63,7 @@ async def test_success_keeps_failures_inside_the_rolling_window(client, monkeypa
     snapshot = await breaker.snapshot(provider)
     assert snapshot.state == CLOSED
     assert snapshot.failures_in_window == 2
+    assert snapshot.cooldown_ms == 0
     await breaker.record_failure(provider, error_class="timeout")
     assert (await breaker.snapshot(provider)).state == OPEN
 

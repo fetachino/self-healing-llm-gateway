@@ -195,10 +195,50 @@ class QueueFull(GatewayError):
         )
 
 
+def _exception_chain(exc: BaseException) -> list[BaseException]:
+    """Return the exception and its implicit/explicit causes, without cycles."""
+    chain: list[BaseException] = []
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen and len(chain) < 8:
+        chain.append(current)
+        seen.add(id(current))
+        current = current.__cause__ or current.__context__
+    return chain
+
+
+def _has_connection_signal(exc: BaseException) -> bool:
+    """Detect transport failures even when an SDK wraps them in a 500 error."""
+    for item in _exception_chain(exc):
+        name = type(item).__name__.lower()
+        text = str(item).lower()
+        if any(
+            marker in name
+            for marker in ("apiconnection", "connecterror", "connectionerror", "connectionrefused")
+        ):
+            return True
+        if any(
+            marker in text
+            for marker in (
+                "connection refused",
+                "connection reset",
+                "failed to establish a new connection",
+                "connection error",
+            )
+        ):
+            return True
+    return False
+
+
 def classify_exception(exc: BaseException) -> tuple[ErrorClass, bool, int]:
     """Normalize provider exceptions into (class, retryable, http_status)."""
     name = type(exc).__name__.lower()
     text = str(exc).lower()
+
+    # LiteLLM can wrap a refused connection in an APIError with status 500.
+    # The transport cause is more specific than the wrapper's status.
+    if _has_connection_signal(exc):
+        return ErrorClass.CONNECTION, True, 502
 
     status = getattr(exc, "status_code", None)
     if not isinstance(status, int):

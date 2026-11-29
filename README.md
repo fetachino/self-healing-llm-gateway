@@ -20,7 +20,7 @@ It is built as a real service rather than a routing demo: PostgreSQL stores tena
 
 **What is verified in this repository**
 
-- 151 backend tests pass (`pytest -q`, 65.77 s on SQLite and 120.43 s against PostgreSQL 16 on the verification machine).
+- 154 backend tests pass (`pytest -q` on SQLite and against PostgreSQL 16 on the verification machine).
 - Ruff lint and formatting pass; MyPy reports no issues across the backend application package.
 - 4 frontend unit tests pass, and the React dashboard builds for production (465 modules; 667.30 kB JS).
 - The Docker Compose stack builds and starts with PostgreSQL, Redis, backend, frontend, Prometheus, and Grafana; the frontend proxy, API, metrics target, and provisioned Grafana dashboard were exercised end to end.
@@ -545,8 +545,8 @@ docker compose build
 
 Current verification results:
 
-- `151 passed in 65.77s` on SQLite (local Redis DB 15 for shared gateway state).
-- `151 passed in 120.43s` against PostgreSQL 16 with the same suite (`SHG_TEST_DATABASE_URL` pointed at the dedicated test database).
+- `154 passed` on SQLite (local Redis DB 15 for shared gateway state).
+- `154 passed` against PostgreSQL 16 with the same suite (`SHG_TEST_DATABASE_URL` pointed at the dedicated test database).
 - `ruff check app tests`: all checks passed; `ruff format --check`: clean.
 - `mypy app`: success, no issues.
 - 4 frontend tests pass (`vitest run`). React production build: 465 modules transformed; 667.30 kB JS.
