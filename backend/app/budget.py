@@ -12,11 +12,11 @@ import asyncio
 import json
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -36,6 +36,29 @@ class BudgetReservation:
     ids: list[str] = field(default_factory=list)
     amount_usd: float = 0.0
     released: bool = False
+    _heartbeat: asyncio.Task[None] | None = field(default=None, repr=False)
+
+    def start_heartbeat(self) -> None:
+        """Keep active holds alive without keeping a crashed process alive forever.
+
+        The initial hold is deliberately short enough that a crashed worker cannot
+        block a tenant for long.  A request that is still running renews its holds;
+        renewal only updates rows that have not already expired, so a hold is never
+        resurrected after admission has treated it as free capacity.
+        """
+        if self._heartbeat is not None or self.released or not self.ids:
+            return
+        seconds = max(30, get_settings().budget_hold_seconds)
+        self._heartbeat = asyncio.create_task(_heartbeat_loop(self, seconds))
+
+    async def stop_heartbeat(self) -> None:
+        task = self._heartbeat
+        self._heartbeat = None
+        if task is None:
+            return
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
 
 
 def _window_start(period: str, now: datetime) -> datetime:
@@ -160,9 +183,57 @@ async def reserve_budget(
     return BudgetReservation(ids=hold_ids, amount_usd=amount)
 
 
+async def renew_budget(reservation: BudgetReservation | None) -> bool:
+    """Extend a live reservation, refusing to resurrect an expired hold."""
+    if reservation is None or reservation.released or not reservation.ids:
+        return False
+    from app.db import get_session_factory
+
+    seconds = max(30, get_settings().budget_hold_seconds)
+    now = utcnow()
+    try:
+        async with get_session_factory()() as session:
+            result = await session.execute(
+                update(BudgetHold)
+                .where(
+                    BudgetHold.id.in_(reservation.ids),
+                    BudgetHold.expires_at > now,
+                )
+                .values(expires_at=now + timedelta(seconds=seconds))
+            )
+            await session.commit()
+    except Exception:
+        log.warning("failed to renew active budget hold", exc_info=True)
+        return False
+    renewed = result.rowcount
+    if renewed != len(reservation.ids):
+        log.warning(
+            "budget hold renewal missed rows",
+            extra={"extra_fields": {"expected": len(reservation.ids), "renewed": renewed}},
+        )
+        return False
+    return True
+
+
+async def _heartbeat_loop(reservation: BudgetReservation, seconds: int) -> None:
+    interval = max(0.25, seconds / 3)
+    while not reservation.released:
+        try:
+            await asyncio.sleep(interval)
+        except asyncio.CancelledError:
+            raise
+        if reservation.released:
+            return
+        if not await renew_budget(reservation):
+            return
+
+
 async def release_budget(session: AsyncSession, reservation: BudgetReservation | None) -> None:
     """Remove holds inside the caller transaction (request record commits atomically)."""
-    if reservation is None or reservation.released or not reservation.ids:
+    if reservation is None:
+        return
+    await reservation.stop_heartbeat()
+    if reservation.released or not reservation.ids:
         return
     await session.execute(delete(BudgetHold).where(BudgetHold.id.in_(reservation.ids)))
 

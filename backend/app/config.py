@@ -60,8 +60,10 @@ class Settings(BaseSettings):
     default_rate_limit_rpm: int = 120
     default_daily_budget_usd: float = 5.0
     default_monthly_budget_usd: float = 50.0
-    # Holds expire if a worker dies between admission and ledger commit. They are
-    # deliberately longer than the maximum provider timeout (30s * 4 attempts).
+    # Base lifetime for admission holds. Active requests renew at one third of
+    # this interval; abandoned holds expire so a crashed worker cannot reserve
+    # capacity indefinitely. The default is longer than the worst-case provider
+    # timeout (30s * 4 attempts).
     budget_hold_seconds: int = 600
 
     # --- cache ----------------------------------------------------------

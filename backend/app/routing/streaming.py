@@ -443,6 +443,8 @@ class StreamingSession:
                 ).inc()
             raise
         finally:
+            if self._budget_hold is not None:
+                await self._budget_hold.stop_heartbeat()
             INFLIGHT.dec()
 
     def _final_usage(self, text: str, usage: Usage) -> Usage:

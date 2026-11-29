@@ -113,6 +113,7 @@ class Router:
     ) -> GatewayOutcome:
         started = time.perf_counter()
         started_at = utcnow()
+        budget_hold: BudgetReservation | None = None
         INFLIGHT.inc()
         try:
             deployments = await load_deployments(session)
@@ -423,6 +424,8 @@ class Router:
             )
             return outcome
         finally:
+            if budget_hold is not None:
+                await budget_hold.stop_heartbeat()
             INFLIGHT.dec()
 
     # --- request construction ------------------------------------------
@@ -506,7 +509,9 @@ class Router:
         Redis flush cannot silently reset spend. The hold is released in the same
         transaction that records the final cost.
         """
-        return await reserve_budget(session, auth, body, candidates)
+        reservation = await reserve_budget(session, auth, body, candidates)
+        reservation.start_heartbeat()
+        return reservation
 
     def _observe(self, outcome: GatewayOutcome, auth: AuthContext, *, streamed: bool) -> None:
         REQUESTS_TOTAL.labels(
