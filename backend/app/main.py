@@ -162,8 +162,6 @@ def create_app() -> FastAPI:
             "X-Chaos-Key",
             "Idempotency-Key",
             "X-Request-Id",
-            "X-Gateway-Feature",
-            "X-Gateway-Request-Class",
         ],
         expose_headers=[
             "X-Request-Id",
