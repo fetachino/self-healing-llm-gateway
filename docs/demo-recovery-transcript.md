@@ -41,12 +41,24 @@ The recorder collected live breaker, health and request snapshots while the vide
 ## Visible dashboard interactions
 
 - 00:01 — Refresh overview
+- 00:03 — Scroll overview to lower panels
+- 00:05 — Return overview to top
 - 00:11 — Open Breakers
 - 00:28 — Open Requests ledger
+- 00:32 — Scroll the request ledger to the lower rows
+- 00:35 — Return the request ledger to its filters
 - 00:39 — Open Breakers
+- 00:42 — Scroll breakers through the full card grid
+- 00:45 — Return breakers to the probe controls
 - 00:59 — Open Requests
 - 01:01 — Filter to secondary provider
 - 01:03 — Drill into failover request
+- 01:04 — Scroll the request trace to the attempt details
+- 01:06 — Return the request trace to the top
 - 01:10 — Open Grafana time range
 - 01:11 — Set Grafana window to one hour
+- 01:12 — Scroll Grafana through the full dashboard
+- 01:14 — Return Grafana to the KPI row
 - 01:19 — Refresh recovered overview
+- 01:20 — Scroll the recovered overview to the lower panels
+- 01:22 — Return the recovered overview to the KPI header

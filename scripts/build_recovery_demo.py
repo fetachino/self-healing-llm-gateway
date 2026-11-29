@@ -396,14 +396,16 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
             pass
         finally:
             warm_page.close()
-        # Warm the homepage with real, measured requests before the recorded page
-        # exists. The opening frame therefore shows a populated overview rather
-        # than an empty state, and the later ledger still has attribution data.
+        # Warm the homepage only on a fresh stack. Rebuilds should not inflate the
+        # published totals, and the live database already supplies a populated
+        # overview when it has real traffic.
+        before = api('GET', '/api/admin/overview', headers=ADMIN, params={'window_minutes': 60})['totals']
         baseline: list[dict[str, Any]] = []
-        for index in range(28):
-            result = chat(f'Recovery drill homepage baseline {index + 1}')
-            baseline.append(result)
-            evidence['requests'].append(result)
+        if before['requests'] < 40:
+            for index in range(28):
+                result = chat(f'Recovery drill homepage baseline {index + 1}')
+                baseline.append(result)
+                evidence['requests'].append(result)
         evidence['baseline_requests'] = baseline
         # Start the recorded threshold crossing with a fresh rolling-health
         # window. The homepage traffic is retained, but the drill's failure
@@ -447,6 +449,23 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
                 evidence['interactions'].append({'label': label, 'clock': clock(), 'error': str(error)[:160]})
                 return False
 
+        def scroll_page(steps: int, label: str) -> None:
+            """Scroll the live page to an edge with the visible pointer."""
+            direction = 1 if steps > 0 else -1
+            page.mouse.move(900, 380, steps=1)
+            for _ in range(abs(steps)):
+                page.mouse.wheel(0, 120 * direction)
+                page.wait_for_timeout(100)
+                at_edge = page.evaluate(
+                    """(dir) => dir > 0
+                        ? window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
+                        : window.scrollY <= 2""",
+                    direction,
+                )
+                if at_edge:
+                    break
+            evidence['interactions'].append({'label': label, 'clock': clock(), 'steps': steps})
+
         segment_ends: list[float] = []
         cursor = 0.0
         for segment in SEGMENTS:
@@ -468,6 +487,9 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
             f"overview: {overview0['requests']} requests · {100 * overview0['success_rate']:.1f}% success · {overview0['failovers']} failovers",
         )
         click_control(page.locator('button:has-text("Refresh")').first, 'Refresh overview')
+        scroll_page(20, 'Scroll overview to lower panels')
+        page.wait_for_timeout(1_400)
+        scroll_page(-20, 'Return overview to top')
         wait_until(segment_ends[0] - 1.3)
         if not click_control(page.locator('a[href="/dashboard/breakers"]').first, 'Open Breakers'):
             page.goto(BASE + '/dashboard/breakers', wait_until='domcontentloaded')
@@ -496,15 +518,16 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
             page.wait_for_timeout(250)
         if opened is None:
             opened = pick(snapshot())
-        # Two requests immediately after the open prove the failover path before
-        # the cooldown can expire. No traffic is sent during the static scene 3.
+        # Two requests immediately after the open prove that traffic stays
+        # available while the breaker excludes the primary.
         failover_requests: list[dict[str, Any]] = []
         for index in range(2):
             result = chat(f'Recovery drill open-breaker failover {index + 1}')
             failover_requests.append(result)
             evidence['requests'].append(result)
             snap = pick(snapshot())
-            update_hud(page, clock(), '02 · Breaker open · failover', state_html(snap), f"open: {result['status']} via {result['provider']} · failovers {result['failovers']} · {result['ms']:.0f} ms")
+            route_note = f"failovers {result['failovers']}" if result['failovers'] else 'open-breaker route'
+            update_hud(page, clock(), '02 · Breaker open · failover', state_html(snap), f"open: {result['status']} via {result['provider']} · {route_note} · {result['ms']:.0f} ms")
             page.wait_for_timeout(500)
         evidence['failover_requests'] = failover_requests
         evidence['opened'] = {'breaker': opened['breaker'], 'health': opened['health'], 'requests': failures}
@@ -527,6 +550,9 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
             state_html(snap),
             'ledger filtered to recovery-drill · measured secondary completions',
         )
+        scroll_page(20, 'Scroll the request ledger to the lower rows')
+        page.wait_for_timeout(1_500)
+        scroll_page(-20, 'Return the request ledger to its filters')
         wait_until(segment_ends[2])
         evidence['segments'].append({'id': '03-failover', 'clock': clock(), 'title': SEGMENTS[2]['title']})
 
@@ -537,6 +563,9 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
         api('DELETE', '/internal/chaos/mock-primary', headers=CHAOS)
         snap = pick(snapshot())
         update_hud(page, clock(), '04 · Fault cleared · cooldown', state_html(snap), 'waiting for cooldown; probes not yet admitted')
+        scroll_page(20, 'Scroll breakers through the full card grid')
+        page.wait_for_timeout(1_300)
+        scroll_page(-20, 'Return breakers to the probe controls')
         while True:
             snap = pick(snapshot())
             cooldown = snap['breaker'].get('cooldown_remaining_ms', 0)
@@ -595,6 +624,9 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
         page.wait_for_selector('text=Attempt trace')
         install_hud(page)
         update_hud(page, clock(), '06 · Ledger preserves attribution', '<div>feature recovery-drill</div><div>class interactive · routing reason recorded</div><div>attempt trace: primary error → secondary success</div>', f'request {request_id[:12]}…')
+        scroll_page(20, 'Scroll the request trace to the attempt details')
+        page.wait_for_timeout(1_400)
+        scroll_page(-20, 'Return the request trace to the top')
         wait_until(segment_ends[5])
         evidence['request_detail'] = {'id': request_id, **{key: selected.get(key) for key in ('feature', 'request_class', 'provider', 'routing_reason', 'failover_count', 'retry_count', 'cost_source')}}
         evidence['segments'].append({'id': '06-attribution', 'clock': clock(), 'title': SEGMENTS[5]['title']})
@@ -608,6 +640,9 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
             click_control(page.get_by_text('Last 1 hour', exact=True).last, 'Set Grafana window to one hour')
         install_hud(page)
         update_hud(page, clock(), '07 · Metrics expose the same drill', '<div>Prometheus + Grafana</div><div>request rate · error ratio · failovers · p95 latency</div>', 'window: last 1 hour · refreshed from the live dashboard')
+        scroll_page(15, 'Scroll Grafana through the full dashboard')
+        page.wait_for_timeout(900)
+        scroll_page(-15, 'Return Grafana to the KPI row')
         wait_until(segment_ends[6])
         evidence['segments'].append({'id': '07-metrics', 'clock': clock(), 'title': SEGMENTS[6]['title']})
 
@@ -624,6 +659,9 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
             f"requests {totals['requests']} · success {100 * totals['success_rate']:.1f}% · failovers {totals['failovers']}",
         )
         click_control(page.locator('button:has-text("Refresh")').first, 'Refresh recovered overview')
+        scroll_page(20, 'Scroll the recovered overview to the lower panels')
+        page.wait_for_timeout(1_200)
+        scroll_page(-20, 'Return the recovered overview to the KPI header')
         wait_until(segment_ends[7])
         evidence['segments'].append({'id': '08-return', 'clock': clock(), 'title': SEGMENTS[7]['title']})
         evidence['final'] = {'totals': totals, 'breaker': snap['breaker'], 'health': snap['health']}
