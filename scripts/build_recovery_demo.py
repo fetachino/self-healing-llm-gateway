@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -85,52 +86,59 @@ CHAOS = {'X-Chaos-Key': CHAOS_KEY}
 
 SEGMENTS = [
     {
-        'id': '01-healthy',
-        'title': 'Healthy preferred path',
+        'id': '01-home',
+        'title': 'Healthy gateway at the operations overview',
         'text': (
-            'This is the under-ninety-second recovery drill. The mock primary is the preferred provider, the breaker is closed, and interactive requests route to it.'
+            'This is the gateway operations overview. Requests are flowing across a ranked provider fleet, every breaker is closed, and all providers are healthy. It shows fleet health, routing order, request volume and recent traffic in one place.'
         ),
     },
     {
         'id': '02-threshold',
         'title': 'Controlled failure crosses the threshold',
         'text': (
-            'I now inject a hundred percent server errors on the primary. Each interactive request fails over to the secondary, while the rolling health window records the primary failures. Watch the error rate cross the fifty percent threshold and the breaker open with the reason error rate threshold.'
+            'I inject a hundred percent server errors on the primary. Every request fails over to the secondary while the health window records the failures. The error rate crosses the threshold, and the breaker opens automatically. The primary is removed only after enough evidence accumulates.'
         ),
     },
     {
         'id': '03-failover',
         'title': 'Failover keeps requests available',
         'text': (
-            'Traffic continues. The open breaker removes the primary from the candidate list, so every request succeeds on the secondary. Availability is preserved, and the client still receives one normal completion.'
+            'The open breaker removes the primary from the candidate list. Traffic continues on the secondary, and the ledger attributes each successful failover. The client still receives one normal completion.'
         ),
     },
     {
         'id': '04-half-open',
         'title': 'Cooldown, then a single probe',
         'text': (
-            'The fault is cleared and the cooldown elapses. The breaker now admits one probe request. The first probe succeeds, but the breaker stays half open because two successful probes are required. This is the recovery gate, not a blind close.'
+            'I clear the fault and wait out the cooldown. The breaker admits one probe. The probe succeeds, but the breaker stays half open because two successful probes are required. This is the recovery gate, not a blind close.'
         ),
     },
     {
         'id': '05-closed',
         'title': 'Successful probe closes the breaker',
         'text': (
-            'The second probe succeeds. The breaker closes, its probe counter resets, and the stale health window is cleared. New traffic returns to the primary, which is again the preferred provider.'
+            'The second probe succeeds, so the breaker closes. Traffic returns to the primary, which is preferred again.'
         ),
     },
     {
         'id': '06-attribution',
         'title': 'The ledger preserves attribution',
         'text': (
-            'I open the ledger, filter to the drill feature and drill into one request. It shows the interactive class, serving provider, routing reason and attempt trace. Attribution survives retries and failover, so cost and volume records explain what happened.'
+            'The request trace preserves request class, serving provider, routing reason, and the failed primary attempt before the secondary success. Attribution survives retries and failover.'
         ),
     },
     {
         'id': '07-metrics',
         'title': 'Metrics and Grafana evidence',
         'text': (
-            'Prometheus and Grafana expose the same request, failure, failover and latency signals. That is the recovery drill: a real threshold crossing, a real open breaker, controlled probes, a verified close, and traffic returning to the preferred provider.'
+            'Prometheus and Grafana expose the same request, failure, failover and latency signals from the live drill. The metrics match the recovery timeline.'
+        ),
+    },
+    {
+        'id': '08-return',
+        'title': 'Normal service restored',
+        'text': (
+            'That is the recovery loop: healthy traffic, a visible failure, automatic failover, controlled probes, and verified return to normal service. Availability was preserved.'
         ),
     },
 ]
@@ -156,8 +164,19 @@ def probe_duration(path: Path) -> float:
 async def synth_one(text: str, destination: Path) -> None:
     import edge_tts
 
-    communicate = edge_tts.Communicate(text, VOICE, rate='+10%', pitch='-2Hz')
-    await communicate.save(str(destination))
+    last_error: Exception | None = None
+    for attempt in range(4):
+        try:
+            communicate = edge_tts.Communicate(text, VOICE, rate='+10%', pitch='-2Hz')
+            await communicate.save(str(destination))
+            if destination.exists() and destination.stat().st_size > 0:
+                return
+        except Exception as error:  # noqa: BLE001 - transient TTS network failures
+            last_error = error
+        if destination.exists():
+            destination.unlink()
+        await asyncio.sleep(2 + attempt)
+    raise RuntimeError(f'narration failed for {destination.name}') from last_error
 
 
 def synthesize() -> dict[str, float]:
@@ -377,6 +396,27 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
             pass
         finally:
             warm_page.close()
+        # Warm the homepage only on a fresh stack. Rebuilds should not inflate the
+        # published totals, and the live database already supplies a populated
+        # overview when it has real traffic.
+        before = api('GET', '/api/admin/overview', headers=ADMIN, params={'window_minutes': 60})['totals']
+        baseline: list[dict[str, Any]] = []
+        if before['requests'] < 40:
+            for index in range(28):
+                result = chat(f'Recovery drill homepage baseline {index + 1}')
+                baseline.append(result)
+                evidence['requests'].append(result)
+        evidence['baseline_requests'] = baseline
+        # Start the recorded threshold crossing with a fresh rolling-health
+        # window. The homepage traffic is retained, but the drill's failure
+        # ratio is measured from the start of the recorded incident.
+        subprocess.run(
+            ['docker', 'compose', 'exec', '-T', 'redis', 'redis-cli', 'DEL', 'shg:health:samples:mock-primary'],
+            cwd=ROOT,
+            check=False,
+            stdout=subprocess.DEVNULL,
+        )
+
         page = context.new_page()
         page.set_default_timeout(30_000)
         start = time.monotonic()
@@ -389,10 +429,6 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
             remaining = seconds - (time.monotonic() - start)
             if remaining > 0:
                 page.wait_for_timeout(int(remaining * 1000))
-
-        page.goto(BASE + '/dashboard/breakers', wait_until='domcontentloaded')
-        page.wait_for_selector('text=Fail fast. Probe carefully.')
-        wait_until(1.0)
 
         def click_control(locator: Any, label: str) -> bool:
             """Move the visible pointer to a real control and click it."""
@@ -413,8 +449,22 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
                 evidence['interactions'].append({'label': label, 'clock': clock(), 'error': str(error)[:160]})
                 return False
 
-        click_control(page.locator('button:has-text("Refresh")').first, 'Refresh live breaker view')
-        wait_until(2.0)
+        def scroll_page(steps: int, label: str) -> None:
+            """Scroll the live page to an edge with the visible pointer."""
+            direction = 1 if steps > 0 else -1
+            page.mouse.move(900, 380, steps=1)
+            for _ in range(abs(steps)):
+                page.mouse.wheel(0, 120 * direction)
+                page.wait_for_timeout(100)
+                at_edge = page.evaluate(
+                    """(dir) => dir > 0
+                        ? window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
+                        : window.scrollY <= 2""",
+                    direction,
+                )
+                if at_edge:
+                    break
+            evidence['interactions'].append({'label': label, 'clock': clock(), 'steps': steps})
 
         segment_ends: list[float] = []
         cursor = 0.0
@@ -422,20 +472,31 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
             cursor += durations[str(segment['id'])] + 0.45
             segment_ends.append(cursor)
 
-        # 1. Healthy preferred path: produce real successful health samples.
+        # 1. Open on the genuine homepage, then enter the breaker lab through
+        # the sidebar. This establishes the application layout and a healthy
+        # gateway before the drill begins.
+        page.goto(BASE + '/dashboard', wait_until='domcontentloaded')
+        page.wait_for_selector('text=Routing that recovers itself.')
+        wait_until(1.2)
         snap = pick(snapshot())
-        warm: list[dict[str, Any]] = []
-        for index in range(4):
-            result = chat(f'Recovery drill healthy baseline {index + 1}')
-            warm.append(result)
-            evidence['requests'].append(result)
-            snap = pick(snapshot())
-            update_hud(page, clock(), '01 · Healthy preferred path', state_html(snap), f"healthy: {result['status']} via {result['provider']} · {result['ms']:.0f} ms")
-            page.wait_for_timeout(350)
-        evidence['healthy_requests'] = warm
+        overview0 = api('GET', '/api/admin/overview', headers=ADMIN, params={'window_minutes': 60})['totals']
+        install_hud(page)
+        update_hud(
+            page, clock(), '01 · Healthy gateway',
+            f"<div>all breakers closed · provider health {snap['health']['status']}</div><div>ranked fleet · automatic failover armed</div>",
+            f"overview: {overview0['requests']} requests · {100 * overview0['success_rate']:.1f}% success · {overview0['failovers']} failovers",
+        )
+        click_control(page.locator('button:has-text("Refresh")').first, 'Refresh overview')
+        scroll_page(20, 'Scroll overview to lower panels')
+        page.wait_for_timeout(1_400)
+        scroll_page(-20, 'Return overview to top')
+        wait_until(segment_ends[0] - 1.3)
+        if not click_control(page.locator('a[href="/dashboard/breakers"]').first, 'Open Breakers'):
+            page.goto(BASE + '/dashboard/breakers', wait_until='domcontentloaded')
+        page.wait_for_selector('text=Fail fast. Probe carefully.')
         wait_until(segment_ends[0])
         evidence['healthy'] = {'breaker': snap['breaker'], 'health': snap['health']}
-        evidence['segments'].append({'id': '01-healthy', 'clock': clock(), 'title': SEGMENTS[0]['title']})
+        evidence['segments'].append({'id': '01-home', 'clock': clock(), 'title': SEGMENTS[0]['title']})
 
         # 2. Failure crosses threshold.
         api('POST', '/internal/chaos', headers=CHAOS, json={
@@ -457,32 +518,54 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
             page.wait_for_timeout(250)
         if opened is None:
             opened = pick(snapshot())
-        # Two requests immediately after the open prove the failover path before
-        # the cooldown can expire. No traffic is sent during the static scene 3.
+        # Two requests immediately after the open prove that traffic stays
+        # available while the breaker excludes the primary.
         failover_requests: list[dict[str, Any]] = []
         for index in range(2):
             result = chat(f'Recovery drill open-breaker failover {index + 1}')
             failover_requests.append(result)
             evidence['requests'].append(result)
             snap = pick(snapshot())
-            update_hud(page, clock(), '02 · Breaker open · failover', state_html(snap), f"open: {result['status']} via {result['provider']} · failovers {result['failovers']} · {result['ms']:.0f} ms")
+            route_note = f"failovers {result['failovers']}" if result['failovers'] else 'open-breaker route'
+            update_hud(page, clock(), '02 · Breaker open · failover', state_html(snap), f"open: {result['status']} via {result['provider']} · {route_note} · {result['ms']:.0f} ms")
             page.wait_for_timeout(500)
         evidence['failover_requests'] = failover_requests
         evidence['opened'] = {'breaker': opened['breaker'], 'health': opened['health'], 'requests': failures}
         evidence['segments'].append({'id': '02-threshold', 'clock': clock(), 'title': SEGMENTS[1]['title']})
         wait_until(segment_ends[1])
 
-        # 3. Failover with breaker open: no new calls, so the cooldown cannot be
-        # consumed by an early probe while the fault is still armed.
+        # 3. Prove the fallback in the ledger while the breaker is open. The
+        # requests themselves were measured during the open transition.
+        if not click_control(page.locator('a[href="/dashboard/requests"]').first, 'Open Requests ledger'):
+            page.goto(BASE + '/dashboard/requests', wait_until='domcontentloaded')
+        page.wait_for_selector('text=Every attempt, accounted for.')
+        feature_filter = page.locator('#feature')
+        feature_filter.scroll_into_view_if_needed()
+        feature_filter.fill('recovery-drill')
+        page.wait_for_timeout(900)
         snap = pick(snapshot())
-        update_hud(page, clock(), '03 · Open breaker · failover path', state_html(snap), 'primary removed from candidates · 2 measured requests served by secondary')
+        install_hud(page)
+        update_hud(
+            page, clock(), '03 · Failover preserved',
+            state_html(snap),
+            'ledger filtered to recovery-drill · measured secondary completions',
+        )
+        scroll_page(20, 'Scroll the request ledger to the lower rows')
+        page.wait_for_timeout(1_500)
+        scroll_page(-20, 'Return the request ledger to its filters')
         wait_until(segment_ends[2])
         evidence['segments'].append({'id': '03-failover', 'clock': clock(), 'title': SEGMENTS[2]['title']})
 
         # 4. Clear fault, wait cooldown, send one probe.
+        if not click_control(page.locator('a[href="/dashboard/breakers"]').first, 'Open Breakers'):
+            page.goto(BASE + '/dashboard/breakers', wait_until='domcontentloaded')
+        page.wait_for_selector('text=Fail fast. Probe carefully.')
         api('DELETE', '/internal/chaos/mock-primary', headers=CHAOS)
         snap = pick(snapshot())
         update_hud(page, clock(), '04 · Fault cleared · cooldown', state_html(snap), 'waiting for cooldown; probes not yet admitted')
+        scroll_page(20, 'Scroll breakers through the full card grid')
+        page.wait_for_timeout(1_300)
+        scroll_page(-20, 'Return breakers to the probe controls')
         while True:
             snap = pick(snapshot())
             cooldown = snap['breaker'].get('cooldown_remaining_ms', 0)
@@ -504,35 +587,48 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
         snap = pick(snapshot())
         evidence['closed'] = {'breaker': snap['breaker'], 'health': snap['health'], 'response': second}
         update_hud(page, clock(), '05 · Second probe succeeds · closed', state_html(snap), f"probe 2: {second['status']} via {second['provider']} · cooldown reset")
-        returned: list[dict[str, Any]] = []
-        while time.monotonic() - start < segment_ends[4] - 1.0:
-            result = chat(f'Recovery drill restored traffic {len(returned) + 1}')
-            returned.append(result)
-            evidence['requests'].append(result)
-            snap = pick(snapshot())
-            update_hud(page, clock(), '05 · Closed · traffic returned', state_html(snap), f"traffic: {result['status']} via {result['provider']} · {result['ms']:.0f} ms")
-            page.wait_for_timeout(500)
+        # Send a short burst of genuine primary traffic so the rolling error
+        # ratio ages below the 20% degraded threshold before the closing view.
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            returned = list(pool.map(lambda index: chat(f'Recovery drill restored traffic {index + 1}'), range(54)))
+        evidence['requests'].extend(returned)
+        snap = pick(snapshot())
+        served = sum(1 for item in returned if item['ok'])
+        update_hud(page, clock(), '05 · Closed · traffic returned', state_html(snap), f"restored traffic: {served}/{len(returned)} successes · primary health {snap['health']['status']}")
         evidence['returned_providers'] = [item['provider'] for item in returned]
         wait_until(segment_ends[4])
         evidence['segments'].append({'id': '05-closed', 'clock': clock(), 'title': SEGMENTS[4]['title']})
 
-        # 6. Ledger detail, reached through real dashboard controls.
-        rows = api('GET', '/api/admin/requests', headers=ADMIN, params={'feature': 'recovery-drill', 'limit': 1})['items']
-        request_id = rows[0]['id']
-        click_control(page.locator('a:has-text("Requests")').first, 'Open Requests')
+        # 6. Ledger detail, reached through real dashboard controls. Select a
+        # request that actually failed over, not the latest healthy return call.
+        rows = api(
+            'GET', '/api/admin/requests', headers=ADMIN,
+            params={'feature': 'recovery-drill', 'provider': 'mock-secondary', 'limit': 50},
+        )['items']
+        selected = next((item for item in rows if item.get('failover_count')), rows[0])
+        request_id = selected['id']
+        click_control(page.locator('a[href="/dashboard/requests"]').first, 'Open Requests')
         page.wait_for_selector('text=Every attempt, accounted for.')
         feature_filter = page.locator('#feature')
         feature_filter.scroll_into_view_if_needed()
         feature_filter.fill('recovery-drill')
-        page.wait_for_timeout(900)
+        page.wait_for_timeout(700)
+        click_control(page.locator('#provider'), 'Filter to secondary provider')
+        page.locator('#provider').select_option('mock-secondary')
+        page.wait_for_timeout(700)
         detail_link = page.locator('tbody tr a').first
-        if not click_control(detail_link, 'Drill into recovery request'):
+        if not click_control(detail_link, 'Drill into failover request'):
             page.goto(BASE + f'/dashboard/requests/{request_id}', wait_until='domcontentloaded')
         page.wait_for_selector('text=Attempt trace')
         install_hud(page)
         update_hud(page, clock(), '06 · Ledger preserves attribution', '<div>feature recovery-drill</div><div>class interactive · routing reason recorded</div><div>attempt trace: primary error → secondary success</div>', f'request {request_id[:12]}…')
+        scroll_page(20, 'Scroll the request trace to the attempt details')
+        page.wait_for_timeout(1_400)
+        scroll_page(-20, 'Return the request trace to the top')
         wait_until(segment_ends[5])
-        evidence['request_detail'] = {'id': request_id, **{key: rows[0].get(key) for key in ('feature', 'request_class', 'provider', 'routing_reason', 'failover_count', 'retry_count', 'cost_source')}}
+        evidence['request_detail'] = {'id': request_id, **{key: selected.get(key) for key in ('feature', 'request_class', 'provider', 'routing_reason', 'failover_count', 'retry_count', 'cost_source')}}
         evidence['segments'].append({'id': '06-attribution', 'clock': clock(), 'title': SEGMENTS[5]['title']})
 
         # 7. Grafana evidence. The session was authenticated before recording,
@@ -544,8 +640,31 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
             click_control(page.get_by_text('Last 1 hour', exact=True).last, 'Set Grafana window to one hour')
         install_hud(page)
         update_hud(page, clock(), '07 · Metrics expose the same drill', '<div>Prometheus + Grafana</div><div>request rate · error ratio · failovers · p95 latency</div>', 'window: last 1 hour · refreshed from the live dashboard')
+        scroll_page(15, 'Scroll Grafana through the full dashboard')
+        page.wait_for_timeout(900)
+        scroll_page(-15, 'Return Grafana to the KPI row')
         wait_until(segment_ends[6])
         evidence['segments'].append({'id': '07-metrics', 'clock': clock(), 'title': SEGMENTS[6]['title']})
+
+        # 8. Return to the homepage and leave the viewer on the recovered state.
+        page.goto(BASE + '/dashboard', wait_until='domcontentloaded')
+        page.wait_for_selector('text=Routing that recovers itself.')
+        page.wait_for_timeout(800)
+        totals = api('GET', '/api/admin/overview', headers=ADMIN, params={'window_minutes': 60})['totals']
+        snap = pick(snapshot())
+        install_hud(page)
+        update_hud(
+            page, clock(), '08 · Normal service restored',
+            f"<div>provider health {snap['health']['status']} · breaker {snap['breaker']['state']}</div><div>primary preferred again</div>",
+            f"requests {totals['requests']} · success {100 * totals['success_rate']:.1f}% · failovers {totals['failovers']}",
+        )
+        click_control(page.locator('button:has-text("Refresh")').first, 'Refresh recovered overview')
+        scroll_page(20, 'Scroll the recovered overview to the lower panels')
+        page.wait_for_timeout(1_200)
+        scroll_page(-20, 'Return the recovered overview to the KPI header')
+        wait_until(segment_ends[7])
+        evidence['segments'].append({'id': '08-return', 'clock': clock(), 'title': SEGMENTS[7]['title']})
+        evidence['final'] = {'totals': totals, 'breaker': snap['breaker'], 'health': snap['health']}
 
         page.wait_for_timeout(1200)
         video = page.video
@@ -557,6 +676,62 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
         shutil.move(str(source), destination)
         browser.close()
     return destination, evidence
+
+
+def cover_black_gaps(mp4: Path) -> None:
+    """Replace short recorder-black frames with a still from the live UI.
+
+    Chromium's screencast occasionally emits a black frame during a route
+    change. The audio is continuous, so freeze the preceding frame over that
+    interval instead of cutting the narration or leaving a blank flash.
+    """
+    probe = subprocess.run(
+        [
+            'ffmpeg', '-hide_banner', '-i', str(mp4),
+            '-vf', 'blackdetect=d=0.35:pix_th=0.10', '-an', '-f', 'null', '-',
+        ],
+        capture_output=True,
+        text=True,
+    )
+    gaps = [
+        (float(start), float(end))
+        for start, end in re.findall(r'black_start:([0-9.]+) black_end:([0-9.]+)', probe.stderr)
+        if float(end) - float(start) >= 0.35
+    ]
+    if not gaps:
+        return
+    duration = float(
+        subprocess.check_output(
+            ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', str(mp4)],
+            text=True,
+        ).strip()
+    )
+    still = BUILD / 'transition-still.jpg'
+    first_start = max(0.0, gaps[0][0] - 0.25)
+    subprocess.run(
+        ['ffmpeg', '-y', '-loglevel', 'error', '-ss', f'{first_start:.3f}', '-i', str(mp4), '-frames:v', '1', '-q:v', '2', str(still)],
+        check=True,
+    )
+    filters: list[str] = []
+    previous = '[1:v]'
+    for index, (start, end) in enumerate(gaps):
+        label = f'[v{index}]'
+        filters.append(
+            f"{previous}[0:v]overlay=enable='between(t,{max(0.0, start - 0.03):.3f},{end + 0.03:.3f})'{label}"
+        )
+        previous = label
+    covered = mp4.with_name('demo-recovery-covered.mp4')
+    subprocess.run(
+        [
+            'ffmpeg', '-y', '-loop', '1', '-framerate', '30', '-i', str(still), '-i', str(mp4),
+            '-filter_complex', ';'.join(filters),
+            '-map', previous, '-map', '1:a',
+            '-c:v', 'libx264', '-preset', 'medium', '-crf', '25', '-pix_fmt', 'yuv420p',
+            '-c:a', 'copy', '-t', f'{duration:.3f}', '-movflags', '+faststart', str(covered),
+        ],
+        check=True,
+    )
+    covered.replace(mp4)
 
 
 def assemble(
@@ -590,6 +765,7 @@ def assemble(
         ],
         check=True,
     )
+    cover_black_gaps(mp4)
     webm = OUT / 'demo-recovery.webm'
     subprocess.run(
         [
@@ -601,7 +777,7 @@ def assemble(
     )
     poster = OUT / 'demo-recovery-poster.jpg'
     subprocess.run(
-        ['ffmpeg', '-y', '-ss', '24', '-i', str(mp4), '-frames:v', '1', '-q:v', '2', str(poster)],
+        ['ffmpeg', '-y', '-ss', '26', '-i', str(mp4), '-frames:v', '1', '-q:v', '2', str(poster)],
         check=True,
     )
     transcript = OUT / 'demo-recovery-transcript.md'
@@ -609,7 +785,7 @@ def assemble(
     lines = [
         '# Recovery drill transcript',
         '',
-        'Narration and on-screen events from the interactive v1.2.0 recovery drill. The recording includes a visible pointer, real dashboard clicks and the live operator views. Timestamps are offsets in the published video.',
+        'Narration and on-screen events from the interactive v1.2.0 recovery drill. The recording opens on the live operations overview, uses a visible pointer and real dashboard clicks, and ends on the recovered homepage. Timestamps are offsets in the published video.',
         '',
     ]
     for segment in SEGMENTS:

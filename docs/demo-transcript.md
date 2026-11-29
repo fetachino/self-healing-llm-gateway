@@ -1,6 +1,6 @@
 # Demo walkthrough transcript
 
-**Supplementary material.** This is the extended 5:18.588 dashboard walkthrough, not the primary demo. The primary demonstration is the 87.9-second [recovery drill](demo-recovery-transcript.md).
+**Supplementary material.** This is the extended 5:18.588 dashboard walkthrough, not the primary demo. The primary demonstration is the 86.6-second [recovery drill](demo-recovery-transcript.md).
 
 Narrated walkthrough of the live dashboard. The voice track is synthetic (Microsoft Edge TTS, `en-US-AndrewNeural`); the screen recording is the Compose stack with deterministic mock providers. No paid model API is called, and every cost shown is an estimate.
 
