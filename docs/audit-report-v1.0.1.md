@@ -81,11 +81,11 @@ Not just a scrape check: after a backend restart the harness sent six live reque
 | Pytest, PostgreSQL 16 | 95 passed in 68.25s |
 | Migration round-trip | clean schema -> head -> base -> head; `alembic check` reports no new operations |
 | Compose | config valid; backend and frontend images build; six services start; `/readyz` healthy; with a token, unauthenticated `/metrics` returns 401, authenticated metrics returns 200, Prometheus target `up`, nginx `/metrics` 404; backend/Prometheus/Grafana ports are loopback-only |
-| GitHub Actions (clean runner) | pending final run on this head |
+| GitHub Actions (clean runner) | run 46213679727 on code head `41bbf44`: backend SQLite **95 passed in 46.64s**, PostgreSQL **95 passed in 23.47s**, Ruff/format/MyPy, frontend build, and image/Compose jobs succeeded |
 
 Additional caveats are recorded in `README.md` and `docs/architecture.md`: at-least-once queue delivery, the provider-cost/crash window around budgets, SQLite limits, and the network requirement when metrics auth is unset.
 
 ## Open before merge
 
-- Review the PR and the residual risks above. All local gates are green; the final clean-runner CI run is pending.
-- Merge and tag only after review. `v1.0.0` remains untouched.
+- Review the PR and the residual risks above. All local gates and the clean-runner code-head CI run are green; required checks must also be green on the exact PR head that is merged.
+- Merge and tag only after that final check. `v1.0.0` remains untouched.
