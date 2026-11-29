@@ -4,10 +4,17 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from app.budget import _heartbeat_loop, release_budget, release_budget_durably, renew_budget, reserve_budget
+from app.budget import (
+    _heartbeat_loop,
+    estimate_reservation_usd,
+    release_budget,
+    release_budget_durably,
+    renew_budget,
+    reserve_budget,
+)
 from app.db import get_session_factory
 from app.errors import BudgetExceeded
-from app.models import BudgetHold, RequestRecord, Tenant, utcnow
+from app.models import BudgetHold, FeatureBudget, RequestRecord, Tenant, utcnow
 from app.providers.base import Deployment
 from app.redis_state import get_store
 from app.schemas import ChatCompletionRequest
@@ -48,12 +55,22 @@ def _auth(tenant: Tenant, daily: float | None = 1.5) -> AuthContext:
     )
 
 
-def _body(max_tokens: int = 1_000) -> ChatCompletionRequest:
+def _body(max_tokens: int = 1_000, feature: str | None = None) -> ChatCompletionRequest:
     return ChatCompletionRequest(
         model="budget-test",
         messages=[{"role": "user", "content": "reserve a lot"}],
         max_tokens=max_tokens,
+        feature=feature or "default",
     )
+
+
+def test_reservation_covers_every_possible_attempt() -> None:
+    body = _body(max_tokens=1_000)
+    one_call = estimate_reservation_usd(body, [_deployment()])
+    retries_and_hedge = estimate_reservation_usd(body, [_deployment()], attempt_bound=4)
+    assert one_call > 0
+    assert retries_and_hedge == pytest.approx(one_call * 4)
+    assert estimate_reservation_usd(body, [_deployment()], attempt_bound=0) == one_call
 
 
 async def test_concurrent_reservations_cannot_both_overspend(client) -> None:
@@ -77,6 +94,87 @@ async def test_concurrent_reservations_cannot_both_overspend(client) -> None:
     async with get_session_factory()() as session:
         holds = (await session.execute(BudgetHold.__table__.select())).all()
         assert len(holds) == 1
+
+
+async def test_concurrent_feature_reservations_cannot_both_overspend(client) -> None:
+    async with get_session_factory()() as session:
+        tenant = Tenant(name="budget-feature-atomic", daily_budget_usd=100.0)
+        session.add(tenant)
+        await session.flush()
+        session.add(
+            FeatureBudget(
+                tenant_id=tenant.id,
+                feature="checkout",
+                daily_budget_usd=1.5,
+            )
+        )
+        await session.commit()
+        tenant_id = tenant.id
+
+    async def reserve_one():
+        async with get_session_factory()() as session:
+            fresh = await session.get(Tenant, tenant_id)
+            assert fresh is not None
+            return await reserve_budget(
+                session,
+                _auth(fresh, daily=100.0),
+                _body(feature="checkout"),
+                [_deployment()],
+            )
+
+    results = await asyncio.gather(reserve_one(), reserve_one(), return_exceptions=True)
+    successes = [item for item in results if not isinstance(item, BaseException)]
+    failures = [item for item in results if isinstance(item, BudgetExceeded)]
+    assert len(successes) == 1, results
+    assert len(failures) == 1, results
+    assert failures[0].details["scope"] == "feature_day"
+    async with get_session_factory()() as session:
+        holds = (await session.execute(select(BudgetHold))).scalars().all()
+    assert {hold.scope for hold in holds} == {"tenant", "feature"}
+
+
+async def test_feature_holds_do_not_count_against_another_feature(client) -> None:
+    async with get_session_factory()() as session:
+        tenant = Tenant(name="budget-feature-isolation", daily_budget_usd=100.0)
+        session.add(tenant)
+        await session.flush()
+        for feature in ("checkout", "search"):
+            session.add(
+                FeatureBudget(
+                    tenant_id=tenant.id,
+                    feature=feature,
+                    daily_budget_usd=1.5,
+                )
+            )
+        await session.commit()
+        tenant_id = tenant.id
+
+    async def reserve_one(feature: str):
+        async with get_session_factory()() as session:
+            fresh = await session.get(Tenant, tenant_id)
+            assert fresh is not None
+            reservation = await reserve_budget(
+                session,
+                _auth(fresh, daily=100.0),
+                _body(feature=feature),
+                [_deployment()],
+            )
+            await session.commit()
+            return reservation
+
+    checkout, search = await asyncio.gather(
+        reserve_one("checkout"),
+        reserve_one("search"),
+    )
+    assert checkout.amount_usd > 0
+    assert search.amount_usd > 0
+    async with get_session_factory()() as session:
+        holds = (await session.execute(select(BudgetHold))).scalars().all()
+    assert {(hold.scope, hold.feature) for hold in holds} == {
+        ("tenant", None),
+        ("feature", "checkout"),
+        ("feature", "search"),
+    }
 
 
 async def test_spend_is_read_from_postgres_after_redis_flush(client) -> None:

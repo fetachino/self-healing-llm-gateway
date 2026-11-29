@@ -154,12 +154,24 @@ def _usage_from(usage: Any) -> Usage:
     completion = int(getattr(usage, "completion_tokens", 0) or 0)
     total = int(getattr(usage, "total_tokens", 0) or (prompt + completion))
     reported_cost = getattr(usage, "cost", None)
+    # LiteLLM normalizes OpenAI-style details; Anthropic also exposes a direct
+    # cache-read counter. Prefer the normalized value and fall back safely.
+    cached = 0
+    details = getattr(usage, "prompt_tokens_details", None)
+    if details is not None:
+        if isinstance(details, dict):
+            cached = int(details.get("cached_tokens", 0) or 0)
+        else:
+            cached = int(getattr(details, "cached_tokens", 0) or 0)
+    if not cached:
+        cached = int(getattr(usage, "cache_read_input_tokens", 0) or 0)
     return Usage(
         input_tokens=prompt,
         output_tokens=completion,
         total_tokens=total,
         estimated=False,
         provider_cost_usd=float(reported_cost) if isinstance(reported_cost, int | float) else None,
+        cached_input_tokens=max(0, cached),
     )
 
 
@@ -209,6 +221,7 @@ def _to_result(deployment: Deployment, request: ProviderRequest, response: Any) 
             total_tokens=usage.total_tokens,
             estimated=usage.estimated,
             provider_cost_usd=usage_provider_cost,
+            cached_input_tokens=usage.cached_input_tokens,
         ),
         tool_calls=tool_calls,
         raw={"id": getattr(response, "id", None), "mock": False},

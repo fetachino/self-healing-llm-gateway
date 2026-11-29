@@ -207,9 +207,19 @@ def test_populated_v110_schema_upgrades_hedging_and_preserves_rows(tmp_path, mon
             "hedge_output_tokens",
             "hedge_total_tokens",
             "hedge_cost_source",
+            "retry_cost_usd",
+            "retry_provider",
+            "retry_input_tokens",
+            "retry_output_tokens",
+            "retry_total_tokens",
+            "cached_input_tokens",
+            "pricing_version",
+            "budget_reserved_usd",
         } <= _columns(connection, "requests")
+        assert {"scope", "feature"} <= _columns(connection, "budget_holds")
         assert {"hedge_enabled", "hedge_delay_ms"} <= _columns(connection, "request_classes")
         assert "is_hedge" in _columns(connection, "routing_events")
+        assert {"feature_budgets", "provider_attempts"} <= _tables(connection)
         request = connection.execute(
             "SELECT feature, request_class, hedge_provider, hedge_cost_usd FROM requests"
             " WHERE id = 'request-v110'"
@@ -224,8 +234,12 @@ def test_populated_v110_schema_upgrades_hedging_and_preserves_rows(tmp_path, mon
     command.downgrade(config, V110_REVISION)
     with sqlite3.connect(database) as connection:
         assert "hedge_provider" not in _columns(connection, "requests")
+        assert "retry_cost_usd" not in _columns(connection, "requests")
+        assert "scope" not in _columns(connection, "budget_holds")
         assert "hedge_enabled" not in _columns(connection, "request_classes")
         assert "is_hedge" not in _columns(connection, "routing_events")
+        assert "feature_budgets" not in _tables(connection)
+        assert "provider_attempts" not in _tables(connection)
         assert connection.execute(
             "SELECT feature, request_class FROM requests WHERE id = 'request-v110'"
         ).fetchone() == ("checkout", "interactive")

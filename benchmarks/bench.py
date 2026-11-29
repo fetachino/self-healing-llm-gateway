@@ -147,6 +147,109 @@ async def one(
         }
 
 
+async def one_stream(
+    client: httpx.AsyncClient,
+    prompt: str,
+    *,
+    temperature: float = 0.7,
+    feature: str = "benchmark-stream",
+    request_class: str = "interactive",
+) -> dict[str, Any]:
+    started = time.perf_counter()
+    first_ms: float | None = None
+    status = 0
+    content: list[str] = []
+    usage: dict[str, Any] = {}
+    gateway: dict[str, Any] = {}
+    chunks = 0
+    error: str | None = None
+    try:
+        body = {
+            "model": "smart-chat",
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": temperature,
+            "max_tokens": 80,
+            "feature": feature,
+            "request_class": request_class,
+            "stream": True,
+        }
+        async with client.stream("POST", "/v1/chat/completions", json=body, headers=AUTH) as response:
+            status = response.status_code
+            if status != 200:
+                await response.aread()
+                error = response.text[:300]
+            else:
+                async for line in response.aiter_lines():
+                    if not line.startswith("data: "):
+                        continue
+                    data = line[6:]
+                    if data == "[DONE]":
+                        break
+                    payload = json.loads(data)
+                    chunks += 1
+                    if first_ms is None and payload.get("choices"):
+                        first_ms = (time.perf_counter() - started) * 1000
+                    for choice in payload.get("choices") or []:
+                        piece = (choice.get("delta") or {}).get("content")
+                        if piece:
+                            content.append(piece)
+                    if payload.get("usage"):
+                        usage = payload["usage"]
+                    if payload.get("gateway"):
+                        gateway = payload["gateway"]
+    except (httpx.HTTPError, ValueError) as exc:
+        error = str(exc)
+    total_ms = (time.perf_counter() - started) * 1000
+    return {
+        "ok": status == 200 and bool("".join(content).strip()) and bool(gateway),
+        "status": status,
+        "first_ms": first_ms,
+        "total_ms": total_ms,
+        "chunks": chunks,
+        "provider": gateway.get("provider"),
+        "billable_tokens": int(gateway.get("billable_tokens") or 0),
+        "error": error,
+    }
+
+
+async def run_stream_load(
+    client: httpx.AsyncClient,
+    name: str,
+    total: int,
+    concurrency: int,
+) -> dict[str, Any]:
+    for index in range(3):
+        await one_stream(client, f"stream warmup {name} {index}")
+    semaphore = asyncio.Semaphore(concurrency)
+
+    async def worker(index: int) -> dict[str, Any]:
+        async with semaphore:
+            return await one_stream(
+                client,
+                f"Streaming {name} request {index} {uuid4().hex[:8]}",
+                feature=f"stream-{name}",
+            )
+
+    started = time.perf_counter()
+    results = await asyncio.gather(*(worker(index) for index in range(total)))
+    wall = time.perf_counter() - started
+    ttft = [float(item["first_ms"]) for item in results if item["first_ms"] is not None]
+    total_ms = [float(item["total_ms"]) for item in results]
+    return {
+        "scenario": name,
+        "requests": total,
+        "concurrency": concurrency,
+        "wall_seconds": round(wall, 3),
+        "throughput_rps": round(total / wall, 2),
+        "success_rate": round(sum(1 for item in results if item["ok"]) / total, 4),
+        "chunks": sum(int(item["chunks"]) for item in results),
+        "time_to_first_token_ms": distribution(ttft),
+        "latency_ms": distribution(total_ms),
+        "providers": dict(Counter(str(item["provider"]) for item in results if item["ok"])),
+        "errors": [item["error"] for item in results if item["error"]][:3],
+    }
+
+
 async def run_load(
     client: httpx.AsyncClient,
     name: str,
@@ -474,6 +577,8 @@ async def main() -> None:
             client, "complete_primary_failure", failover_count, 16, feature="failure"
         )
 
+        streaming = await run_stream_load(client, "streaming_sse", max(20, int(40 * scale)), 8)
+
         error_rate = await breaker_error_rate_scenario(client, 24)
         latency = await breaker_latency_scenario(client, 24)
         recovery = await half_open_scenario(client)
@@ -556,6 +661,7 @@ async def main() -> None:
                 normal,
                 degraded,
                 failover,
+                streaming,
                 error_rate,
                 latency,
                 recovery,

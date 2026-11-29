@@ -95,14 +95,29 @@ curl -sS http://localhost:8000/v1/chat/completions \
     "feature": "checkout",
     "request_class": "interactive",
     "routing_reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1",
-    "routing_outcome": "success",
-    "cost": {"usd": 0.0000258, "source": "gateway_estimate", "note": "Estimated cost, not a provider invoice."},
+    "routing_outcome": "primary",
+    "cost": {
+      "usd": 0.0000258,
+      "source": "gateway_estimate",
+      "pricing_version": "2026-12-01",
+      "estimated": true,
+      "gateway_estimated_usd": 0.0000258,
+      "note": "Estimated from configured list prices and gateway usage; not a provider invoice.",
+      "retry_usd": 0.0,
+      "hedge_usd": 0.0
+    },
     "hedge": null,
     "billable_cost_usd": 0.0000258,
     "billable_tokens": 52
   }
 }
 ```
+
+`gateway.cost.usd` prices the winning call only. Failed retries are exposed as
+`gateway.cost.retry_usd` and a losing or cancelled hedge as `gateway.cost.hedge_usd`;
+`gateway.billable_cost_usd` is the sum of the three. The admin request detail also
+returns a per-attempt ledger so retry spend can be attributed even when several
+providers failed.
 
 **Response headers**
 
@@ -116,8 +131,9 @@ curl -sS http://localhost:8000/v1/chat/completions \
 | `X-Gateway-Cache` | `hit` or `miss` |
 | `X-Gateway-Feature` | Persisted feature attribution for the request |
 | `X-Gateway-Request-Class` | Resolved request class used for ordering and retry budget |
-| `X-Gateway-Cost-USD` | Estimated total cost including a hedge call, 8 decimal places |
-| `X-Gateway-Cost-Source` | `provider_reported`, `gateway_estimate`, or `unavailable` |
+| `X-Gateway-Cost-USD` | Billable total (winner + failed retries + hedge), 8 decimal places |
+| `X-Gateway-Cost-Source` | `provider_reported`, `gateway_estimate`, or `unavailable`; any retry charge makes the aggregate an estimate |
+| `X-Gateway-Routing-Reason` | Human-readable selection reason |
 | `X-RateLimit-Limit`, `X-RateLimit-Remaining` | Per-key rate-limit state |
 | `Retry-After` | Seconds until retry for `429` rate-limit responses |
 | `Idempotency-Replayed` | `true` on a stored idempotent replay |
@@ -178,7 +194,7 @@ curl -sS http://localhost:8000/v1/models -H "Authorization: Bearer $SHG_API_KEY"
 
 Tenant-scoped attribution for the last `window_minutes` (1–10080). Optional filters: `feature`, `request_class`, `model`, `status=success|error`.
 
-The response contains `totals` plus `by_feature`, `by_request_class`, `by_provider`, and `by_model` breakdowns, each with requests, tokens, billable `cost_usd`, and `cache_savings_usd`, plus recent rows for drill-down. Costs exclude cache hits from billable spend, include any successful hedge call, and show avoided cost separately.
+The response contains `totals` plus `by_feature`, `by_request_class`, `by_provider`, and `by_model` breakdowns, each with requests, tokens, billable `cost_usd`, and `cache_savings_usd`, plus recent rows for drill-down. Billable cost includes every retry and both sides of a hedge; cache hits bill $0 and show avoided cost separately. Each row carries a cost source (`provider_reported`, `gateway_estimate`, or `unavailable`) and, for gateway estimates, `pricing_version=2026-12-01`. Cached input tokens are billed at the input rate; no undocumented cache discount is invented.
 
 ```bash
 curl -sS "http://localhost:8000/v1/usage?window_minutes=60&feature=checkout" \
@@ -187,7 +203,7 @@ curl -sS "http://localhost:8000/v1/usage?window_minutes=60&feature=checkout" \
 
 ### `GET /v1/requests/{request_id}`
 
-Returns the caller's request record and ordered attempt trace. Useful when a client did not capture response headers. The body includes `billable_cost_usd`, `billable_tokens`, and a `hedge` object when a second call ran.
+Returns the caller's request record and ordered attempt trace. Useful when a client did not capture response headers. The body includes `billable_cost_usd`, `billable_tokens`, retry/hedge costs and an `attempts` ledger with one row per provider call (including failed or cancelled attempts), each with provider/model, outcome/error, latency, tokens, cached tokens, cost source and pricing version.
 
 ```bash
 curl -sS http://localhost:8000/v1/requests/<request_id> -H "Authorization: Bearer $SHG_API_KEY"
@@ -239,23 +255,29 @@ Deferred requests cannot use `stream` or `tools`. Queue depth is bounded globall
 
 ## Admin API
 
-All admin routes require `X-Admin-Key`. They are read-only except breaker reset, provider/class configuration, dead-job retry, and queue cancel.
+All admin routes require `X-Admin-Key`. They are read-only except breaker reset, provider/class/tenant configuration, dead-job retry, and queue cancel.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/admin/overview?window_minutes=60` | Traffic, latency, fleet, queue and seed summary |
 | GET | `/api/admin/timeseries?window_minutes=60&bucket_seconds=60` | Bucketed traffic, errors, tokens, cost, latency |
-| GET | `/api/admin/providers` | Enabled provider fleet with rolling health, breaker policy/state, pricing, adapter readiness |
+| GET | `/api/admin/providers` | Provider fleet with rolling health, breaker policy/state, pricing, adapter readiness |
+| POST | `/api/admin/providers` | Register a provider (`name`, `kind`, `model`/`litellm_model`, `api_key_env`, prices, priority/weight); requires credential presence, rejects duplicates, invalidates routing, audit-logged; `201` |
 | PATCH | `/api/admin/providers/{provider}` | Update enablement, priority, weight or timeout; validates and invalidates the routing cache; audit-logged |
 | GET | `/api/admin/providers/{provider}/validate` | Secret-free configuration/credential readiness report for one row, including disabled rows |
 | GET | `/api/admin/breakers` | Breaker state, thresholds, open reason, sampled rates/percentiles, cooldown, probes |
 | POST | `/api/admin/breakers/{provider}/reset` | Force a breaker closed; audit-logged |
 | GET | `/api/admin/requests?limit=50&offset=0&status=&provider=&source=&feature=&request_class=&search=` | Paginated request list with attribution filters (search is an ID prefix) |
-| GET | `/api/admin/requests/{id}` | Request detail with attribution and attempt trace |
+| GET | `/api/admin/requests/{id}` | Request detail with attribution, retry/hedge/budget detail and attempt trace |
+| GET | `/api/admin/attempts?window_minutes=60&tenant_id=&feature=&provider=&outcome=&limit=200` | Per-attempt accounting rows across requests |
 | GET | `/api/admin/request-classes` | Server-owned class preferences, retry budgets, hedge settings, enabled state |
 | PUT | `/api/admin/request-classes/{name}` | Validate and replace a class policy, including `hedge_enabled` and `hedge_delay_ms`; audit-logged |
 | DELETE | `/api/admin/request-classes/{name}` | Delete a class and invalidate the local cache; audit-logged |
 | GET | `/api/admin/tenants` | Tenant list for the dashboard cost/volume filter |
+| PATCH | `/api/admin/tenants/{tenant_id}` | Update tenant rate limit or daily/monthly budget |
+| GET | `/api/admin/tenants/{tenant_id}/budgets` | Tenant plus per-feature spend, reserved, limit and available values |
+| PUT | `/api/admin/tenants/{tenant_id}/features/{feature}` | Create/replace a feature budget (daily/monthly limits) |
+| DELETE | `/api/admin/tenants/{tenant_id}/features/{feature}` | Remove a feature budget; the tenant budget applies again |
 | GET | `/api/admin/queue?state=&limit=50` | Queue depth, worker state, jobs |
 | POST | `/api/admin/queue/{job_id}/retry` | Requeue a dead/cancelled job; audit-logged |
 | GET | `/api/admin/costs?window_minutes=1440&tenant_id=&feature=&request_class=` | Totals, provenance, spend/volume/tokens by tenant, feature, class, provider and model |
@@ -322,4 +344,4 @@ Chaos is intentionally excluded from production client traffic and must never be
 | GET | `/openapi.json` | none | OpenAPI schema |
 | GET | `/dashboard/` | admin key in UI | Operator SPA |
 
-`/metrics` exposes aggregate request, provider, latency, queue, token, and cost series; it never exposes prompts, response bodies, or API keys. The endpoint accepts either a valid `Authorization: Bearer` credential or `X-Metrics-Token`; a wrong value in one header does not invalidate a valid value in the other. When `SHG_METRICS_TOKEN` is unset, the endpoint is unauthenticated: nginx does not proxy it, and the Compose backend, Prometheus, and Grafana host ports bind to loopback. The Compose Prometheus entrypoint forwards the token through a `credentials_file` when it is set. Restrict `/metrics`, `/docs`, and admin traffic at the network layer in production, or set the metrics token and configure the scraper with the same credential.
+`/metrics` exposes aggregate request, provider, latency, queue, token, and cost series; it never exposes prompts, response bodies, or API keys. The endpoint accepts either a valid `Authorization: Bearer` credential or `X-Metrics-Token`; a wrong value in one header does not invalidate a valid value in the other. The production profile and Compose reference require a non-empty `SHG_METRICS_TOKEN`; a standalone development process leaves the endpoint unauthenticated when it is unset. nginx does not proxy `/metrics`, and the API/Prometheus/Grafana host ports bind to loopback. Restrict `/metrics`, `/docs`, and admin traffic at the network layer in production.

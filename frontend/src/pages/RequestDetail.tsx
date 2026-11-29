@@ -14,6 +14,7 @@ export function RequestDetailPage() {
 
   const request = detail.data.request;
   const events = detail.data.events;
+  const attempts = request.attempt_ledger ?? [];
 
   return (
     <div className="fade-in">
@@ -52,16 +53,23 @@ export function RequestDetailPage() {
             <dt>Input tokens</dt><dd className="mono">{request.input_tokens?.toLocaleString() ?? "—"}</dd>
             <dt>Output tokens</dt><dd className="mono">{request.output_tokens?.toLocaleString() ?? "—"}</dd>
             <dt>Total tokens</dt><dd className="mono">{request.total_tokens?.toLocaleString() ?? "—"}</dd>
+            <dt>Cached input</dt><dd className="mono">{request.cached_input_tokens?.toLocaleString() ?? "—"}</dd>
             <dt>Usage basis</dt><dd>{request.usage_estimated ? "Estimated" : "Provider reported"}</dd>
-            <dt>Cost</dt><dd className="mono">{fmtUsd(request.cost_usd, 6)} <span className="faint">({request.cost_source})</span></dd>
+            <dt>Winning call</dt><dd className="mono">{fmtUsd(request.cost_usd, 6)} <span className="faint">({request.cost_source}{request.pricing_version ? ` · ${request.pricing_version}` : ""})</span></dd>
+            {request.retry_cost_usd || request.retry_provider || request.retry?.providers?.length ? (
+              <>
+                <dt>Retry calls</dt><dd className="mono">{request.retry_provider ?? request.retry?.providers?.join(", ") ?? "multiple"} · {request.retry_total_tokens?.toLocaleString() ?? 0} tokens</dd>
+                <dt>Retry cost</dt><dd className="mono">{fmtUsd(request.retry_cost_usd, 6)} <span className="faint">(gateway estimate)</span></dd>
+              </>
+            ) : null}
             {request.hedge_provider ? (
               <>
                 <dt>Hedge call</dt><dd className="mono">{request.hedge_provider} · {request.hedge_outcome ?? "unknown"}</dd>
                 <dt>Hedge tokens</dt><dd className="mono">{request.hedge_total_tokens?.toLocaleString() ?? 0}</dd>
                 <dt>Hedge cost</dt><dd className="mono">{fmtUsd(request.hedge_cost_usd ?? 0, 6)} <span className="faint">({request.hedge_cost_source ?? "unavailable"})</span></dd>
-                <dt>Billable total</dt><dd className="mono">{fmtUsd(request.billable_cost_usd ?? request.cost_usd, 6)} · {(request.billable_tokens ?? request.total_tokens ?? 0).toLocaleString()} tokens</dd>
               </>
             ) : null}
+            <dt>Billable total</dt><dd className="mono">{fmtUsd(request.billable_cost_usd ?? request.cost_usd, 6)} · {(request.billable_tokens ?? request.total_tokens ?? 0).toLocaleString()} tokens</dd>
             <dt>Request hash</dt><dd className="mono small">{request.request_hash ?? "—"}</dd>
           </dl>
         </Panel>
@@ -70,6 +78,31 @@ export function RequestDetailPage() {
           <pre className="code" style={{ maxHeight: 320 }}>{request.request_preview || "No preview stored."}</pre>
         </Panel>
       </div>
+
+      <Panel className="mt-3" title="Attempt accounting" subtitle="One row per upstream call, including failed and cancelled legs" flush>
+        {attempts.length ? (
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>#</th><th>Provider / model</th><th>Outcome</th><th>Hedge</th><th className="num">Input</th><th className="num">Cached</th><th className="num">Output</th><th className="num">Cost</th><th>Source</th></tr></thead>
+              <tbody>
+                {attempts.map((attempt) => (
+                  <tr key={attempt.id}>
+                    <td className="mono faint">{attempt.attempt}</td>
+                    <td><div className="mono small">{attempt.provider}</div><div className="faint small">{attempt.model ?? "—"}</div></td>
+                    <td><Badge tone={attempt.outcome === "success" ? "success" : attempt.outcome === "cancelled" ? "warn" : "error"}>{attempt.outcome}</Badge>{attempt.error_class ? <span className="faint small"> · {attempt.error_class}</span> : null}</td>
+                    <td>{attempt.is_hedge ? <Badge tone="warn">hedge</Badge> : <span className="faint">—</span>}</td>
+                    <td className="num">{attempt.tokens.input.toLocaleString()}</td>
+                    <td className="num">{attempt.tokens.cached_input.toLocaleString()}</td>
+                    <td className="num">{attempt.tokens.output.toLocaleString()}</td>
+                    <td className="num">{fmtUsd(attempt.cost.usd, 6)}</td>
+                    <td className="small">{attempt.cost.source}{attempt.cost.pricing_version ? <span className="faint"> · {attempt.cost.pricing_version}</span> : null}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <div className="panel-body muted small">No per-attempt accounting row was recorded for this request.</div>}
+      </Panel>
 
       <Panel className="mt-3" title="Attempt trace" subtitle="Ordered routing events, retries and breaker interactions" flush>
         {events.length ? (

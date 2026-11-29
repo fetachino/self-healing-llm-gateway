@@ -12,7 +12,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.budget import BudgetReservation, release_budget, reserve_budget
+from app.budget import BudgetReservation, release_budget, release_budget_durably, reserve_budget
 from app.cache import CacheHit, ResponseCache, eligibility
 from app.chaos import ChaosManager
 from app.config import get_settings
@@ -61,7 +61,14 @@ from app.routing.classes import (
 from app.routing.registry import load_deployments, select_candidates
 from app.schemas import ChatCompletionRequest
 from app.security import AuthContext
-from app.usage import CostBreakdown, CostSource, estimate_cost, usage_from_dict, usage_to_dict
+from app.usage import (
+    PRICING_VERSION,
+    CostBreakdown,
+    CostSource,
+    estimate_cost,
+    usage_from_dict,
+    usage_to_dict,
+)
 
 log = logging.getLogger(__name__)
 
@@ -78,6 +85,9 @@ class AttemptRecord:
     chaos: bool = False
     is_hedge: bool = False
     detail: str | None = None
+    model: str | None = None
+    usage: Usage | None = None
+    cost: CostBreakdown | None = None
 
 
 @dataclass(slots=True)
@@ -130,6 +140,8 @@ class GatewayOutcome:
     request_class: str = "default"
     routing_reason: str | None = None
     hedge: HedgeRecord | None = None
+    retry_cost_usd: float = 0.0
+    retry_tokens: int = 0
     created_at: datetime = field(default_factory=utcnow)
 
 
@@ -220,16 +232,22 @@ class Router:
             else:
                 CACHE_EVENTS.labels(result="bypass").inc()
 
-            budget_hold = await self._check_budget(session, auth, body, candidates)
+            max_attempts = max(1, get_settings().max_attempts_per_request)
+            if class_policy.max_attempts is not None:
+                max_attempts = max(1, min(max_attempts, class_policy.max_attempts))
+            hedge_possible = class_policy.hedge_enabled and not body.stream and len(candidates) >= 2
+            # Hedging can be tried first and, if both legs fail, the normal retry
+            # loop can still run. Reserve for that whole worst case up front.
+            attempt_bound = max_attempts + (2 if hedge_possible else 0)
+            budget_hold = await self._check_budget(
+                session, auth, body, candidates, attempt_bound=attempt_bound
+            )
 
             last_error: GatewayError | None = None
             attempts = 0
             failover_count = 0
             previous_provider: str | None = None
             outcome: GatewayOutcome | None = None
-            max_attempts = max(1, get_settings().max_attempts_per_request)
-            if class_policy.max_attempts is not None:
-                max_attempts = max(1, min(max_attempts, class_policy.max_attempts))
 
             if class_policy.hedge_enabled and not body.stream and len(candidates) >= 2:
                 hedged, hedge_records, hedge_error, hedge_calls = await self._try_hedged(
@@ -337,6 +355,9 @@ class Router:
                             estimated=True,
                         )
                     cost = estimate_cost(chosen, result_usage)
+                    attempt_records[-1].model = result.model
+                    attempt_records[-1].usage = result_usage
+                    attempt_records[-1].cost = cost
                     outcome = GatewayOutcome(
                         request_id=request_id,
                         provider=chosen.name,
@@ -383,6 +404,8 @@ class Router:
                 UPSTREAM_ATTEMPTS.labels(
                     provider=chosen.name, outcome="error", error_class=str(error.error_class)
                 ).inc()
+                failed_usage = self._failed_attempt_usage(body)
+                failed_cost = estimate_cost(chosen, failed_usage)
                 attempt_records.append(
                     AttemptRecord(
                         provider=chosen.name,
@@ -392,6 +415,9 @@ class Router:
                         latency_ms=round(latency_ms, 2),
                         chaos=effect is not None,
                         detail=redact(error.message)[:300],
+                        model=chosen.model,
+                        usage=failed_usage,
+                        cost=failed_cost,
                     )
                 )
                 if error.error_class in TERMINAL_CLASSES:
@@ -524,6 +550,13 @@ class Router:
         finally:
             if budget_hold is not None:
                 await budget_hold.stop_heartbeat()
+                if not budget_hold.released:
+                    # The request record commit is the normal release path. If an
+                    # unexpected error happens before it, do not strand capacity
+                    # until the hold TTL expires. Roll back the caller's session
+                    # first so a SQLite write lock cannot block the cleanup.
+                    await session.rollback()
+                    await release_budget_durably(budget_hold)
             INFLIGHT.dec()
 
     # --- request construction ------------------------------------------
@@ -672,7 +705,14 @@ class Router:
             chaos=effect is not None,
         )
 
-    async def _record_hedge_call(self, call: _CallResult, attempt: int, *, is_hedge: bool) -> AttemptRecord:
+    async def _record_hedge_call(
+        self,
+        call: _CallResult,
+        attempt: int,
+        *,
+        is_hedge: bool,
+        body: ChatCompletionRequest | None = None,
+    ) -> AttemptRecord:
         deployment = call.deployment
         if call.result is not None and call.error is None:
             health = await self._record_health(
@@ -688,6 +728,7 @@ class Router:
             PROVIDER_LATENCY.labels(provider=deployment.name, outcome="success").observe(
                 call.latency_ms / 1000
             )
+            usage = self._result_usage(body, call.result) if body is not None else call.result.usage
             return AttemptRecord(
                 provider=deployment.name,
                 attempt=attempt,
@@ -695,6 +736,9 @@ class Router:
                 latency_ms=round(call.latency_ms, 2),
                 chaos=call.chaos,
                 is_hedge=is_hedge,
+                model=call.result.model,
+                usage=usage,
+                cost=estimate_cost(deployment, usage),
             )
         error = call.error or self._wrap_exception(deployment, RuntimeError("provider returned no result"))
         health = await self._record_health(
@@ -713,6 +757,7 @@ class Router:
         UPSTREAM_ATTEMPTS.labels(
             provider=deployment.name, outcome="error", error_class=str(error.error_class)
         ).inc()
+        usage = self._failed_attempt_usage(body) if body is not None else Usage()
         return AttemptRecord(
             provider=deployment.name,
             attempt=attempt,
@@ -722,6 +767,9 @@ class Router:
             chaos=call.chaos,
             is_hedge=is_hedge,
             detail=redact(error.message)[:300],
+            model=deployment.model,
+            usage=usage,
+            cost=estimate_cost(deployment, usage),
         )
 
     def _result_usage(self, body: ChatCompletionRequest, result: CompletionResult) -> Usage:
@@ -734,6 +782,22 @@ class Router:
             input_tokens=input_tokens,
             output_tokens=output_tokens,
             total_tokens=input_tokens + output_tokens,
+            estimated=True,
+        )
+
+    def _failed_attempt_usage(self, body: ChatCompletionRequest) -> Usage:
+        """Conservative input-only estimate for an attempt with no usable usage.
+
+        Failed and cancelled calls can still consume provider input tokens. The
+        gateway cannot see that invoice, so it records a clearly-estimated
+        input-only cost rather than silently treating the attempt as free.
+        """
+        prompt = prompt_text([message.model_dump(exclude_none=True) for message in body.messages])
+        input_tokens = estimate_tokens(prompt)
+        return Usage(
+            input_tokens=input_tokens,
+            output_tokens=0,
+            total_tokens=input_tokens,
             estimated=True,
         )
 
@@ -758,11 +822,14 @@ class Router:
         hedge: HedgeRecord | None = None
         if loser is not None:
             if loser_cancelled:
+                cancelled_usage = self._failed_attempt_usage(body)
                 hedge = HedgeRecord(
                     provider=loser.deployment.name,
                     outcome="cancelled",
                     latency_ms=round(loser.latency_ms, 2),
                     cancelled=True,
+                    usage=cancelled_usage,
+                    cost=estimate_cost(loser.deployment, cancelled_usage),
                 )
             elif loser.result is not None and loser.error is None:
                 loser_usage = self._result_usage(body, loser.result)
@@ -777,11 +844,14 @@ class Router:
                 error = loser.error or self._wrap_exception(
                     loser.deployment, RuntimeError("provider returned no result")
                 )
+                error_usage = self._failed_attempt_usage(body)
                 hedge = HedgeRecord(
                     provider=loser.deployment.name,
                     outcome="error",
                     latency_ms=round(loser.latency_ms, 2),
                     error_class=str(error.error_class),
+                    usage=error_usage,
+                    cost=estimate_cost(loser.deployment, error_usage),
                 )
         reason = self._selection_reason(
             winner.deployment, candidates, class_policy, 1 if winner_was_secondary else 0
@@ -803,7 +873,9 @@ class Router:
             failovers=1 if winner_was_secondary else 0,
             latency_ms=(time.perf_counter() - started) * 1000,
             tool_calls=winner.result.tool_calls,
-            routing_outcome="hedged" if loser is not None else self._routing_outcome(0),
+            routing_outcome=(
+                "hedged" if loser is not None else self._routing_outcome(1 if winner_was_secondary else 0)
+            ),
             feature=body.feature,
             request_class=class_policy.name,
             routing_reason=reason,
@@ -837,8 +909,13 @@ class Router:
         delay_s = class_policy.hedge_delay_ms / 1000
         await asyncio.wait({primary_task}, timeout=delay_s)
         primary_call = primary_task.result() if primary_task.done() else None
+        # A hedge exists only when the secondary call starts while the primary is
+        # still in flight. If the primary already failed before the delay, the
+        # secondary is an ordinary failover; its predecessor must be billed as a
+        # retry, not relabelled as a hedge leg.
+        hedge_raced = primary_call is None
         if primary_call is not None and primary_call.error is None:
-            record = await self._record_hedge_call(primary_call, 1, is_hedge=False)
+            record = await self._record_hedge_call(primary_call, 1, is_hedge=False, body=body)
             return (
                 self._hedge_outcome(
                     body=body,
@@ -888,8 +965,9 @@ class Router:
         records: list[AttemptRecord] = []
         for task, result in results.items():
             is_secondary = task is secondary_task
-            is_hedge = is_secondary and result.deployment.name == secondary.name
+            is_hedge = hedge_raced and is_secondary and result.deployment.name == secondary.name
             if result.result is None and result.error is None and result is not winner:
+                cancelled_usage = self._failed_attempt_usage(body)
                 records.append(
                     AttemptRecord(
                         provider=result.deployment.name,
@@ -898,6 +976,9 @@ class Router:
                         latency_ms=round(result.latency_ms, 2),
                         is_hedge=is_hedge,
                         detail="hedged loser cancelled after first valid response",
+                        model=result.deployment.model,
+                        usage=cancelled_usage,
+                        cost=estimate_cost(result.deployment, cancelled_usage),
                     )
                 )
                 UPSTREAM_ATTEMPTS.labels(
@@ -905,7 +986,9 @@ class Router:
                 ).inc()
             else:
                 records.append(
-                    await self._record_hedge_call(result, 2 if is_secondary else 1, is_hedge=is_hedge)
+                    await self._record_hedge_call(
+                        result, 2 if is_secondary else 1, is_hedge=is_hedge, body=body
+                    )
                 )
         records.sort(key=lambda record: (record.attempt, record.provider))
         if winner is None:
@@ -922,6 +1005,10 @@ class Router:
             loser_result = results.get(primary_task)
         else:
             loser_result = results.get(secondary_task)
+        if winner_was_secondary and not hedge_raced:
+            # The primary had already failed before the secondary launched. Its
+            # cost belongs to retry accounting; there is no concurrent hedge.
+            loser_result = None
         return (
             self._hedge_outcome(
                 body=body,
@@ -947,6 +1034,8 @@ class Router:
         auth: AuthContext,
         body: ChatCompletionRequest,
         candidates: list[Deployment],
+        *,
+        attempt_bound: int = 1,
     ) -> BudgetReservation:
         """Reserve a conservative upper bound before any provider call.
 
@@ -954,7 +1043,7 @@ class Router:
         Redis flush cannot silently reset spend. The hold is released in the same
         transaction that records the final cost.
         """
-        reservation = await reserve_budget(session, auth, body, candidates)
+        reservation = await reserve_budget(session, auth, body, candidates, attempt_bound=attempt_bound)
         reservation.start_heartbeat()
         return reservation
 
@@ -1015,6 +1104,19 @@ class Router:
         hedge_input = hedge.usage.input_tokens if hedge else 0
         hedge_output = hedge.usage.output_tokens if hedge else 0
         hedge_cost = hedge.cost.usd if hedge else 0.0
+        retry_cost, retry_input, retry_output, retry_total, retry_provider = self._retry_accounting(
+            attempt_records,
+            hedge_provider=hedge.provider if hedge else None,
+            exclude_success=True,
+        )
+        outcome.retry_cost_usd = retry_cost
+        outcome.retry_tokens = retry_total
+        combined_cost_source = _combined_cost_source(outcome.cost, hedge.cost if hedge else None)
+        if retry_cost > 0:
+            # Every retry/failed leg is priced from configured list prices, so a
+            # request containing one is an estimate even if the winner reported
+            # provider cost or the only hedge leg was free.
+            combined_cost_source = "gateway_estimate"
         record = RequestRecord(
             id=outcome.request_id,
             tenant_id=auth.tenant_id,
@@ -1029,12 +1131,28 @@ class Router:
             completed_at=utcnow(),
             latency_ms=round(outcome.latency_ms, 2),
             status="success",
-            input_tokens=outcome.usage.input_tokens + hedge_input,
-            output_tokens=outcome.usage.output_tokens + hedge_output,
-            total_tokens=outcome.usage.total_tokens + (hedge.usage.total_tokens if hedge else 0),
-            usage_estimated=outcome.usage.estimated or bool(hedge and hedge.usage.estimated),
-            cost_usd=outcome.cost.usd + hedge_cost,
-            cost_source=_combined_cost_source(outcome.cost, hedge.cost if hedge else None),
+            input_tokens=outcome.usage.input_tokens,
+            output_tokens=outcome.usage.output_tokens,
+            total_tokens=outcome.usage.total_tokens,
+            usage_estimated=outcome.usage.estimated
+            or bool(hedge and hedge.usage.estimated)
+            or retry_cost > 0,
+            cost_usd=outcome.cost.usd,
+            cost_source=combined_cost_source,
+            retry_cost_usd=retry_cost,
+            retry_provider=retry_provider,
+            retry_input_tokens=retry_input,
+            retry_output_tokens=retry_output,
+            retry_total_tokens=retry_total,
+            # Base token fields stay winner-only (hedge tokens live in hedge_*),
+            # so cached input must not exceed the winner's input count either.
+            cached_input_tokens=outcome.usage.cached_input_tokens,
+            pricing_version=(
+                PRICING_VERSION
+                if retry_cost > 0 or combined_cost_source == "gateway_estimate"
+                else outcome.cost.pricing_version
+            ),
+            budget_reserved_usd=budget_hold.amount_usd if budget_hold else 0.0,
             hedge_provider=hedge.provider if hedge else None,
             hedge_outcome=hedge.outcome if hedge else None,
             hedge_latency_ms=hedge.latency_ms if hedge else None,
@@ -1057,6 +1175,18 @@ class Router:
             response_preview=redact(outcome.content)[:500],
         )
         session.add(record)
+        # The attempt ledger and routing events carry a real FK to the request on
+        # PostgreSQL. Flush the parent row before adding children; otherwise
+        # autoflush during budget release attempts to insert them first.
+        await session.flush()
+        self._add_attempt_ledger(
+            session,
+            request_id=outcome.request_id,
+            tenant_id=auth.tenant_id,
+            feature=body.feature,
+            request_class=outcome.request_class,
+            records=attempt_records,
+        )
         for index, attempt in enumerate(attempt_records, start=1):
             session.add(
                 RoutingEvent(
@@ -1107,6 +1237,11 @@ class Router:
             (attempt.provider for attempt in reversed(attempt_records) if attempt.outcome != "breaker_open"),
             None,
         )
+        retry_cost, retry_input, retry_output, retry_total, retry_provider = self._retry_accounting(
+            attempt_records,
+            hedge_provider=None,
+            exclude_success=False,
+        )
         record = RequestRecord(
             id=request_id,
             tenant_id=auth.tenant_id,
@@ -1121,6 +1256,15 @@ class Router:
             completed_at=utcnow(),
             latency_ms=round(latency_ms, 2),
             status="error",
+            cost_usd=0.0,
+            cost_source="gateway_estimate" if retry_cost > 0 else "unavailable",
+            retry_cost_usd=retry_cost,
+            retry_provider=retry_provider,
+            retry_input_tokens=retry_input,
+            retry_output_tokens=retry_output,
+            retry_total_tokens=retry_total,
+            pricing_version=PRICING_VERSION if retry_cost > 0 else None,
+            budget_reserved_usd=budget_hold.amount_usd if budget_hold else 0.0,
             routing_outcome="failed",
             retry_count=max(0, attempts - 1),
             failover_count=failover_count,
@@ -1135,6 +1279,18 @@ class Router:
             request_preview=self._preview_request(body),
         )
         session.add(record)
+        # The attempt ledger and routing events carry a real FK to the request on
+        # PostgreSQL. Flush the parent row before adding children; otherwise
+        # autoflush during budget release attempts to insert them first.
+        await session.flush()
+        self._add_attempt_ledger(
+            session,
+            request_id=request_id,
+            tenant_id=auth.tenant_id,
+            feature=body.feature,
+            request_class=body.request_class.lower(),
+            records=attempt_records,
+        )
         for index, attempt in enumerate(attempt_records, start=1):
             session.add(
                 RoutingEvent(
@@ -1167,6 +1323,83 @@ class Router:
             if budget_hold is not None:
                 budget_hold.ids.clear()
                 budget_hold.released = True
+
+    @staticmethod
+    def _attempt_usage(record: AttemptRecord) -> Usage:
+        return record.usage or Usage()
+
+    def _retry_accounting(
+        self,
+        records: list[AttemptRecord],
+        *,
+        hedge_provider: str | None,
+        exclude_success: bool,
+    ) -> tuple[float, int, int, int, str | None]:
+        cost = 0.0
+        input_tokens = 0
+        output_tokens = 0
+        total_tokens = 0
+        providers: set[str] = set()
+        for record in records:
+            if record.provider == "cache" or record.cost is None:
+                continue
+            if exclude_success and record.outcome in {"success", "cancelled"}:
+                continue
+            if hedge_provider is not None and record.provider == hedge_provider:
+                continue
+            usage = self._attempt_usage(record)
+            cost += record.cost.usd
+            input_tokens += usage.input_tokens
+            output_tokens += usage.output_tokens
+            total_tokens += usage.total_tokens
+            providers.add(record.provider)
+        # A single column cannot truthfully name several providers. Leave it unset;
+        # the per-attempt ledger still attributes every failed call exactly.
+        provider = next(iter(providers)) if len(providers) == 1 else None
+        return cost, input_tokens, output_tokens, total_tokens, provider
+
+    @staticmethod
+    def _add_attempt_ledger(
+        session: AsyncSession,
+        *,
+        request_id: str,
+        tenant_id: str,
+        feature: str | None,
+        request_class: str | None,
+        records: list[AttemptRecord],
+    ) -> None:
+        from app.models import ProviderAttempt
+
+        for record in records:
+            if record.provider == "cache" or record.attempt <= 0:
+                continue
+            usage = record.usage or Usage()
+            cost = record.cost
+            session.add(
+                ProviderAttempt(
+                    request_id=request_id,
+                    tenant_id=tenant_id,
+                    feature=feature,
+                    request_class=request_class,
+                    provider=record.provider,
+                    model=record.model,
+                    attempt_number=record.attempt,
+                    is_hedge=record.is_hedge,
+                    outcome=record.outcome,
+                    error_class=record.error_class,
+                    latency_ms=record.latency_ms,
+                    input_tokens=usage.input_tokens,
+                    output_tokens=usage.output_tokens,
+                    cached_input_tokens=usage.cached_input_tokens,
+                    total_tokens=usage.total_tokens,
+                    usage_estimated=usage.estimated,
+                    provider_reported_cost_usd=usage.provider_cost_usd,
+                    gateway_estimated_cost_usd=cost.gateway_estimated_usd if cost else 0.0,
+                    cost_usd=cost.usd if cost else 0.0,
+                    cost_source=cost.source if cost else "unavailable",
+                    pricing_version=cost.pricing_version if cost else None,
+                )
+            )
 
     @staticmethod
     def _preview_request(body: ChatCompletionRequest) -> str:

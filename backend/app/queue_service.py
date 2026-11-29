@@ -451,7 +451,11 @@ def success_envelope(job_id: str, outcome: Any, created: int) -> dict[str, Any]:
             "feature": outcome.feature,
             "request_class": outcome.request_class,
             "routing_reason": outcome.routing_reason,
-            "cost": outcome.cost.to_dict(),
+            "cost": {
+                **outcome.cost.to_dict(),
+                "retry_usd": round(outcome.retry_cost_usd, 8),
+                "hedge_usd": round(hedge.cost.usd if hedge is not None else 0.0, 8),
+            },
             "hedge": (
                 {
                     "provider": hedge.provider,
@@ -469,10 +473,15 @@ def success_envelope(job_id: str, outcome: Any, created: int) -> dict[str, Any]:
             ),
             "billable_cost_usd": 0.0
             if outcome.cache_hit
-            else round(outcome.cost.usd + (hedge.cost.usd if hedge is not None else 0.0), 8),
+            else round(
+                outcome.cost.usd + outcome.retry_cost_usd + (hedge.cost.usd if hedge is not None else 0.0),
+                8,
+            ),
             "billable_tokens": 0
             if outcome.cache_hit
-            else outcome.usage.total_tokens + (hedge.usage.total_tokens if hedge is not None else 0),
+            else outcome.usage.total_tokens
+            + outcome.retry_tokens
+            + (hedge.usage.total_tokens if hedge is not None else 0),
         },
     }
 

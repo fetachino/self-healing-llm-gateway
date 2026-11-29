@@ -2,18 +2,50 @@
 
 All notable changes to this project are documented here. The format follows Keep a Changelog; versions use semantic versioning.
 
-## [Unreleased]
+## [1.3.0] - 2026-11-29
+
+### Added
+
+- Per-attempt accounting ledger (`provider_attempts`) for every provider call, including failed, cancelled, retry and hedge attempts. Each row records provider/model/attempt, hedge flag, outcome/error class, latency, input/output/cached tokens, estimated-usage flag, provider-reported and gateway-estimated USD, final cost source and `pricing_version`.
+- Tenant/feature budgets backed by the PostgreSQL ledger. `PATCH /api/admin/tenants/{id}` updates tenant budgets; `PUT`/`DELETE /api/admin/tenants/{id}/features/{feature}` manages feature budgets; `GET /api/admin/tenants/{id}/budgets` returns tenant and feature spend/reserved/available values.
+- Admin provider creation (`POST /api/admin/providers`) with duplicate rejection, credential-environment validation and audit logging. The three LiteLLM definitions for OpenAI, Anthropic and Gemini remain seeded disabled with independent key variables.
+- A reproducible 12-scenario benchmark harness covering normal, degraded, hard-down, SSE streaming, error-rate and latency breakers, half-open recovery, request classes, attribution, cache, multi-worker consistency and healthy recovery. Raw JSON and a methodology/results report are committed under `benchmarks/`.
+- `.env.production.example` and `docs/production-deployment.md`: strong-secret template, first-boot provider registration order, migration/readiness verification, metrics/Prometheus/Grafana checks, and hardening evidence.
+- Production configuration guards reject placeholder/default/short/shared admin, metrics, bootstrap and database credentials; wildcard CORS is rejected. Compose adds required production secrets, `no-new-privileges`, CPU/memory limits, log rotation, a graceful backend stop period and explicit worker count.
 
 ### Changed
 
+- Budget admission reserves the worst-case number of attempts plus a possible hedge before upstream admission, records billable winner+retry+hedge spend, and keeps tenant/feature holds separate. Feature holds no longer count against another feature.
+- Cost provenance distinguishes `provider_reported`, `gateway_estimate` and `unavailable`; provider-reported USD preserves the reported value, gateway estimates carry `pricing_version=2026-12-01`, and cached input tokens are billed at the full input rate rather than an invented discount.
+- Startup seeding is serialised across workers with a PostgreSQL session advisory lock, and the parent request is flushed before attempt/event rows so PostgreSQL foreign keys hold.
+- Grafana failover/retry panels return zero instead of an empty frame before the first event.
+- README now carries current 12-scenario measurements, production evidence, exact test counts and an explicit **BLOCKED/NOT RUN** live-provider status.
 - README now opens with the actual operations homepage instead of the request ledger, followed by the primary recovery drill as an embedded player, the recovery explanation, and six selected feature views before the architecture sections.
 - The primary recovery demo was rebuilt at 86.600 s (MP4) / 86.608 s (WebM). It opens on the homepage, shows a real 100% primary error injection, the breaker opening at 10 samples with reason `error_rate_threshold`, secondary failover, a half-open probe at 1/2, the closing probe, restored primary traffic, the failover trace, and Grafana evidence. Every visited page is panned to its lower content and held before returning to the top. The poster is the open-breaker frame, distinct from the homepage image.
 - The closing homepage and the embedded player were recollected from the final run: 624 requests, 99 failovers, 100% success, all providers healthy, and every breaker closed.
 - The extended 5:18.588 walkthrough remains clearly labelled as supplementary.
+- Version bumped to 1.3.0 across the application, backend package, frontend package and documentation.
 
 ### Fixed
 
+- Attempt-ledger rows could be inserted before their parent request on PostgreSQL, violating the request foreign key and crashing the backend during benchmark traffic. The request is now flushed first; the post-run integrity check found 540 request rows, 763 attempt rows and zero orphaned attempts.
+- Two Uvicorn workers could race the demo seed and fail startup with a duplicate provider key. Startup now holds a PostgreSQL advisory lock, and both workers become ready.
+- Concurrent SQLite budget admissions could bind a module-global lock to the wrong event loop. The lock is now per event loop; PostgreSQL continues to use a per-tenant advisory lock.
+- Feature budget holds were summed without filtering by feature, so one feature could consume another feature's capacity. The hold query now filters scope/feature, with a regression test.
+- Production CORS values supplied as a comma-separated string failed Pydantic's JSON decoding before the validator ran. `NoDecode` now preserves the documented comma-separated format.
 - The recording pipeline now starts the drill from a fresh rolling-health window and covers the short browser black frame during route transitions with a still from the live UI, so no blank or loading frame is published.
+- A primary failure that arrived before the hedge delay was labelled a hedge even though the secondary was a failover. The ledger now records the retry cost against the failing provider, marks the secondary as a failover, and leaves the winner-only base fields and cached-token count consistent.
+- Admin overview/cost attribution could show a synthetic `multiple` provider when retries crossed provider families. The per-attempt ledger now supplies the exact providers, costs and tokens, and the API returns a provider list.
+- Streaming admission reserved budget for one attempt, so a pre-first-token failover could exceed the tenant/feature hold. It now reserves the full streaming retry bound before returning HTTP 200.
+- Production startup only checked that the `providers` table existed, so an old schema could start and fail later. It now requires all core accounting tables and fails closed with an `alembic upgrade head` instruction.
+- Container startup now quotes `SHG_WEB_WORKERS` instead of expanding it as unquoted shell text, and the Grafana entrypoint rejects placeholder, default, short, or empty admin passwords before the service starts.
+
+### Upgrade notes
+
+- Run `alembic upgrade head`. Migration `c2a4e6f8b901` adds `provider_attempts`, request cost/pricing/retry columns, feature budgets and the feature-scoped budget hold columns. It is reversible and was verified from an empty PostgreSQL database and the populated migration path.
+- Production now fails fast on weak values. Generate independent admin, metrics, database, Grafana and bootstrap secrets; do not reuse the development `.env.example` placeholders. Compose requires `SHG_METRICS_TOKEN` and uses `SHG_ENVIRONMENT=production` by default.
+- A fresh production database has no enabled provider and `/readyz` stays `503` until one is registered. Follow the first-boot order in `docs/production-deployment.md`; do not use `docker compose up --wait` before provider registration.
+- The committed benchmark is a mock-fleet, single-workstation capacity/reliability measurement, not commercial-provider latency. Live provider smoke remains opt-in/manual and was **BLOCKED/NOT RUN** here because credentials were absent.
 
 ## [1.2.0] - 2026-11-29
 

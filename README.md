@@ -67,12 +67,13 @@ It is built as a real service rather than a routing demo: PostgreSQL stores tena
 
 **What is verified in this repository**
 
-- 183 backend tests pass (`pytest -q` on SQLite and against PostgreSQL 16 on the verification machine).
-- Ruff lint and formatting pass; MyPy reports no issues across the backend application package.
-- 4 frontend unit tests and 6 Playwright dashboard interaction tests pass; the React dashboard builds for production (473 modules; 683.74 kB JS). `npm audit` reports 0 vulnerabilities.
-- The Docker Compose stack builds and starts with PostgreSQL, Redis, backend, frontend, Prometheus, and Grafana; the frontend proxy, API, metrics target, and provisioned Grafana dashboard were exercised end to end.
-- All 14 Grafana panels were queried through Grafana's API and returned non-null data; the two cost/hour panels read PostgreSQL attribution rows.
-- The benchmark numbers in section 20 are the historical v1.1.0 measurements from the committed harness; v1.2.0 was not re-benchmarked, so they are not presented as a v1.2.0 capacity claim.
+- **229 backend tests pass** on SQLite with Redis DB 15 and again against PostgreSQL 16 with the same suite.
+- Ruff lint and formatting pass; MyPy reports no issues across 38 backend source files.
+- 4 frontend unit tests and 6 Playwright dashboard interaction tests pass; the React dashboard builds for production (473 modules; 687.26 kB JS). `npm audit` reports 0 vulnerabilities.
+- The **production profile** was built and started from a fresh Compose project and empty volumes: migrations ran to head, weak/placeholder configuration was rejected, the API became ready only after an enabled provider was registered, the nginx API path and metrics authentication worked, and all services ran non-root with `no-new-privileges` and memory/CPU limits. See [Production deployment and verification](docs/production-deployment.md).
+- All 14 Grafana panels were queried through Grafana's API and returned data; the two cost/hour panels read PostgreSQL attribution rows.
+- The **12-scenario benchmark** in section 20 was run against this readiness tree with two workers, PostgreSQL, Redis and the seeded mock fleet. Raw JSON and methodology are committed under [`benchmarks/`](benchmarks/RESULTS.md).
+- Three real LiteLLM provider configurations (OpenAI, Anthropic, Gemini) are seeded disabled, with independent credential variables and structural validation. **Live commercial-provider verification was BLOCKED/NOT RUN** because no provider credentials were present; no live model response is claimed.
 
 ## 2. The problem
 
@@ -95,8 +96,8 @@ This gateway centralizes those concerns. Failure handling becomes a property of 
 | Resilience | Bounded attempts, exponential backoff with full jitter, ordered failover, terminal-error short-circuiting, per-class attempt budgets, opt-in hedging for latency-sensitive classes |
 | Circuit breaking | Redis-backed `closed` / `open` / `half_open` breaker with error-rate and p95 thresholds, minimum observations, rolling window, cooldown escalation, half-open probes, per-provider policy, manual reset |
 | Health | Bounded Redis rolling samples per provider with exact p50/p95/p99, success/error rates, normalized error classes, expiry and multi-worker consistency |
-| Attribution | Tenant, feature, and request-class dimensions persisted per call; provider/model/token/cost provenance survives retries and failover; cache savings shown separately |
-| Cost control | Token accounting, provider-reported or gateway-estimated USD cost, provenance, daily/monthly tenant budgets, tenant/feature/class cost breakdowns |
+| Attribution | Tenant, feature, and request-class dimensions persisted per call; a per-attempt ledger preserves provider/model/token/cost provenance through retries, hedges and failover; cache savings shown separately |
+| Cost control | Per-attempt token accounting, provider-reported or gateway-estimated USD cost, provenance, daily/monthly tenant and feature budgets, tenant/feature/class cost breakdowns |
 | Caching | Tenant-isolated exact-match cache for deterministic requests, with explicit eligibility rules and `X-Gateway-Cache` |
 | Deferred work | Durable PostgreSQL ledger, Redis due-work index and atomic claim path with PostgreSQL fallback, retry/backoff, dead-letter state, tenant-scoped idempotent enqueue, global and per-tenant depth bounds |
 | Observability | Prometheus metrics, provisioned 14-panel Grafana dashboard with PostgreSQL cost breakdowns, structured logs with request IDs, optional OpenTelemetry and Langfuse |
@@ -299,6 +300,8 @@ Configuration and operational details are in [`docs/reliability.md`](docs/reliab
 
 **Prerequisites:** Docker Engine with Compose v2. No local Python or Node installation is required.
 
+This path is the **development/demo** stack: it seeds deterministic mock providers and demo history. For a real deployment, follow [Production deployment and verification](docs/production-deployment.md), use `.env.production.example`, and leave `SHG_SEED_DEMO_DATA=false`.
+
 ```bash
 git clone https://github.com/fetachino/self-healing-llm-gateway.git
 cd self-healing-llm-gateway
@@ -378,7 +381,7 @@ All backend settings use the `SHG_` prefix and can be supplied as environment va
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `SHG_ENVIRONMENT` | `development` | `development`, `test`, or `production`; production enforces a non-default admin key and a chaos key when chaos is enabled |
+| `SHG_ENVIRONMENT` | `development` (Compose defaults to `production`) | `development`, `test`, or `production`; production rejects placeholder/default/short/shared secrets and requires a metrics token. `.env.example` sets `development`; `.env.production.example` sets `production` |
 | `SHG_DATABASE_URL` | local PostgreSQL | Async SQLAlchemy URL (`postgresql+asyncpg://...` or `sqlite+aiosqlite:///...`) |
 | `SHG_REDIS_URL` | `redis://localhost:6379/0` | Shared breaker, cache, rate limit, idempotency, health and queue state |
 | `SHG_ADMIN_API_KEY` | dev placeholder | Admin/operator key; must be unique in production |
@@ -408,18 +411,19 @@ All backend settings use the `SHG_` prefix and can be supplied as environment va
 | `SHG_CACHE_ENABLED` | `true` | Gateway-wide cache switch |
 | `SHG_CACHE_TTL_SECONDS` | `300` | Cache entry lifetime |
 | `SHG_BUDGET_HOLD_SECONDS` | `600` | Base budget reservation lifetime; active requests renew, abandoned holds expire |
-| `SHG_METRICS_TOKEN` | unset | Optional bearer token for `/metrics`; empty means unauthenticated |
+| `SHG_METRICS_TOKEN` | unset | Bearer token for `/metrics`; optional in development, required by the production profile and Compose reference |
 | `SHG_QUEUE_MAX_DEPTH` | `1000` | Maximum pending + running deferred jobs |
 | `SHG_QUEUE_MAX_ATTEMPTS` | `5` | Deferred delivery attempts before dead-letter |
 | `SHG_QUEUE_REDIS_RECONCILE_SECONDS` | `5.0` | How often the worker rebuilds the Redis due index from PostgreSQL |
 | `SHG_QUEUE_WORKER_CONCURRENCY` | `2` | Concurrent queue workers per process |
 | `SHG_QUEUE_LEASE_SECONDS` | `300` | Queue lease length; workers renew at one third of it |
-| `SHG_CORS_ORIGINS` | local Vite/8080 origins | Comma-separated allowed browser origins |
+| `SHG_CORS_ORIGINS` | local Vite/8080 origins | Comma-separated allowed browser origins; production rejects wildcards |
+| `SHG_WEB_WORKERS` | `1` | Uvicorn worker count in the Compose backend; startup seeding is serialised across workers |
 | `SHG_LOG_JSON` | `true` | JSON structured logs; redaction is applied to secrets |
 | `SHG_OTEL_ENABLED` | `false` | Enable OpenTelemetry export |
 | `SHG_LANGFUSE_ENABLED` | `false` | Enable optional Langfuse export |
 
-`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, and `GEMINI_API_KEY` are read only when their corresponding LiteLLM row is enabled. `POSTGRES_PASSWORD`, `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`, `SHG_FRONTEND_PORT`, `SHG_BACKEND_PORT`, `SHG_PROMETHEUS_PORT`, and `SHG_GRAFANA_PORT` are Compose-level settings in `.env.example`. The backend, Prometheus, and Grafana host ports bind to loopback by default.
+`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, and `GEMINI_API_KEY` are read only when their corresponding LiteLLM row is enabled. `POSTGRES_PASSWORD`, `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`, `SHG_FRONTEND_PORT`, `SHG_BACKEND_PORT`, `SHG_PROMETHEUS_PORT`, and `SHG_GRAFANA_PORT` are Compose-level settings in `.env.example`. The backend, Prometheus, and Grafana host ports bind to loopback by default. The production profile additionally requires unique non-placeholder admin, metrics, Grafana and database credentials; `.env.example` is intentionally a development template.
 
 ## 13. OpenAI-compatible API
 
@@ -544,24 +548,28 @@ A hit is served from Redis, records a routing event with provider `cache`, retur
 
 ## 16. Cost accounting and budgets
 
-Each successful attempt yields normalized input/output token usage. Cost is recorded with explicit provenance:
+Every provider call — not only the winner — yields a normalized attempt row with provider, model, attempt number, hedge flag, outcome, latency, input/output/cached tokens, usage-estimated flag, cost, cost source, and `pricing_version` (`2026-12-01`). Failed and cancelled attempts are retained so retries and hedges are visible and spend attributable.
+
+Cost is recorded with explicit provenance:
 
 - `provider_reported` when the upstream supplies a cost;
 - `gateway_estimate` when configured per-million-token prices are applied;
 - `unavailable` when no price exists.
 
-Costs are estimates, not invoices. The request row, response `gateway.cost`, `X-Gateway-Cost-USD`, dashboard, and `/api/admin/costs` expose the same provenance. Cache hits retain the original cost metadata and add estimated savings.
+Provider-reported USD is preserved as reported and clears the gateway pricing version; gateway estimates always carry the version. Cached input tokens are a subset of input tokens and are billed at the full input rate — the gateway does not invent a discount the provider did not report. Costs are estimates, not invoices. The request row, its attempt ledger, response `gateway.cost`, `X-Gateway-Cost-USD`, dashboard, and `/api/admin/costs` expose the same provenance. A cache hit retains the would-be provider cost for savings display but is billable at $0 and has no provider attempt.
 
 The admin cost view supports `window_minutes`, `tenant_id`, `feature`, and `request_class` filters and returns breakdowns by tenant, feature, class, provider, and model. Each row carries request volume, tokens, billable cost, and cache savings; the request ledger is one click away with the same filters. The tenant-facing `GET /v1/usage` exposes the same attribution without crossing tenant boundaries.
 
 Tenant budgets default to $5/day and $50/month. Admission works against the PostgreSQL request ledger rather than Redis counters:
 
-1. A per-tenant advisory lock serializes concurrent admissions (a process-local lock on SQLite).
-2. Expired holds are removed, committed request cost in the current day/month window is summed, and unexpired `budget_holds` are added.
-3. A conservative upper bound for this request (request bytes plus `max_tokens`/context window at the highest eligible price) is reserved in `budget_holds`.
-4. The request record and hold release commit in the same transaction; the recorded cost is the spend.
+1. A per-tenant advisory lock serializes concurrent admissions (a per-event-loop async lock on SQLite).
+2. Expired holds are removed, committed request cost in the current day/month window is summed, and unexpired `budget_holds` for the **same scope** are added.
+3. A conservative worst-case bound is reserved before the first upstream call: request bytes plus `max_tokens`/context window at the highest eligible price, multiplied by the maximum possible attempts plus the two sides of a possible hedge.
+4. The parent request is flushed before attempt rows are written, then holds are released and the request/attempt rows commit together; the recorded cost is the spend.
 
-When a limit is reached the gateway returns `402 budget_exceeded` with scope, limit, spend, and active reservations. Cache hits do not spend. Budgets are per tenant, not per API key. Flushing Redis cannot reset spend or limits.
+Budgets can be set for the tenant and independently for a feature through `PATCH /api/admin/tenants/{tenant_id}` and `PUT /api/admin/tenants/{tenant_id}/features/{feature}` (delete the feature row with `DELETE` to fall back to the tenant budget). Feature holds are filtered by feature, so one feature cannot consume another feature's reservation capacity. An omitted `feature` is normalized to `default`, so a budget on `default` consistently covers unattributed traffic at both admission and spend time. Both scopes use the same PostgreSQL tenant lock, so concurrent admissions cannot both pass the last unit of headroom. Billable totals include winner, retry and hedge usage, not just the winning attempt.
+
+When a limit is reached the gateway returns `402 budget_exceeded` with scope, feature, limit, spend, and active reservations. Cache hits do not spend. Budgets are per tenant/feature, not per API key. Flushing Redis cannot reset spend or limits. The admission decision happens before upstream admission, but it is a gateway guard, not a provider-side financial cap.
 
 **Limits of the guarantee.** This is an admission guard, not a hard financial cap. A provider can report more tokens or a higher cost than the price bound used for the reservation, and a crash after the provider call but before the ledger commit can lose that individual spend. Active requests renew their holds every third of `SHG_BUDGET_HOLD_SECONDS` (default 600); abandoned work expires after that base lifetime and cannot reserve capacity forever. Renewal refuses to resurrect a hold that has already expired, so a late heartbeat cannot erase capacity another admission has already reused. Concurrent admissions for one tenant are serialized; admissions across tenants intentionally proceed in parallel.
 
@@ -581,7 +589,7 @@ When a limit is reached the gateway returns `402 budget_exceeded` with scope, li
 | Tokens, estimated cost | `shg_tokens_total`, `shg_estimated_cost_usd_total` (cache hits are counted as savings, not spend) |
 | Inflight, rate-limited, budget-rejected | `shg_inflight_requests`, `shg_rate_limited_total`, `shg_budget_rejected_total` |
 
-`/metrics` is scraped by the provisioned Prometheus service. It exposes aggregate counters, bounded labels, and latency histograms, never prompts, API keys, or response bodies. Feature and request-class dimensions are not Prometheus labels because they are tenant-defined and can grow without bound; the dashboard queries them from PostgreSQL. Set `SHG_METRICS_TOKEN` to require `Authorization: Bearer <token>` or `X-Metrics-Token: <token>`; either valid credential is accepted. The Compose Prometheus entrypoint renders the token into a protected `credentials_file`, so the scrape continues to work when the token is set. When it is unset, the endpoint is unauthenticated for the single-host Compose reference. nginx does not proxy `/metrics`, and the backend, Prometheus, and Grafana host ports bind to `127.0.0.1`; any multi-host or public deployment should still set the token or restrict the scrape path. Grafana is provisioned with the `Self-Healing LLM Gateway` dashboard (dashboard UID `shg-overview`) and two datasources: Prometheus for request rate by provider, error ratio, p50/p95/p99 latency, breaker state, failovers/retries, cache events, queue depth, tokens and estimated cost, plus PostgreSQL for cost per hour by tenant and by feature. The PostgreSQL `requests` ledger is the source of truth for tenant/feature attribution; feature is coalesced to `default` when empty. All 14 panels are queried through the Grafana datasource API by `node scripts/verify_grafana_panels.mjs`; the latest frame counts are recorded in `docs/grafana-panel-verification.json`.
+`/metrics` is scraped by the provisioned Prometheus service. It exposes aggregate counters, bounded labels, and latency histograms, never prompts, API keys, or response bodies. Feature and request-class dimensions are not Prometheus labels because they are tenant-defined and can grow without bound; the dashboard queries them from PostgreSQL. Set `SHG_METRICS_TOKEN` to require `Authorization: Bearer <token>` or `X-Metrics-Token: <token>`; either valid credential is accepted. The Compose Prometheus entrypoint renders the token into a protected `credentials_file`, so the scrape continues to work when the token is set. The Compose reference **requires** a non-empty metrics token; a standalone development process treats an unset token as unauthenticated, which is not a production configuration. nginx does not proxy `/metrics`, and the backend, Prometheus, and Grafana host ports bind to `127.0.0.1`; any multi-host or public deployment must set the token and restrict the scrape path. Grafana is provisioned with the `Self-Healing LLM Gateway` dashboard (dashboard UID `shg-overview`) and two datasources: Prometheus for request rate by provider, error ratio, p50/p95/p99 latency, breaker state, failovers/retries, cache events, queue depth, tokens and estimated cost, plus PostgreSQL for cost per hour by tenant and by feature. The PostgreSQL `requests` ledger is the source of truth for tenant/feature attribution; feature is coalesced to `default` when empty. All 14 panels are queried through the Grafana datasource API by `node scripts/verify_grafana_panels.mjs`; the latest frame counts are recorded in `docs/grafana-panel-verification.json`.
 
 ![Grafana dashboard](docs/screenshots/13-grafana.png)
 
@@ -625,40 +633,48 @@ docker compose build
 
 Current verification results:
 
-- `183 passed` on SQLite with Redis DB 15 for shared gateway state (75.4 s).
-- `183 passed` against PostgreSQL 16 with the same suite and a dedicated test database (148.0 s).
-- `ruff check app tests`: all checks passed; `ruff format --check app tests`: 73 files clean.
+- `229 passed` on SQLite with Redis DB 15 for shared gateway state (135.3 s).
+- `229 passed` against PostgreSQL 16 with the same suite and a dedicated test database (179.6 s).
+- `ruff check app tests`: all checks passed; `ruff format --check app tests`: 76 files clean.
 - `mypy app`: success, no issues in 38 source files.
-- 4 frontend unit tests pass (`vitest run`); all 6 Playwright dashboard interaction tests pass against the Vite dev server; the production build transforms 473 modules and emits 683.74 kB JS. `npm audit` reports 0 vulnerabilities.
-- Compose: config valid, both images build, all services start, backend `/readyz` returns `ready` at version `1.2.0`. With a token configured, unauthenticated `/metrics` returns `401`, a bearer/`X-Metrics-Token` request returns `200`, and the Prometheus target is `up`; nginx returns `404` for `/metrics`. The dashboard returns `200`; Grafana is healthy with the provisioned dashboard and both datasources.
-- Alembic: a fresh PostgreSQL database upgrades through `b7e4c2a9d1f0` (head); the populated v1.1.0 migration test upgrades, downgrades, and re-upgrades while preserving rows; `alembic check` reports no new operations.
-- Grafana: all 14 panels returned non-null data through `/api/ds/query`; panel 13 (cost/hour by tenant) and panel 14 (cost/hour by feature) returned real PostgreSQL attribution rows. The verifier is `scripts/verify_grafana_panels.mjs` and the captured result is `docs/grafana-panel-verification.json`.
-- Provider validation returns distinct `openai`, `anthropic`, and `gemini` families for the three LiteLLM rows and reports missing credentials without leaking values. Mocked adapter tests cover auth failure, 429, timeout, malformed output, and outage. The live smoke test was **SKIPPED** because no commercial provider credential was present; no live model response is claimed.
+- 4 frontend unit tests pass (`vitest run`); all 6 Playwright dashboard interaction tests pass against the Vite dev server; the production build transforms 473 modules and emits 687.26 kB JS. `npm audit` reports 0 vulnerabilities.
+- Compose: config valid, both images build. The isolated **production profile** started on fresh volumes, applied every migration through `c2a4e6f8b901`, rejected a placeholder admin key at startup; the Grafana entrypoint rejects placeholder or short passwords before starting. It returned `/healthz: 200` with version `1.3.0` and `/readyz: 503` before provider registration, then `/readyz: 200` after an enabled provider was added. The API worked through nginx, the request detail exposed one successful attempt with `pricing_version=2026-12-01`, unauthenticated `/metrics` returned `401` and a token request `200`, nginx `/metrics` returned `404`, Prometheus was `up`, and all six services ran with `no-new-privileges` plus memory/CPU limits; the backend ran as non-root `gateway` on `SIGTERM`.
+- Alembic: a fresh PostgreSQL database upgrades through `c2a4e6f8b901` (head) and `alembic check` reports `No new upgrade operations detected`; the populated migration tests upgrade, downgrade, and re-upgrade while preserving rows.
+- Grafana: all 14 panels returned data through `/api/ds/query`; panel 13 (cost/hour by tenant) and panel 14 (cost/hour by feature) returned PostgreSQL attribution rows. The verifier is `scripts/verify_grafana_panels.mjs` and the captured result is `docs/grafana-panel-verification.json`.
+- Provider validation returns distinct `openai`, `anthropic`, and `gemini` families for the three LiteLLM rows and reports missing credentials without leaking values. Mocked adapter tests cover auth failure, 429, timeout, malformed output, and outage. **Live commercial-provider verification was BLOCKED/NOT RUN**: no `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY` was available, and no mock result is presented as a live pass. See [`docs/live-provider-smoke.md`](docs/live-provider-smoke.md).
 
-The suite covers rolling-health percentile/expiry/concurrency/multi-worker behavior, threshold and per-provider breaker policy, half-open probes and recovery, request-class file validation/persistence/cache behavior, class-aware ordering and retries, opt-in hedging and loser accounting, attribution/cache savings/tenant isolation, retries and failover, cache eligibility, atomic budget admission, streaming cancellation cleanup, idempotency, PostgreSQL-backed deferred queue success/dead-letter/retry/lease fencing/depth races, Redis due-index claims by two concurrent workers, API validation and error envelopes, chaos injection/clearing, authentication, admin analytics, provider configuration, and populated v1.0.1/v1.1.0 migration paths. CI runs Ruff, MyPy, the full backend suite on SQLite and PostgreSQL 16, frontend unit tests, Playwright browser interaction tests, the frontend production build, and Compose configuration checks. The live provider smoke test is opt-in and is never run in CI. See [`docs/testing.md`](docs/testing.md) for exact commands and mock-versus-live boundaries.
+The suite covers rolling-health percentile/expiry/concurrency/multi-worker behavior, threshold and per-provider breaker policy, half-open probes and recovery, request-class file validation/persistence/cache behavior, class-aware ordering and retries, opt-in hedging and loser accounting, attribution/cache savings/tenant isolation, retries and failover, cache eligibility, atomic tenant/feature budget admission, concurrent feature isolation, per-attempt accounting for success/failure/streaming/cancellation, streaming success usage/cost, idempotency, PostgreSQL-backed deferred queue success/dead-letter/retry/lease fencing/depth races, Redis due-index claims by two concurrent workers, API validation and error envelopes, chaos injection/clearing, authentication, admin analytics, provider configuration and credential-presence validation, CORS env parsing, production secret rejection, and populated v1.0.1/v1.1.0 migration paths. CI runs Ruff, MyPy, the full backend suite on SQLite and PostgreSQL 16, frontend unit tests, Playwright browser interaction tests, the frontend production build, and Compose configuration checks. The live provider smoke test is opt-in/manual and is never a substitute for the mock suite. See [`docs/testing.md`](docs/testing.md) for exact commands and mock-versus-live boundaries.
 
 ## 20. Benchmarks
 
-These are the **historical v1.1.0 measurements**, not a v1.2.0 benchmark. v1.2.0 added request classes, opt-in hedging and the Redis queue index; no fresh load run was made for this release. Measured with [`benchmarks/bench.py`](benchmarks/bench.py) against the v1.1.0 Docker Compose stack with two backend workers, dockerized PostgreSQL 16 and Redis 7, and the seeded mock fleet. Client latency includes HTTP, gateway processing, PostgreSQL persistence, Redis rolling-health writes, and the mock provider's simulated latency. These are two-worker development-workstation numbers, not a cloud capacity claim.
+These are **current two-worker measurements** from the readiness tree, not the historical v1.1.0 run. They use the committed [`benchmarks/bench.py`](benchmarks/bench.py) harness against PostgreSQL 16.15, Redis 7.4.10, and the seeded mock fleet on one development workstation: Intel i7-13700F (16 cores / 24 threads), 31.7 GiB RAM, Windows 11, Python 3.12.10. Two Uvicorn workers shared one host and one PostgreSQL instance. Client latency includes HTTP, gateway processing, PostgreSQL persistence, Redis rolling-health writes, and the mock provider's fixed simulated latency. These are not commercial-model latency or a cloud capacity claim.
 
-| Scenario | Requests | Concurrency | Throughput | p50 | p95 | p99 | Success |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Normal | 120 | 16 | 28.69 req/s | 446.56 ms | 1164.93 ms | 1369.84 ms | 100% |
-| Degraded primary (50% server errors) | 120 | 16 | 31.79 req/s | 431.40 ms | 827.76 ms | 1005.63 ms | 100% |
-| Primary hard-down (100% server errors) | 80 | 16 | 29.22 req/s | 442.44 ms | 902.80 ms | 1043.57 ms | 100% |
-| Healthy recovery (breaker closed) | 12 | 4 | 22.28 req/s | 160.67 ms | 184.08 ms | 194.32 ms | 100% |
-| Cache, 40 identical deterministic requests | 40 | 1 | 46.83 req/s | 17.62 ms | 23.77 ms | 141.62 ms | 39/40 hits |
+| # | Scenario | Requests | Concurrency | RPS | p50 | p95 | p99 | Success |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | Normal | 120 | 16 | 38.91 | 295.07 ms | 1026.62 ms | 1173.74 ms | 100% |
+| 2 | Degraded primary (50% errors) | 120 | 16 | 42.54 | 296.48 ms | 647.23 ms | 714.97 ms | 100% |
+| 3 | Primary hard-down (100% errors) | 80 | 16 | 37.05 | 294.93 ms | 907.47 ms | 1004.95 ms | 100% |
+| 4 | SSE streaming | 40 | 8 | 22.41 | 274.47 ms | 619.21 ms | 720.20 ms | 100% |
+| 5 | Error-rate breaker | 10 to open | n/a | n/a | n/a | n/a | n/a | 100% |
+| 6 | Latency breaker | 10 samples | n/a | n/a | n/a | n/a | n/a | n/a |
+| 7 | Half-open recovery | 2 probes | n/a | n/a | n/a | n/a | n/a | 100% |
+| 8 | Request-class routing | 40 (8/class) | 4 | n/a | n/a | n/a | n/a | 100% |
+| 9 | Attribution/cost filters | 5 | 1 | n/a | n/a | n/a | n/a | 100% |
+| 10 | Cache (40 identical) | 40 | 1 | 46.26 | 18.05 ms | 23.12 ms | 140.22 ms | 39/40 hits |
+| 11 | Multi-worker consistency | 24 | 4 | n/a | n/a | n/a | n/a | 100% |
+| 12 | Healthy recovery | 12 | 4 | 23.05 | 171.40 ms | 176.00 ms | 177.50 ms | 100% |
 
 Scenario evidence from the same run:
 
-- **Error-rate breaker:** opened after 10 observations with a 100% opened error rate and open reason `error_rate_threshold`; all client requests still succeeded through failover.
-- **Latency breaker:** opened on `latency_p95_threshold` with p95 893.61 ms against a 400 ms threshold and 10 required observations.
-- **Half-open recovery:** the first successful probe left the breaker `half_open` at 1/2 probes; the second closed it. Cooldown measured 6.87 s.
-- **Classes:** `interactive` selected primary, `high_reliability` secondary, `batch` and `cost_sensitive` tertiary, and `standard` primary, all at 100% success with selection reasons preserved.
-- **Attribution:** response and filtered-ledger attribution accuracy were both 1.0 across three features and four classes. Cache savings were $0.001462 against $0.000037 billable cost for the isolated cache feature.
-- **Multi-worker consistency:** two workers returned the same usage total (1475 in that database state) and the same 25 rolling-health samples for `mock-primary` (delta 0).
+- **Breakers:** the error-rate breaker opened after 10/10 errors with reason `error_rate_threshold`; the latency breaker opened on `latency_p95_threshold` at p95 913.43 ms against a 400 ms threshold. All client traffic still succeeded through failover.
+- **Half-open recovery:** the first successful probe left the breaker `half_open` at 1/2; the second closed it. Cooldown measured 6.77 s. A single probe is deliberately insufficient.
+- **Streaming:** 40 requests emitted 1,200 SSE chunks; time to first token was 63.73 ms p50 and 438.00 ms p95; the terminal chunk carried usage and gateway cost.
+- **Classes:** every class reported 100% success and the expected provider: `interactive`/`standard` primary, `high_reliability` secondary, `batch`/`cost_sensitive` tertiary.
+- **Attribution:** response and filtered-ledger attribution accuracy were both 1.0 across three features and four classes.
+- **Multi-worker consistency:** two workers returned the same usage total (523) and the same 25 rolling-health samples for `mock-primary` (delta 0).
+- **Accounting integrity:** PostgreSQL held 540 request rows and 763 attempt rows with **0 orphaned attempts**. Request rows summed to $0.01384805, attempt rows to $0.01244180; the difference is 39 cache-hit requests that store the would-be winner cost for savings display but bill $0 and have no provider attempt.
 
-The historical v1.0.1 baseline used a single-process host server without rolling-health writes (65.88 req/s normal). It is retained in [`benchmark-20261128T214542Z.json`](benchmarks/results/benchmark-20261128T214542Z.json), but its wall-clock numbers are not directly comparable to the two-worker v1.1.0 run; only behavioral outcomes are compared. Raw v1.1.0 output: [`benchmark-20261129T051333Z.json`](benchmarks/results/benchmark-20261129T051333Z.json). Full method, hardware, scenario notes and caveats: [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
+Raw 12-scenario output: [`benchmark-20261129T202536Z.json`](benchmarks/results/benchmark-20261129T202536Z.json). The raw file records `gateway_version=1.2.0` and `git_commit=16885be` because the version bump and the readiness changes were uncommitted when the run started; it is the readiness tree, not a clean checkout of `v1.2.0`. Full method, hardware, scenario definitions, reproduction, and caveats: [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md). The historical v1.0.1 and v1.1.0 runs remain in `benchmarks/results/` for behavioral comparison only.
 
 ## 21. Operations, limitations, and license
 
@@ -674,12 +690,14 @@ The historical v1.0.1 baseline used a single-process host server without rolling
 **Known limitations**
 
 - The demo fleet uses deterministic mock providers. No commercial model output is claimed, and costs are estimates.
-- Provider configuration is database/seed-driven; there is no provider CRUD form in the dashboard.
+- Live commercial-provider verification is **BLOCKED/NOT RUN**: no OpenAI, Anthropic, or Gemini credential was available on the verification machine. The three LiteLLM rows are real configurations but were only structurally validated and exercised through mocked HTTP tests. A live smoke run needs credentials in the backend environment and, for the manual workflow, repository secrets.
+- A fresh production database has no providers. `/readyz` stays `503` until one is registered, so the first Compose boot must register a provider before starting the edge; use [the production guide](docs/production-deployment.md) rather than `docker compose up --wait`.
+- Provider configuration is database/seed-driven plus `POST /api/admin/providers` and `PATCH /api/admin/providers/{name}`; the dashboard remains read-only for providers and there is no provider CRUD form yet.
 - The cache is exact-match only. There is no semantic cache, and requests with unspecified temperature are deliberately bypassed.
 - Streaming has no cross-provider replay once bytes have been sent; failover is decided before the stream commits. Streaming requests reject idempotency keys because a partially delivered stream cannot be replayed safely.
 - Deferred delivery is at-least-once. A worker paused past its lease can repeat an upstream call even though token fencing prevents it from overwriting the newer database result. Provider-side idempotency is not available for every adapter.
 - Budgets are admission guards, not hard financial caps. A provider can report more tokens or a higher cost than the reserved bound, and an individual crash between the provider call and the ledger commit can lose that spend.
-- When `SHG_METRICS_TOKEN` is unset, `/metrics` is unauthenticated. The Compose reference keeps it off nginx and binds the backend, Prometheus, and Grafana host ports to loopback; any other deployment must set the token or enforce a network policy.
+- A standalone development process leaves `/metrics` unauthenticated when `SHG_METRICS_TOKEN` is unset. The production profile and Compose reference require the token and keep `/metrics` off nginx; any other deployment must do the same.
 - Prompt-injection/content controls and per-user RBAC are out of scope; use a dedicated policy layer if required.
 - The dashboard stores the admin key in browser `sessionStorage` for the session; it is not a full SSO/RBAC console.
 - Local benchmark numbers reflect one machine and the mock fleet; they should not be extrapolated to provider throughput.
@@ -692,4 +710,4 @@ The historical v1.0.1 baseline used a single-process host server without rolling
 
 Apache License 2.0. See [LICENSE](LICENSE).
 
-Additional documentation: [architecture](docs/architecture.md), [API reference](docs/api.md), [request classes and hedging](docs/request-classes-and-hedging.md), [deferred queue](docs/deferred-queue.md), [Grafana](docs/grafana.md), [testing](docs/testing.md), [limitations](docs/limitations.md), [live provider smoke](docs/live-provider-smoke.md), [security policy](SECURITY.md), [contributing](CONTRIBUTING.md), and [changelog](CHANGELOG.md).
+Additional documentation: [production deployment](docs/production-deployment.md), [architecture](docs/architecture.md), [API reference](docs/api.md), [request classes and hedging](docs/request-classes-and-hedging.md), [deferred queue](docs/deferred-queue.md), [Grafana](docs/grafana.md), [testing](docs/testing.md), [limitations](docs/limitations.md), [live provider smoke](docs/live-provider-smoke.md), [v1.3.0 requirements audit](docs/v1.3.0-requirements-audit.md), [security policy](SECURITY.md), [contributing](CONTRIBUTING.md), and [changelog](CHANGELOG.md).

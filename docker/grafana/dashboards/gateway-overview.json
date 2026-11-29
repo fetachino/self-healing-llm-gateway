@@ -511,7 +511,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(shg_failover_total[5m]))",
+          "expr": "(sum(rate(shg_failover_total[5m])) or vector(0))",
           "legendFormat": "failovers/s",
           "instant": false,
           "range": true
@@ -522,7 +522,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(shg_retries_total[5m]))",
+          "expr": "(sum(rate(shg_retries_total[5m])) or vector(0))",
           "legendFormat": "retries/s",
           "instant": false,
           "range": true

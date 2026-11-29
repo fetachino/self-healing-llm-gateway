@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
+from collections.abc import Sequence
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -21,7 +22,10 @@ from app.metrics import render_metrics
 from app.models import (
     AuditLog,
     BreakerTransition,
+    BudgetHold,
+    FeatureBudget,
     Provider,
+    ProviderAttempt,
     QueueJob,
     RequestClass,
     RequestRecord,
@@ -42,7 +46,13 @@ from app.routing.classes import (
 from app.routing.engine import ADAPTERS
 from app.routing.health import evaluate
 from app.routing.registry import invalidate_provider_cache, load_deployments
-from app.schemas import ProviderUpdate, RequestClassUpdate
+from app.schemas import (
+    FeatureBudgetUpdate,
+    ProviderCreate,
+    ProviderUpdate,
+    RequestClassUpdate,
+    TenantUpdate,
+)
 from app.security import require_admin
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -71,14 +81,51 @@ def percentile(values: list[float], fraction: float) -> float:
 
 
 def _combined_cost(row: RequestRecord) -> float:
-    """Billable winner plus hedge cost; a cache hit has no upstream charge."""
+    """Billable winner, failed retry attempts and hedge; cache has no charge."""
     if row.cache_hit:
         return 0.0
-    return float(row.cost_usd or 0.0) + float(row.hedge_cost_usd or 0.0)
+    return float(row.cost_usd or 0.0) + float(row.retry_cost_usd or 0.0) + float(row.hedge_cost_usd or 0.0)
 
 
 def _combined_tokens(row: RequestRecord) -> int:
-    return int(row.total_tokens or 0) + int(row.hedge_total_tokens or 0)
+    return int(row.total_tokens or 0) + int(row.retry_total_tokens or 0) + int(row.hedge_total_tokens or 0)
+
+
+async def _retry_attempts_by_request(
+    session: AsyncSession, rows: Sequence[RequestRecord]
+) -> dict[str, list[ProviderAttempt]]:
+    """Return failed attempts that make up each row's retry charge.
+
+    The request column can name one provider, but a request may retry across
+    several. The attempt ledger is the authoritative per-provider attribution.
+    """
+    by_request = {row.id: row for row in rows if float(row.retry_cost_usd or 0.0) > 0}
+    if not by_request:
+        return {}
+    attempts = (
+        (
+            await session.execute(
+                select(ProviderAttempt).where(
+                    ProviderAttempt.request_id.in_(list(by_request)),
+                    ProviderAttempt.outcome == "error",
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    grouped: dict[str, list[ProviderAttempt]] = defaultdict(list)
+    for attempt in attempts:
+        row = by_request.get(attempt.request_id)
+        if row is None:
+            continue
+        # On a successful or cancelled request, a failed hedge leg is already
+        # carried in hedge_cost_usd. On a fully failed request every failed
+        # attempt is retry-billed.
+        if row.status != "error" and attempt.is_hedge:
+            continue
+        grouped[attempt.request_id].append(attempt)
+    return grouped
 
 
 def _latency_stats(values: list[float]) -> dict[str, float]:
@@ -119,6 +166,7 @@ async def overview(
         .all()
     )
     live = [row for row in rows if row.source == "live"]
+    retry_attempts = await _retry_attempts_by_request(session, live)
     seed = [row for row in rows if row.source == "seed"]
     successes = [row for row in live if row.status == "success"]
     failures = [row for row in live if row.status == "error"]
@@ -135,6 +183,14 @@ async def overview(
         providers[key]["errors"] += 1 if row.status == "error" else 0
         if not row.cache_hit:
             providers[key]["cost_usd"] += float(row.cost_usd or 0.0)
+            counted: set[str] = set()
+            for attempt in retry_attempts.get(row.id, []):
+                retry_key = attempt.provider
+                if retry_key != key and retry_key not in counted:
+                    providers[retry_key]["requests"] += 1
+                    counted.add(retry_key)
+                providers[retry_key]["cost_usd"] += float(attempt.cost_usd or 0.0)
+                providers[retry_key]["tokens"] += int(attempt.total_tokens or 0)
         providers[key]["tokens"] += int(row.total_tokens or 0)
         if row.hedge_provider:
             # A hedge is a second upstream call. Attribute its cost and tokens to
@@ -242,6 +298,307 @@ async def timeseries(
     return {"bucket_seconds": bucket_seconds, "series": series}
 
 
+def _start_of(period: str, now: datetime) -> datetime:
+    if period == "day":
+        return now.replace(hour=0, minute=0, second=0, microsecond=0)
+    return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+async def _scope_spend(
+    session: AsyncSession,
+    tenant_id: str,
+    *,
+    start: datetime,
+    feature: str | None,
+    scope: str,
+    period: str,
+    now: datetime,
+) -> tuple[float, float]:
+    spend_stmt = select(
+        func.coalesce(
+            func.sum(RequestRecord.cost_usd + RequestRecord.retry_cost_usd + RequestRecord.hedge_cost_usd),
+            0.0,
+        )
+    ).where(
+        RequestRecord.tenant_id == tenant_id,
+        RequestRecord.started_at >= start,
+        RequestRecord.cache_hit.is_(False),
+    )
+    if feature is not None:
+        spend_stmt = spend_stmt.where(RequestRecord.feature == feature)
+    spent = float((await session.execute(spend_stmt)).scalar_one() or 0.0)
+    hold_stmt = select(func.coalesce(func.sum(BudgetHold.amount_usd), 0.0)).where(
+        BudgetHold.tenant_id == tenant_id,
+        BudgetHold.scope == scope,
+        BudgetHold.period == period,
+        BudgetHold.window_start == start,
+        BudgetHold.expires_at > now,
+    )
+    if feature is not None:
+        hold_stmt = hold_stmt.where(BudgetHold.feature == feature)
+    reserved = float((await session.execute(hold_stmt)).scalar_one() or 0.0)
+    return round(spent, 6), round(reserved, 6)
+
+
+async def _budget_snapshot(session: AsyncSession, tenant: Tenant) -> dict[str, Any]:
+    now = utcnow()
+    result: dict[str, Any] = {}
+    for period, field in (("day", "daily_budget_usd"), ("month", "monthly_budget_usd")):
+        start = _start_of(period, now)
+        spent, reserved = await _scope_spend(
+            session,
+            tenant.id,
+            start=start,
+            feature=None,
+            scope="tenant",
+            period=period,
+            now=now,
+        )
+        result[period] = {
+            "limit_usd": getattr(tenant, field),
+            "spent_usd": spent,
+            "reserved_usd": reserved,
+            "available_usd": (
+                None
+                if getattr(tenant, field) is None
+                else round(max(0.0, getattr(tenant, field) - spent - reserved), 6)
+            ),
+            "window_start": start.isoformat(),
+        }
+    return result
+
+
+@router.get("/tenants")
+async def tenants(session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
+    rows = (await session.execute(select(Tenant).order_by(Tenant.name))).scalars().all()
+    return {
+        "tenants": [
+            {
+                "id": row.id,
+                "name": row.name,
+                "is_active": row.is_active,
+                "rate_limit_rpm": row.rate_limit_rpm,
+                "cache_enabled": row.cache_enabled,
+                "budgets": await _budget_snapshot(session, row),
+            }
+            for row in rows
+        ],
+        "generated_at": utcnow().isoformat(),
+    }
+
+
+@router.patch("/tenants/{tenant_id}")
+async def update_tenant(
+    tenant_id: str,
+    payload: TenantUpdate,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    tenant = (await session.execute(select(Tenant).where(Tenant.id == tenant_id))).scalar_one_or_none()
+    if tenant is None:
+        raise NotFoundError("Tenant not found")
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        raise InvalidRequestError("No tenant fields supplied")
+    if any(
+        key in changes and changes[key] is None for key in ("is_active", "rate_limit_rpm", "cache_enabled")
+    ):
+        raise InvalidRequestError("is_active, rate_limit_rpm and cache_enabled cannot be null")
+    for key, value in changes.items():
+        setattr(tenant, key, value)
+    tenant.updated_at = utcnow()
+    await _audit(
+        session,
+        "tenant.update",
+        tenant_id,
+        {"fields": sorted(changes), "name": tenant.name},
+    )
+    return {
+        "id": tenant.id,
+        "name": tenant.name,
+        "is_active": tenant.is_active,
+        "rate_limit_rpm": tenant.rate_limit_rpm,
+        "daily_budget_usd": tenant.daily_budget_usd,
+        "monthly_budget_usd": tenant.monthly_budget_usd,
+        "cache_enabled": tenant.cache_enabled,
+        "budgets": await _budget_snapshot(session, tenant),
+    }
+
+
+@router.get("/tenants/{tenant_id}/budgets")
+async def tenant_budgets(
+    tenant_id: str,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    tenant = (await session.execute(select(Tenant).where(Tenant.id == tenant_id))).scalar_one_or_none()
+    if tenant is None:
+        raise NotFoundError("Tenant not found")
+    now = utcnow()
+    features = []
+    feature_rows = (
+        (
+            await session.execute(
+                select(FeatureBudget)
+                .where(FeatureBudget.tenant_id == tenant_id)
+                .order_by(FeatureBudget.feature)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for row in feature_rows:
+        periods: dict[str, Any] = {}
+        for period, field in (("day", "daily_budget_usd"), ("month", "monthly_budget_usd")):
+            start = _start_of(period, now)
+            spent, reserved = await _scope_spend(
+                session,
+                tenant_id,
+                start=start,
+                feature=row.feature,
+                scope="feature",
+                period=period,
+                now=now,
+            )
+            periods[period] = {
+                "limit_usd": getattr(row, field),
+                "spent_usd": spent,
+                "reserved_usd": reserved,
+                "available_usd": (
+                    None
+                    if getattr(row, field) is None
+                    else round(max(0.0, getattr(row, field) - spent - reserved), 6)
+                ),
+                "window_start": start.isoformat(),
+            }
+        features.append({"feature": row.feature, "budgets": periods})
+    return {
+        "tenant_id": tenant.id,
+        "tenant": tenant.name,
+        "budgets": await _budget_snapshot(session, tenant),
+        "features": features,
+        "generated_at": now.isoformat(),
+    }
+
+
+@router.put("/tenants/{tenant_id}/features/{feature}")
+async def set_feature_budget(
+    tenant_id: str,
+    feature: str,
+    payload: FeatureBudgetUpdate,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    tenant = (await session.execute(select(Tenant).where(Tenant.id == tenant_id))).scalar_one_or_none()
+    if tenant is None:
+        raise NotFoundError("Tenant not found")
+    if not feature or len(feature) > 80:
+        raise InvalidRequestError("Feature name must be between 1 and 80 characters")
+    row = (
+        await session.execute(
+            select(FeatureBudget).where(
+                FeatureBudget.tenant_id == tenant_id,
+                FeatureBudget.feature == feature,
+            )
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        row = FeatureBudget(tenant_id=tenant_id, feature=feature)
+        session.add(row)
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        raise InvalidRequestError("No feature budget fields supplied")
+    for key, value in changes.items():
+        setattr(row, key, value)
+    row.updated_at = utcnow()
+    await _audit(
+        session,
+        "feature_budget.upsert",
+        f"{tenant_id}:{feature}",
+        {"fields": sorted(changes)},
+    )
+    return await tenant_budgets(tenant_id, session)
+
+
+@router.delete("/tenants/{tenant_id}/features/{feature}")
+async def delete_feature_budget(
+    tenant_id: str,
+    feature: str,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    row = (
+        await session.execute(
+            select(FeatureBudget).where(
+                FeatureBudget.tenant_id == tenant_id,
+                FeatureBudget.feature == feature,
+            )
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        raise NotFoundError("Feature budget not found")
+    await session.delete(row)
+    await _audit(session, "feature_budget.delete", f"{tenant_id}:{feature}", {})
+    return {"deleted": True, "tenant_id": tenant_id, "feature": feature}
+
+
+@router.get("/attempts")
+async def attempts(
+    window_minutes: int = Query(default=60, ge=1, le=MAX_WINDOW_MINUTES),
+    tenant_id: str | None = Query(default=None),
+    feature: str | None = Query(default=None),
+    provider: str | None = Query(default=None),
+    outcome: str | None = Query(default=None),
+    limit: int = Query(default=200, ge=1, le=2000),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    since = utcnow() - timedelta(minutes=window_minutes)
+    stmt = select(ProviderAttempt).where(ProviderAttempt.created_at >= since)
+    if tenant_id:
+        stmt = stmt.where(ProviderAttempt.tenant_id == tenant_id)
+    if feature:
+        stmt = stmt.where(ProviderAttempt.feature == feature)
+    if provider:
+        stmt = stmt.where(ProviderAttempt.provider == provider)
+    if outcome:
+        stmt = stmt.where(ProviderAttempt.outcome == outcome)
+    rows = (
+        (await session.execute(stmt.order_by(ProviderAttempt.created_at.desc()).limit(limit))).scalars().all()
+    )
+    return {
+        "window_minutes": window_minutes,
+        "attempts": [
+            {
+                "id": row.id,
+                "request_id": row.request_id,
+                "tenant_id": row.tenant_id,
+                "feature": row.feature,
+                "request_class": row.request_class,
+                "provider": row.provider,
+                "model": row.model,
+                "attempt": row.attempt_number,
+                "is_hedge": row.is_hedge,
+                "outcome": row.outcome,
+                "error_class": row.error_class,
+                "latency_ms": row.latency_ms,
+                "tokens": {
+                    "input": row.input_tokens,
+                    "output": row.output_tokens,
+                    "cached_input": row.cached_input_tokens,
+                    "total": row.total_tokens,
+                    "estimated": row.usage_estimated,
+                },
+                "cost": {
+                    "usd": row.cost_usd,
+                    "source": row.cost_source,
+                    "pricing_version": row.pricing_version,
+                    "provider_reported_usd": row.provider_reported_cost_usd,
+                    "gateway_estimated_usd": row.gateway_estimated_cost_usd,
+                },
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in rows
+        ],
+        "generated_at": utcnow().isoformat(),
+    }
+
+
 @router.get("/providers")
 async def providers(
     session: AsyncSession = Depends(get_session),
@@ -325,6 +682,35 @@ async def delete_request_class(name: str, session: AsyncSession = Depends(get_se
     invalidate_class_cache()
     await _audit(session, "request_class.delete", class_name)
     return {"deleted": True, "name": class_name}
+
+
+@router.post("/providers", status_code=201)
+async def create_provider(
+    payload: ProviderCreate,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    """Register a deployment without requiring demo seeding.
+
+    Credentials never cross this API: api_key_env names the environment
+    variable the process reads, and the response only reports that name.
+    """
+    name = payload.name.strip()
+    if not name or not all(character.isalnum() or character in "._:-" for character in name):
+        raise InvalidRequestError("Provider names accept letters, digits, dot, underscore, colon and hyphen")
+    if payload.kind == "litellm" and not payload.api_key_env:
+        raise InvalidRequestError("api_key_env is required for litellm providers")
+    existing = (await session.execute(select(Provider).where(Provider.name == name))).scalar_one_or_none()
+    if existing is not None:
+        raise InvalidRequestError(f"Provider {name!r} already exists", code="provider_exists")
+    row = Provider(**payload.model_dump() | {"name": name})
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    invalidate_provider_cache()
+    await _audit(session, "provider.create", name, {"kind": row.kind, "enabled": row.enabled})
+    provider = Deployment.from_row(row).to_public_dict()
+    provider["enabled"] = bool(row.enabled)
+    return {"provider": provider}
 
 
 @router.patch("/providers/{provider_name}")
@@ -530,6 +916,10 @@ async def requests_list(
                 "latency_ms": row.latency_ms,
                 "total_tokens": row.total_tokens,
                 "cost_usd": round(float(row.cost_usd or 0.0), 6),
+                "billable_cost_usd": round(_combined_cost(row), 8),
+                "billable_tokens": 0 if row.cache_hit else _combined_tokens(row),
+                "retry_cost_usd": round(float(row.retry_cost_usd or 0.0), 8),
+                "pricing_version": row.pricing_version,
                 "cost_source": row.cost_source,
                 "routing_outcome": row.routing_outcome,
                 "cache_hit": row.cache_hit,
@@ -559,6 +949,24 @@ async def request_detail(request_id: str, session: AsyncSession = Depends(get_se
         .scalars()
         .all()
     )
+    attempts = (
+        (
+            await session.execute(
+                select(ProviderAttempt)
+                .where(ProviderAttempt.request_id == request_id)
+                .order_by(ProviderAttempt.attempt_number, ProviderAttempt.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    retry_providers = sorted(
+        {
+            attempt.provider
+            for attempt in attempts
+            if attempt.outcome == "error" and (row.status == "error" or not attempt.is_hedge)
+        }
+    )
     return {
         "request": {
             "id": row.id,
@@ -580,6 +988,14 @@ async def request_detail(request_id: str, session: AsyncSession = Depends(get_se
             "usage_estimated": row.usage_estimated,
             "cost_usd": row.cost_usd,
             "cost_source": row.cost_source,
+            "pricing_version": row.pricing_version,
+            "cached_input_tokens": row.cached_input_tokens,
+            "retry_cost_usd": row.retry_cost_usd,
+            "retry_provider": row.retry_provider,
+            "retry_input_tokens": row.retry_input_tokens,
+            "retry_output_tokens": row.retry_output_tokens,
+            "retry_total_tokens": row.retry_total_tokens,
+            "budget_reserved_usd": row.budget_reserved_usd,
             "billable_cost_usd": round(_combined_cost(row), 8),
             "billable_tokens": 0 if row.cache_hit else _combined_tokens(row),
             "hedge_provider": row.hedge_provider,
@@ -602,6 +1018,41 @@ async def request_detail(request_id: str, session: AsyncSession = Depends(get_se
             "request_preview": redact(row.request_preview or ""),
             "response_preview": redact(row.response_preview or ""),
             "request_hash": row.request_hash,
+            "retry": {
+                "provider": row.retry_provider,
+                "providers": retry_providers,
+                "cost_usd": round(float(row.retry_cost_usd or 0.0), 8),
+                "tokens": int(row.retry_total_tokens or 0),
+            }
+            if row.retry_cost_usd or row.retry_provider or retry_providers
+            else None,
+            "attempt_ledger": [
+                {
+                    "id": attempt.id,
+                    "attempt": attempt.attempt_number,
+                    "provider": attempt.provider,
+                    "model": attempt.model,
+                    "outcome": attempt.outcome,
+                    "is_hedge": attempt.is_hedge,
+                    "error_class": attempt.error_class,
+                    "latency_ms": attempt.latency_ms,
+                    "tokens": {
+                        "input": attempt.input_tokens,
+                        "output": attempt.output_tokens,
+                        "cached_input": attempt.cached_input_tokens,
+                        "total": attempt.total_tokens,
+                        "estimated": attempt.usage_estimated,
+                    },
+                    "cost": {
+                        "usd": attempt.cost_usd,
+                        "source": attempt.cost_source,
+                        "pricing_version": attempt.pricing_version,
+                        "provider_reported_usd": attempt.provider_reported_cost_usd,
+                        "gateway_estimated_usd": attempt.gateway_estimated_cost_usd,
+                    },
+                }
+                for attempt in attempts
+            ],
         },
         "events": [
             {
@@ -694,6 +1145,7 @@ async def costs(
     if model:
         stmt = stmt.where(RequestRecord.public_model == model)
     rows = (await session.execute(stmt.order_by(RequestRecord.started_at.desc()))).scalars().all()
+    retry_attempts = await _retry_attempts_by_request(session, rows)
     tenant_names = {row.id: row.name for row in (await session.execute(select(Tenant.id, Tenant.name))).all()}
 
     def bucket() -> dict[str, Any]:
@@ -708,11 +1160,13 @@ async def costs(
     for row in rows:
         cost = float(row.cost_usd or 0.0)
         hedge_cost = float(row.hedge_cost_usd or 0.0)
+        retry_cost = float(row.retry_cost_usd or 0.0)
         hedge_tokens = int(row.hedge_total_tokens or 0)
+        retry_tokens = int(row.retry_total_tokens or 0)
         values = {
             "requests": 1,
-            "tokens": int(row.total_tokens or 0) + hedge_tokens,
-            "cost_usd": 0.0 if row.cache_hit else cost + hedge_cost,
+            "tokens": int(row.total_tokens or 0) + hedge_tokens + retry_tokens,
+            "cost_usd": 0.0 if row.cache_hit else cost + hedge_cost + retry_cost,
             "cache_savings_usd": cost if row.cache_hit else 0.0,
             "errors": 1 if row.status == "error" else 0,
         }
@@ -742,9 +1196,20 @@ async def costs(
             if not row.cache_hit:
                 by_provider[hedge_provider]["cost_usd"] += hedge_cost
         if not row.cache_hit:
+            counted: set[str] = set()
+            for attempt in retry_attempts.get(row.id, []):
+                retry_provider = attempt.provider
+                if retry_provider != provider_name and retry_provider not in counted:
+                    by_provider[retry_provider]["requests"] += 1
+                    counted.add(retry_provider)
+                by_provider[retry_provider]["tokens"] += int(attempt.total_tokens or 0)
+                by_provider[retry_provider]["cost_usd"] += float(attempt.cost_usd or 0.0)
+        if not row.cache_hit:
             by_source[row.cost_source] += cost
             if hedge_cost:
                 by_source[row.hedge_cost_source or "unavailable"] += hedge_cost
+            if retry_cost:
+                by_source["gateway_estimate"] += retry_cost
     billable = [row for row in rows if not row.cache_hit]
 
     def grouped(data: dict[str, dict[str, Any]], key: str) -> list[dict[str, Any]]:

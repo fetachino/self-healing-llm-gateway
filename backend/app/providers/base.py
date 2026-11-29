@@ -122,6 +122,7 @@ class Usage:
     total_tokens: int = 0
     estimated: bool = True
     provider_cost_usd: float | None = None
+    cached_input_tokens: int = 0
 
 
 @dataclass(slots=True)

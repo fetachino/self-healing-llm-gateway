@@ -115,18 +115,22 @@ class BudgetExceeded(GatewayError):
         limit_usd: float,
         spent_usd: float,
         reserved_usd: float = 0.0,
+        feature: str | None = None,
     ) -> None:
+        details = {
+            "scope": scope,
+            "limit_usd": limit_usd,
+            "spent_usd": round(spent_usd, 6),
+            "reserved_usd": round(reserved_usd, 6),
+        }
+        if feature is not None:
+            details["feature"] = feature
         super().__init__(
             message,
             code="budget_exceeded",
             status_code=402,
             error_class=ErrorClass.BAD_REQUEST,
-            details={
-                "scope": scope,
-                "limit_usd": limit_usd,
-                "spent_usd": round(spent_usd, 6),
-                "reserved_usd": round(reserved_usd, 6),
-            },
+            details=details,
         )
 
 

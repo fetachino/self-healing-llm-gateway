@@ -57,6 +57,22 @@ class Tenant(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
+class FeatureBudget(Base):
+    """Optional per-tenant feature limits layered on top of the tenant budget."""
+
+    __tablename__ = "feature_budgets"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True)
+    feature: Mapped[str] = mapped_column(String(80))
+    daily_budget_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
+    monthly_budget_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    __table_args__ = (UniqueConstraint("tenant_id", "feature", name="uq_feature_budgets_tenant_feature"),)
+
+
 class ApiKey(Base):
     __tablename__ = "api_keys"
 
@@ -131,6 +147,16 @@ class RequestRecord(Base):
     usage_estimated: Mapped[bool] = mapped_column(Boolean, default=False)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
     cost_source: Mapped[str] = mapped_column(String(24), default="unavailable")
+    # Cost of every non-winning, non-hedged upstream attempt. cost_usd stays
+    # the winning call so existing dashboards can still label it precisely.
+    retry_cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    retry_provider: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    retry_input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    retry_output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    retry_total_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cached_input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    pricing_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    budget_reserved_usd: Mapped[float] = mapped_column(Float, default=0.0)
     hedge_provider: Mapped[str | None] = mapped_column(String(80), nullable=True)
     hedge_outcome: Mapped[str | None] = mapped_column(String(24), nullable=True)
     hedge_latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -163,6 +189,47 @@ class RequestRecord(Base):
     )
 
 
+class ProviderAttempt(Base):
+    """Immutable per-upstream-call accounting evidence for one client request.
+
+    A request can call several providers because of retries or hedging. Keeping
+    one row per call makes failed, cancelled and over-budget exposure auditable
+    instead of collapsing it into the winning request row.
+    """
+
+    __tablename__ = "provider_attempts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    request_id: Mapped[str] = mapped_column(ForeignKey("requests.id", ondelete="CASCADE"), index=True)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True)
+    feature: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    request_class: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    provider: Mapped[str] = mapped_column(String(80), index=True)
+    model: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    attempt_number: Mapped[int] = mapped_column(Integer)
+    is_hedge: Mapped[bool] = mapped_column(Boolean, default=False)
+    outcome: Mapped[str] = mapped_column(String(24))
+    error_class: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cached_input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    total_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    usage_estimated: Mapped[bool] = mapped_column(Boolean, default=False)
+    provider_reported_cost_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
+    gateway_estimated_cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    cost_source: Mapped[str] = mapped_column(String(24), default="unavailable")
+    pricing_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+    __table_args__ = (
+        Index("ix_provider_attempts_request_attempt", "request_id", "attempt_number"),
+        Index("ix_provider_attempts_tenant_created", "tenant_id", "created_at"),
+        Index("ix_provider_attempts_provider_created", "provider", "created_at"),
+    )
+
+
 class BudgetHold(Base):
     """A short-lived, durable reservation for a request whose final cost is unknown."""
 
@@ -170,13 +237,18 @@ class BudgetHold(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True)
+    scope: Mapped[str] = mapped_column(String(16), default="tenant")
+    feature: Mapped[str | None] = mapped_column(String(80), nullable=True)
     period: Mapped[str] = mapped_column(String(8))
     window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     amount_usd: Mapped[float] = mapped_column(Float)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
-    __table_args__ = (Index("ix_budget_holds_tenant_period", "tenant_id", "period", "window_start"),)
+    __table_args__ = (
+        Index("ix_budget_holds_tenant_period", "tenant_id", "period", "window_start"),
+        Index("ix_budget_holds_tenant_feature_period", "tenant_id", "feature", "period", "window_start"),
+    )
 
 
 class RoutingEvent(Base):

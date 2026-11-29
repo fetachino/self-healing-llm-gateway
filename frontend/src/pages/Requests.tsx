@@ -103,7 +103,7 @@ export function RequestsPage() {
                     <td className="small muted">{item.routing_outcome}{item.failover_count ? <span className="warn"> · {item.failover_count} failover</span> : null}</td>
                     <td className="num">{fmtMs(item.latency_ms)}</td>
                     <td className="num">{item.total_tokens?.toLocaleString() ?? "—"}</td>
-                    <td className="num">{fmtUsd(item.cost_usd, 6)}</td>
+                    <td className="num">{fmtUsd(item.billable_cost_usd ?? item.cost_usd, 6)}</td>
                     <td><Badge tone={item.source === "seed" ? "muted" : "accent"}>{item.source}</Badge></td>
                     <td className="mono faint">{fmtTime(item.started_at)}</td>
                   </tr>

@@ -102,12 +102,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      SHG_ADMIN_API_KEY: ci-admin-key
-      SHG_CHAOS_API_KEY: ci-chaos-key
-      SHG_BOOTSTRAP_API_KEY: shg_live_00000000_ci-bootstrap-secret
+      # Container smoke runs the demo profile; production fail-fast is covered
+      # by tests/unit/test_config.py and the manual deployment verification.
+      SHG_ENVIRONMENT: development
+      SHG_ADMIN_API_KEY: ci-admin-key-not-a-production-secret
+      SHG_CHAOS_API_KEY: ci-chaos-key-not-a-production-secret
+      SHG_BOOTSTRAP_API_KEY: shg_live_00000000_ci-bootstrap-secret-0123456789
       POSTGRES_PASSWORD: ci-postgres-password
       GRAFANA_ADMIN_PASSWORD: ci-grafana-password
-      SHG_METRICS_TOKEN: ci-metrics-token
+      SHG_METRICS_TOKEN: ci-metrics-token-not-a-production-secret
       SHG_SEED_DEMO_DATA: "true"
     steps:
       - uses: actions/checkout@v5
@@ -124,7 +127,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/dashboard/)" = "200"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/metrics)" = "404"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/metrics)" = "401"
-          curl -fsS http://localhost:8000/metrics -H "Authorization: Bearer ci-metrics-token" | grep -q "shg_requests_total"
+          curl -fsS http://localhost:8000/metrics -H "Authorization: Bearer $SHG_METRICS_TOKEN" | grep -q "shg_requests_total"
           curl -fsS http://localhost:3001/api/health | grep -q "ok"
           python - <<'PY'
           import json, time, urllib.request

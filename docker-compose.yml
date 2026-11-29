@@ -1,20 +1,34 @@
 name: self-healing-llm-gateway
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-hardening: &default-hardening
+  security_opt:
+    - no-new-privileges:true
+  logging: *default-logging
+
 services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: gateway
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gateway}
-      POSTGRES_DB: gateway
+      POSTGRES_USER: ${POSTGRES_USER:-gateway}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set a strong POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-gateway}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U gateway -d gateway"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 12
     restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1.0
+    <<: *default-hardening
 
   redis:
     image: redis:7-alpine
@@ -27,14 +41,17 @@ services:
       timeout: 3s
       retries: 12
     restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    <<: *default-hardening
 
   backend:
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
     environment:
-      SHG_ENVIRONMENT: production
-      SHG_DATABASE_URL: postgresql+asyncpg://gateway:${POSTGRES_PASSWORD:-gateway}@postgres:5432/gateway
+      SHG_ENVIRONMENT: ${SHG_ENVIRONMENT:-production}
+      SHG_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-gateway}:${POSTGRES_PASSWORD:?set a strong POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-gateway}
       SHG_REDIS_URL: redis://redis:6379/0
       SHG_ADMIN_API_KEY: ${SHG_ADMIN_API_KEY:?set SHG_ADMIN_API_KEY in .env}
       SHG_CHAOS_ENABLED: ${SHG_CHAOS_ENABLED:-false}
@@ -44,8 +61,10 @@ services:
       SHG_SEED_DEMO_DATA: ${SHG_SEED_DEMO_DATA:-false}
       SHG_LOG_JSON: "true"
       SHG_LOG_LEVEL: INFO
+      SHG_WEB_WORKERS: ${SHG_WEB_WORKERS:-1}
       SHG_TRUST_PROXY_HEADERS: "true"
-      SHG_METRICS_TOKEN: ${SHG_METRICS_TOKEN:-}
+      SHG_METRICS_TOKEN: ${SHG_METRICS_TOKEN:?set SHG_METRICS_TOKEN in .env}
+      SHG_CORS_ORIGINS: ${SHG_CORS_ORIGINS:-http://localhost:3000}
       SHG_BUDGET_HOLD_SECONDS: ${SHG_BUDGET_HOLD_SECONDS:-600}
       SHG_BREAKER_ERROR_RATE_THRESHOLD: ${SHG_BREAKER_ERROR_RATE_THRESHOLD:-0.5}
       SHG_BREAKER_P95_LATENCY_MS: ${SHG_BREAKER_P95_LATENCY_MS:-0}
@@ -77,6 +96,10 @@ services:
       start_period: 30s
       retries: 12
     restart: unless-stopped
+    stop_grace_period: 40s
+    mem_limit: 1g
+    cpus: 1.0
+    <<: *default-hardening
 
   frontend:
     build:
@@ -88,11 +111,14 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
+    mem_limit: 128m
+    cpus: 0.25
+    <<: *default-hardening
 
   prometheus:
     image: prom/prometheus:v2.55.1
     environment:
-      SHG_METRICS_TOKEN: ${SHG_METRICS_TOKEN:-}
+      SHG_METRICS_TOKEN: ${SHG_METRICS_TOKEN:?set SHG_METRICS_TOKEN in .env}
     entrypoint: ["/bin/sh", "/etc/prometheus/entrypoint.sh"]
     command:
       - --storage.tsdb.path=/prometheus
@@ -107,16 +133,21 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+    <<: *default-hardening
 
   grafana:
     image: grafana/grafana:11.3.0
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "false"
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gateway}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set a strong POSTGRES_PASSWORD in .env}
+    entrypoint: ["/bin/sh", "/etc/grafana/entrypoint.sh"]
     volumes:
+      - ./docker/grafana/entrypoint.sh:/etc/grafana/entrypoint.sh:ro
       - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafanadata:/var/lib/grafana
@@ -125,6 +156,9 @@ services:
     depends_on:
       - prometheus
     restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    <<: *default-hardening
 
 volumes:
   pgdata:

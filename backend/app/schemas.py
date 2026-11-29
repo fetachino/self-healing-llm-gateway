@@ -182,6 +182,28 @@ class ModelList(BaseModel):
     data: list[ModelCard]
 
 
+class ProviderCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=80)
+    kind: Literal["mock", "litellm"] = "litellm"
+    public_model: str = Field(min_length=1, max_length=120)
+    model: str = Field(min_length=1, max_length=160)
+    litellm_model: str | None = Field(default=None, max_length=160)
+    api_base: str | None = Field(default=None, max_length=300)
+    api_key_env: str | None = Field(default=None, max_length=120)
+    priority: int = Field(default=100, ge=0, le=10000)
+    weight: float = Field(default=1.0, gt=0, le=1000)
+    enabled: bool = False
+    timeout_seconds: float | None = Field(default=None, gt=0, le=300)
+    input_price_per_mtok: float = Field(default=0.0, ge=0)
+    output_price_per_mtok: float = Field(default=0.0, ge=0)
+    context_window: int = Field(default=32768, gt=0)
+    supports_streaming: bool = True
+    supports_tools: bool = False
+    base_latency_ms: int = Field(default=40, ge=0)
+
+
 class ProviderUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -208,3 +230,20 @@ class RequestClassUpdate(BaseModel):
     enabled: bool = True
     hedge_enabled: bool = False
     hedge_delay_ms: int = Field(default=250, ge=10, le=10000)
+
+
+class TenantUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    is_active: bool | None = None
+    rate_limit_rpm: int | None = Field(default=None, ge=1, le=100000)
+    daily_budget_usd: float | None = Field(default=None, ge=0, le=1000000)
+    monthly_budget_usd: float | None = Field(default=None, ge=0, le=1000000)
+    cache_enabled: bool | None = None
+
+
+class FeatureBudgetUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    daily_budget_usd: float | None = Field(default=None, ge=0, le=1000000)
+    monthly_budget_usd: float | None = Field(default=None, ge=0, le=1000000)

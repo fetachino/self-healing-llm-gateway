@@ -10,7 +10,8 @@ The repository has two kinds of provider evidence:
    with a credential committed to the repository.
 
 A mocked test is never reported as a live pass. If no credential is available,
-the only honest outcome is **SKIPPED**.
+the only honest outcome is **BLOCKED/NOT RUN**; the script's machine status for
+that case is `SKIPPED`.
 
 ## Prerequisites
 
@@ -88,10 +89,14 @@ the workflow.
 ## This release
 
 No provider credential was available in this environment, so the recorded
-outcome is **SKIPPED**:
+outcome is **BLOCKED/NOT RUN** (script status `SKIPPED`):
 
 ```text
 skipped: no OPENAI_API_KEY, ANTHROPIC_API_KEY or GEMINI_API_KEY is set
 ```
 
-No live model name, token count or cost is claimed.
+No live model name, token count, latency or cost is claimed. The three provider
+configurations and mocked adapter tests are not a live pass. To unblock, add the
+credential to the backend environment and repository secrets, then run the
+manual workflow; it starts PostgreSQL/Redis/backend, registers and enables one
+provider, waits for `/readyz`, and makes one bounded real call.
