@@ -1,6 +1,6 @@
 {
   "dashboardUid": "shg-overview",
-  "generatedAt": "2026-11-29T07:58:07.140Z",
+  "generatedAt": "2026-11-29T22:04:21.164Z",
   "panels": [
     {
       "id": 1,
@@ -13,9 +13,9 @@
           "ref": "A",
           "error": null,
           "status": 200,
-          "points": 216,
+          "points": 6,
           "series": 1,
-          "nonNull": 216
+          "nonNull": 6
         }
       ]
     },
@@ -30,9 +30,9 @@
           "ref": "A",
           "error": null,
           "status": 200,
-          "points": 216,
+          "points": 6,
           "series": 1,
-          "nonNull": 216
+          "nonNull": 6
         }
       ]
     },
@@ -47,9 +47,9 @@
           "ref": "A",
           "error": null,
           "status": 200,
-          "points": 216,
+          "points": 6,
           "series": 1,
-          "nonNull": 55
+          "nonNull": 4
         }
       ]
     },
@@ -64,9 +64,9 @@
           "ref": "A",
           "error": null,
           "status": 200,
-          "points": 301,
+          "points": 7,
           "series": 1,
-          "nonNull": 301
+          "nonNull": 7
         }
       ]
     },
@@ -81,9 +81,9 @@
           "ref": "A",
           "error": null,
           "status": 200,
-          "points": 157,
+          "points": 4,
           "series": 1,
-          "nonNull": 157
+          "nonNull": 4
         }
       ]
     },
@@ -98,25 +98,25 @@
           "ref": "A",
           "error": null,
           "status": 200,
-          "points": 216,
+          "points": 6,
           "series": 1,
-          "nonNull": 55
+          "nonNull": 4
         },
         {
           "ref": "B",
           "error": null,
           "status": 200,
-          "points": 216,
+          "points": 6,
           "series": 1,
-          "nonNull": 55
+          "nonNull": 4
         },
         {
           "ref": "C",
           "error": null,
           "status": 200,
-          "points": 216,
+          "points": 6,
           "series": 1,
-          "nonNull": 55
+          "nonNull": 4
         }
       ]
     },
@@ -131,9 +131,9 @@
           "ref": "A",
           "error": null,
           "status": 200,
-          "points": 160,
+          "points": 4,
           "series": 1,
-          "nonNull": 160
+          "nonNull": 4
         }
       ]
     },
@@ -148,17 +148,17 @@
           "ref": "A",
           "error": null,
           "status": 200,
-          "points": 178,
+          "points": 61,
           "series": 1,
-          "nonNull": 178
+          "nonNull": 61
         },
         {
           "ref": "B",
           "error": null,
           "status": 200,
-          "points": 178,
+          "points": 61,
           "series": 1,
-          "nonNull": 178
+          "nonNull": 61
         }
       ]
     },
@@ -173,9 +173,9 @@
           "ref": "A",
           "error": null,
           "status": 200,
-          "points": 186,
+          "points": 5,
           "series": 1,
-          "nonNull": 186
+          "nonNull": 5
         }
       ]
     },
@@ -190,9 +190,9 @@
           "ref": "A",
           "error": null,
           "status": 200,
-          "points": 301,
+          "points": 7,
           "series": 1,
-          "nonNull": 301
+          "nonNull": 7
         }
       ]
     },
@@ -207,9 +207,9 @@
           "ref": "A",
           "error": null,
           "status": 200,
-          "points": 216,
+          "points": 6,
           "series": 1,
-          "nonNull": 216
+          "nonNull": 6
         }
       ]
     },
@@ -224,9 +224,9 @@
           "ref": "A",
           "error": null,
           "status": 200,
-          "points": 216,
+          "points": 6,
           "series": 1,
-          "nonNull": 216
+          "nonNull": 6
         }
       ]
     },
@@ -241,9 +241,9 @@
           "ref": "A",
           "error": null,
           "status": 200,
-          "points": 9,
+          "points": 2,
           "series": 2,
-          "nonNull": 9
+          "nonNull": 2
         }
       ]
     },
@@ -258,9 +258,9 @@
           "ref": "A",
           "error": null,
           "status": 200,
-          "points": 70,
+          "points": 2,
           "series": 2,
-          "nonNull": 70
+          "nonNull": 2
         }
       ]
     }

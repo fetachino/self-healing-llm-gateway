@@ -40,10 +40,20 @@ async def _prepare_database() -> None:
     if settings.environment == "test" or settings.database_url.startswith("sqlite"):
         await create_all()
         return
+    required = ("providers", "requests", "provider_attempts", "feature_budgets", "budget_holds")
     async with get_engine().connect() as conn:
-        exists = await conn.scalar(text("SELECT to_regclass('providers')"))
-    if exists is None:
-        log.error("database schema is missing; run `alembic upgrade head` before starting the gateway")
+        present = [
+            table
+            for table in required
+            if await conn.scalar(text("SELECT to_regclass(CAST(:name AS text))"), {"name": table}) is not None
+        ]
+    if len(present) != len(required):
+        message = (
+            "database schema is missing or out of date; run `alembic upgrade head` "
+            "before starting the gateway"
+        )
+        log.error(message)
+        raise RuntimeError(message)
 
 
 @asynccontextmanager

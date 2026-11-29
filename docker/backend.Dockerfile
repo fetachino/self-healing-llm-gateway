@@ -26,6 +26,7 @@ RUN addgroup --system --gid 10001 gateway \
 USER gateway
 
 EXPOSE 8000
+STOPSIGNAL SIGTERM
 HEALTHCHECK --interval=15s --timeout=3s --start-period=25s --retries=5 \
   CMD python -c "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2).status == 200 else 1)"
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --no-server-header --timeout-keep-alive 5 --timeout-graceful-shutdown 30 --limit-concurrency 1000 --backlog 2048 --workers \"${SHG_WEB_WORKERS:-1}\""]

@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 DEFAULT_ADMIN_KEY = "dev-admin-key-change-me"
 
@@ -20,7 +21,7 @@ class Settings(BaseSettings):
 
     # --- identity -------------------------------------------------------
     app_name: str = "Self-Healing LLM Gateway"
-    version: str = "1.2.0"
+    version: str = "1.3.0"
     environment: Literal["development", "test", "production"] = "development"
     log_level: str = "INFO"
     log_json: bool = True
@@ -32,7 +33,7 @@ class Settings(BaseSettings):
 
     # --- security -------------------------------------------------------
     admin_api_key: SecretStr = SecretStr(DEFAULT_ADMIN_KEY)
-    cors_origins: list[str] = Field(
+    cors_origins: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["http://localhost:5173", "http://localhost:8080"]
     )
     max_request_bytes: int = 256 * 1024
@@ -127,6 +128,15 @@ class Settings(BaseSettings):
             return None
         return value
 
+    @field_validator("bootstrap_api_key", mode="before")
+    @classmethod
+    def _empty_bootstrap_key_is_none(cls, value: object) -> object:
+        # Compose forwards an unset optional bootstrap key as an empty string.
+        # Treat that exactly like an omitted key instead of a too-short secret.
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
@@ -136,11 +146,65 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _guard_production(self) -> Settings:
-        if self.environment == "production":
-            if self.admin_api_key.get_secret_value() == DEFAULT_ADMIN_KEY:
-                raise ValueError("SHG_ADMIN_API_KEY must be set to a unique value in production")
-            if self.chaos_enabled and self.chaos_api_key is None:
-                raise ValueError("SHG_CHAOS_API_KEY is required when chaos is enabled")
+        if self.environment != "production":
+            return self
+        admin_key = self.admin_api_key.get_secret_value()
+        if admin_key == DEFAULT_ADMIN_KEY:
+            raise ValueError("SHG_ADMIN_API_KEY must be set to a unique value in production")
+        if len(admin_key) < 16 or admin_key.upper().startswith(("CHANGE_ME", "REPLACE_")):
+            raise ValueError(
+                "SHG_ADMIN_API_KEY must be a unique non-placeholder value of at least 16 characters"
+            )
+        metrics_token = self.metrics_token.get_secret_value() if self.metrics_token else ""
+        if len(metrics_token) < 16 or metrics_token.upper().startswith(("CHANGE_ME", "REPLACE_")):
+            raise ValueError(
+                "SHG_METRICS_TOKEN must be a unique non-placeholder value of at least 16 characters"
+            )
+        if "*" in self.cors_origins:
+            raise ValueError("SHG_CORS_ORIGINS must not contain '*' in production")
+        if self.seed_demo_data:
+            raise ValueError("SHG_SEED_DEMO_DATA must be false in production")
+        if self.bootstrap_api_key is not None:
+            bootstrap_key = self.bootstrap_api_key.get_secret_value()
+            if len(bootstrap_key) < 24 or bootstrap_key.upper().startswith(("CHANGE_ME", "REPLACE_")):
+                raise ValueError(
+                    "SHG_BOOTSTRAP_API_KEY must be a non-placeholder value of at least 24 characters"
+                )
+        if self.chaos_enabled and self.chaos_api_key is None:
+            raise ValueError("SHG_CHAOS_API_KEY is required when chaos is enabled")
+        url = make_url(self.database_url)
+        if url.get_backend_name() != "postgresql":
+            raise ValueError("SHG_DATABASE_URL must use PostgreSQL in production")
+        password = url.password or ""
+        if (
+            len(password) < 12
+            or password.lower() in {"gateway", "postgres", "password", "changeme"}
+            or password.upper().startswith(("CHANGE_ME", "REPLACE_"))
+        ):
+            raise ValueError("The database password must be at least 12 characters and not a known default")
+        if metrics_token == admin_key:
+            raise ValueError("SHG_METRICS_TOKEN must be distinct from SHG_ADMIN_API_KEY")
+        operator_secrets = {"SHG_ADMIN_API_KEY": admin_key, "SHG_METRICS_TOKEN": metrics_token}
+        if self.bootstrap_api_key is not None:
+            bootstrap_key = self.bootstrap_api_key.get_secret_value()
+            if bootstrap_key in operator_secrets.values():
+                raise ValueError("SHG_BOOTSTRAP_API_KEY must be distinct from operator credentials")
+            if bootstrap_key == password:
+                raise ValueError("SHG_BOOTSTRAP_API_KEY must be distinct from the database password")
+        if self.chaos_enabled and self.chaos_api_key is not None:
+            chaos_key = self.chaos_api_key.get_secret_value()
+            if len(chaos_key) < 16 or chaos_key.upper().startswith(("CHANGE_ME", "REPLACE_")):
+                raise ValueError(
+                    "SHG_CHAOS_API_KEY must be a non-placeholder value of at least 16 characters"
+                )
+            if chaos_key in operator_secrets.values():
+                raise ValueError("SHG_CHAOS_API_KEY must be distinct from operator credentials")
+            if chaos_key == password:
+                raise ValueError("SHG_CHAOS_API_KEY must be distinct from the database password")
+            if self.bootstrap_api_key is not None and chaos_key == self.bootstrap_api_key.get_secret_value():
+                raise ValueError("SHG_CHAOS_API_KEY must be distinct from SHG_BOOTSTRAP_API_KEY")
+        if password in operator_secrets.values():
+            raise ValueError("The database password must be distinct from operator credentials")
         return self
 
     @property

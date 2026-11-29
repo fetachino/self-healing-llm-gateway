@@ -65,7 +65,9 @@ for (const panel of dashboard.panels.slice().sort((left, right) => left.id - rig
     method: "POST",
     body: JSON.stringify({
       queries: queriesFor(panel),
-      from: process.env.SHG_GRAFANA_FROM || "now-24h",
+      // Match the dashboard's default 1h window so Grafana picks a step that
+      // includes the most recent scrape instead of rounding a 24h range to 2m.
+      from: process.env.SHG_GRAFANA_FROM || "now-1h",
       to: "now",
       timezone: "UTC",
     }),

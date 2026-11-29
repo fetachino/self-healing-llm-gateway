@@ -29,12 +29,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SHG_ADMIN_API_KEY: live-smoke-admin
-      SHG_BOOTSTRAP_API_KEY: live-smoke-key
+      SHG_ADMIN_API_KEY: live-smoke-admin-key-not-a-real-secret
+      SHG_BOOTSTRAP_API_KEY: shg_live_00000000_live-smoke-secret-key-0123456789
       SHG_BOOTSTRAP_TENANT_NAME: Live Smoke
-      SHG_SEED_DEMO_DATA: "true"
+      SHG_SEED_DEMO_DATA: "false"
       SHG_DEMO_RESET: "false"
-      POSTGRES_PASSWORD: live-smoke-db
+      SHG_METRICS_TOKEN: live-smoke-metrics-token-not-a-real-secret
+      SHG_CORS_ORIGINS: http://127.0.0.1:3000
+      POSTGRES_PASSWORD: live-smoke-db-password
+      GRAFANA_ADMIN_PASSWORD: live-smoke-grafana-password
       SHG_GATEWAY_URL: http://127.0.0.1:8000
     steps:
       - uses: actions/checkout@v4
@@ -50,8 +53,37 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: docker compose up -d --build postgres redis backend
-      - name: Wait for health
+      - name: Wait for liveness and register the selected provider
+        env:
+          PROVIDER: ${{ inputs.provider }}
         run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS "$SHG_GATEWAY_URL/healthz" >/dev/null; then break; fi
+            sleep 2
+          done
+          case "$PROVIDER" in
+            openai)
+              name=litellm-openai; model=openai/gpt-4o-mini; env_name=OPENAI_API_KEY
+              in_price=0.15; out_price=0.60 ;;
+            anthropic)
+              name=litellm-anthropic; model=anthropic/claude-3-5-haiku-latest; env_name=ANTHROPIC_API_KEY
+              in_price=0.80; out_price=4.00 ;;
+            gemini)
+              name=litellm-gemini; model=gemini/gemini-2.0-flash; env_name=GEMINI_API_KEY
+              in_price=0.10; out_price=0.40 ;;
+            *) echo "unsupported provider $PROVIDER"; exit 1 ;;
+          esac
+          curl -sS -o /tmp/provider-create.json -w '%{http_code}' \
+            -X POST "$SHG_GATEWAY_URL/api/admin/providers" \
+            -H "X-Admin-Key: $SHG_ADMIN_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d "{\"name\":\"$name\",\"kind\":\"litellm\",\"public_model\":\"smart-chat\",\"model\":\"$model\",\"litellm_model\":\"$model\",\"api_key_env\":\"$env_name\",\"priority\":1,\"enabled\":false,\"input_price_per_mtok\":$in_price,\"output_price_per_mtok\":$out_price}" \
+            | grep -Eq '^(201|400)$'
+          curl -fsS -X PATCH "$SHG_GATEWAY_URL/api/admin/providers/$name" \
+            -H "X-Admin-Key: $SHG_ADMIN_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"enabled":true}' >/dev/null
+
           for attempt in $(seq 1 60); do
             if curl -fsS "$SHG_GATEWAY_URL/readyz" >/dev/null; then exit 0; fi
             sleep 2
@@ -63,7 +95,7 @@ jobs:
           SHG_LIVE_PROVIDER_SMOKE: "1"
           SHG_LIVE_PROVIDER: ${{ inputs.provider }}
           SHG_LIVE_STREAM: ${{ inputs.stream && '1' || '0' }}
-          SHG_API_KEY: live-smoke-key
+          SHG_API_KEY: shg_live_00000000_live-smoke-secret-key-0123456789
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

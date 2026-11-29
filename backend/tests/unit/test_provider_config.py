@@ -62,6 +62,37 @@ async def test_seeded_provider_families_are_distinct_and_have_independent_creden
     assert configured["family"] == family
 
 
+async def test_admin_can_register_a_disabled_provider_without_demo_seed(client) -> None:
+    payload = {
+        "name": "litellm-test-registration",
+        "kind": "litellm",
+        "public_model": "test-chat",
+        "model": "groq/llama-3.1-8b-instant",
+        "litellm_model": "groq/llama-3.1-8b-instant",
+        "api_key_env": "GROQ_API_KEY",
+        "priority": 50,
+        "enabled": False,
+        "input_price_per_mtok": 0.05,
+        "output_price_per_mtok": 0.08,
+    }
+    created = await client.post("/api/admin/providers", headers=ADMIN_HEADERS, json=payload)
+    assert created.status_code == 201, created.text
+    provider = created.json()["provider"]
+    assert provider["name"] == payload["name"]
+    assert provider["api_key_env"] == "GROQ_API_KEY"
+    assert provider["enabled"] is False
+
+    duplicate = await client.post("/api/admin/providers", headers=ADMIN_HEADERS, json=payload)
+    assert duplicate.status_code == 400
+
+    report = (
+        await client.get("/api/admin/providers/litellm-test-registration/validate", headers=ADMIN_HEADERS)
+    ).json()
+    assert report["family"] == "groq"
+    assert report["credential_present"] is False
+    assert report["enabled"] is False
+
+
 async def test_admin_can_toggle_a_seeded_provider_and_audit_it(client) -> None:
     response = await client.patch(
         "/api/admin/providers/litellm-openai",
