@@ -36,6 +36,7 @@ CHAOS_KEY = os.environ.get('SHG_DEMO_CHAOS_KEY', '')
 GRAFANA_USER = os.environ.get('GRAFANA_ADMIN_USER', 'admin')
 GRAFANA_PASSWORD = os.environ.get('GRAFANA_ADMIN_PASSWORD', 'change-me')
 VOICE = 'en-US-AndrewNeural'
+PRE_ROLL = 1.0
 
 POINTER_SCRIPT = """
 (() => {
@@ -203,6 +204,12 @@ def audio_track(durations: dict[str, float]) -> tuple[Path, float]:
     return output, sum(durations.values()) + 0.45 * len(SEGMENTS)
 
 
+def published_clock(value: str, offset: float) -> str:
+    minutes, seconds = (int(part) for part in value.split(':'))
+    total = max(0, minutes * 60 + seconds - int(offset))
+    return f'{total // 60:02d}:{total % 60:02d}'
+
+
 def api(method: str, path: str, **kwargs: Any) -> Any:
     with httpx.Client(base_url=BASE, timeout=30.0) as client:
         response = client.request(method, path, **kwargs)
@@ -354,6 +361,22 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
             "})()"
         )
         context.add_init_script(POINTER_SCRIPT)
+        # Warm Grafana's assets and session in this context before the recorded
+        # page exists, so the final dashboard transition does not open on a
+        # blank frame while the browser fetches the application bundle.
+        warm_page = context.new_page()
+        try:
+            warm_page.goto(
+                GRAFANA + '/d/shg-overview?orgId=1&from=now-30m&to=now&refresh=10s',
+                wait_until='domcontentloaded',
+                timeout=30_000,
+            )
+            warm_page.wait_for_selector('text=Requests / minute', timeout=30_000)
+            warm_page.wait_for_timeout(1_500)
+        except Exception:
+            pass
+        finally:
+            warm_page.close()
         page = context.new_page()
         page.set_default_timeout(30_000)
         start = time.monotonic()
@@ -539,18 +562,26 @@ def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
 def assemble(
     video: Path, narration: Path, audio_seconds: float, durations: dict[str, float], evidence: dict[str, Any] | None = None
 ) -> None:
+    if evidence is None:
+        evidence_path = OUT / 'demo-recovery-evidence.json'
+        if evidence_path.exists():
+            evidence = json.loads(evidence_path.read_text(encoding='utf-8'))
     video_seconds = probe_duration(video)
-    # The recorder can hold the last scene longer than its narration. Keep the
-    # published cut tied to the narration so the transcript timestamps match.
-    target = audio_seconds + 0.4
-    pad = max(0.0, target - video_seconds)
+    # Browser recording starts before the page paints, so the first second can
+    # contain the login shell and the frontend's loading fallback. Drop that
+    # pre-roll from the picture and the matching trailing silence from the
+    # narration; the clock, transcript and interactions then start together.
+    trim = PRE_ROLL
+    target = audio_seconds - trim
+    usable = max(0.0, video_seconds - trim)
+    pad = max(0.0, target - usable)
     video_filter: list[str] = []
     if pad > 0.05:
         video_filter = ['-vf', f'tpad=stop_mode=clone:stop_duration={pad:.2f}']
     mp4 = OUT / 'demo-recovery.mp4'
     subprocess.run(
         [
-            'ffmpeg', '-y', '-i', str(video), '-i', str(narration),
+            'ffmpeg', '-y', '-ss', f'{trim:.2f}', '-i', str(video), '-i', str(narration),
             *video_filter,
             '-map', '0:v', '-map', '1:a',
             '-c:v', 'libx264', '-preset', 'medium', '-crf', '25', '-pix_fmt', 'yuv420p',
@@ -620,6 +651,8 @@ def main() -> None:
         assemble(BUILD / 'drill.webm', narration, audio_seconds, durations)
         return
     video, evidence = capture(durations)
+    for item in evidence.get('interactions', []):
+        item['clock'] = published_clock(str(item['clock']), PRE_ROLL)
     (OUT / 'demo-recovery-evidence.json').write_text(
         json.dumps(evidence, indent=2), encoding='utf-8', newline='\n'
     )

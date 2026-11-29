@@ -21,7 +21,7 @@ All notable changes to this project are documented here. The format follows Keep
 - Version bumped to 1.2.0 across the application, backend package, frontend package and documentation.
 - Queue claiming now prefers the Redis due index and falls back to the existing PostgreSQL `SKIP LOCKED` path. The documented guarantee remains at-least-once delivery: fencing protects database state, not duplicate upstream side effects.
 - The request-class docs distinguish server-owned defaults, file configuration and API overrides, and clarify that unlisted compatible providers remain failover candidates.
-- The README's duplicate overview screenshot was removed; the top image now shows the request ledger and the overview remains in the screenshot gallery.
+- The README's duplicate overview screenshot was removed; the top image shows the v1.2.0 request ledger and the overview is no longer repeated in the screenshot gallery.
 - CI runs the Playwright browser suite and uploads Playwright failure artifacts. The live-provider workflow remains manual and secret-gated.
 - The frontend toolchain moved to React Router 7.18.7, Vite 6.4.6 and Vitest 4.1.12; `npm audit` now reports 0 vulnerabilities. The 4 unit tests, 6 browser tests and production build pass on the upgraded toolchain.
 
@@ -34,6 +34,7 @@ All notable changes to this project are documented here. The format follows Keep
 - The Redis due index now pops one ID per claim. Popping a batch and claiming only the first could strand the other due jobs until the next reconciliation pass.
 - A fresh production database now bootstraps valid request-class rows without the demo seed; the built-in `interactive` spec previously used an invalid hedge keyword.
 - Admin cost/usage breakdowns, budget spend, public request status, deferred envelopes, the dashboard request detail and the Grafana tenant/feature cost panels now include the hedge call's cost and tokens. Cache hits remain excluded from billable cost.
+- The README and release page now surface the 87.9-second recovery drill as the primary demo. The stale user-attachment player and jsDelivr link that pointed at the 5:18 walkthrough were removed; the longer walkthrough is a clearly labeled, supplementary link. All documentation screenshots were recaptured from the running v1.2.0 stack.
 - The live smoke uses a unique temporary class name and restores provider state even when a check fails.
 - Class/hedge persistence and accounting are covered by restart, invalid-file, opt-in, both-fail and fresh-session tests; queue retry/backoff/dead-letter, stranded-claim and concurrent Redis claims have regression tests.
 

@@ -37,7 +37,7 @@ The recorder collected live breaker, health and request snapshots while the vide
 ## Visible dashboard interactions
 
 - 00:01 — Refresh live breaker view
-- 01:00 — Open Requests
-- 01:02 — Drill into recovery request
+- 00:59 — Open Requests
+- 01:01 — Drill into recovery request
 - 01:16 — Open Grafana time range
-- 01:18 — Set Grafana window to one hour
+- 01:17 — Set Grafana window to one hour

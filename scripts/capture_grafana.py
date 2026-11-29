@@ -38,7 +38,7 @@ def main() -> None:
         page.click('button[type="submit"]')
         page.wait_for_timeout(2500)
         page.goto(
-            url + "/d/shg-overview?orgId=1&from=now-6h&to=now&refresh=10s",
+            url + "/d/shg-overview?orgId=1&from=now-1h&to=now&refresh=10s",
             wait_until="domcontentloaded",
         )
         page.wait_for_selector("text=Requests / minute", timeout=30_000)
