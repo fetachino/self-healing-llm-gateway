@@ -182,11 +182,13 @@ async def chat_completions(
     settings = get_settings()
     request_id = getattr(request.state, "request_id", str(uuid4()))
     store = get_store()
-    decision = await store.check_rate_limit(f"key:{auth.api_key_id}", auth.rate_limit_rpm)
+    # The rate limit belongs to the tenant, not to one credential. Creating a
+    # second API key must not multiply a tenant's allowance.
+    decision = await store.check_rate_limit(f"tenant:{auth.tenant_id}", auth.rate_limit_rpm)
     if not decision.allowed:
         RATE_LIMITED.labels(tenant=auth.tenant_name).inc()
         raise RateLimitExceeded(
-            "Rate limit exceeded for this API key", retry_after=max(1, decision.retry_after_seconds)
+            "Rate limit exceeded for this tenant", retry_after=max(1, decision.retry_after_seconds)
         )
     if idempotency_header and body.idempotency_key and idempotency_header != body.idempotency_key:
         raise InvalidRequestError("Idempotency-Key header conflicts with the body idempotency_key")
@@ -241,24 +243,28 @@ async def chat_completions(
     if idempotency_key:
         reservation = await store.reserve_idempotency(auth.tenant_id, idempotency_key, fingerprint)
         if not reservation.acquired:
+            # A cached response may only be replayed for the exact payload that
+            # created it. Check the reservation reason first: reusing a key for
+            # different content is a client error even though a cached response
+            # still exists.
+            if reservation.reason == "key_reused_with_different_payload":
+                raise GatewayError(
+                    "This idempotency key was already used with a different payload",
+                    code="idempotency_key_reused",
+                    status_code=422,
+                    error_class=ErrorClass.BAD_REQUEST,
+                )
             replayed = await store.get_idempotent_response(auth.tenant_id, idempotency_key)
             if replayed is not None:
                 return JSONResponse(
                     replayed,
                     headers={"Idempotency-Replayed": "true", "X-Request-Id": request_id},
                 )
-            if reservation.reason == "in_progress":
-                raise GatewayError(
-                    "A request with this idempotency key is still in progress",
-                    code="idempotency_in_progress",
-                    status_code=409,
-                    retryable=True,
-                )
             raise GatewayError(
-                "This idempotency key was already used with a different payload",
-                code="idempotency_key_reused",
-                status_code=422,
-                error_class=ErrorClass.BAD_REQUEST,
+                "A request with this idempotency key is still in progress",
+                code="idempotency_in_progress",
+                status_code=409,
+                retryable=True,
             )
         reserved = True
 

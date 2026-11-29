@@ -2,6 +2,29 @@
 
 All notable changes to this project are documented here. The format follows Keep a Changelog; versions use semantic versioning.
 
+## [1.4.0] - 2026-11-29
+
+### Added
+
+- Tenant provisioning and API-key lifecycle: `POST /api/admin/tenants`, key issue/list/revoke endpoints, one-time plaintext key display, and one shared tenant rate-limit bucket so a second key cannot multiply the allowance.
+- Prometheus alert rules for client error ratio, open provider breakers, p95 gateway latency, budget rejections, deferred-queue backlog and a traffic-with-no-success condition. Compose mounts and Prometheus loads `docker/prometheus/alerts.yml`; `promtool` validates all six rules.
+- Executable PostgreSQL and Redis backup/restore drills under `scripts/`, with timestamped JSON evidence. The PostgreSQL drill restores into a disposable database and verifies every table row count and the Alembic head; the Redis drill restores an RDB snapshot and verifies a sentinel key.
+- Single-host resilience drill harness (`scripts/resilience_drills.py`) covering backend restart, Redis interruption and PostgreSQL interruption, with bounded readiness checks and recorded recovery times.
+- v1.4 benchmark harness (`benchmarks/loadtest.py`) with 21 scenario families: normal/degraded/failure/failover, streaming, error-rate and p95 breakers, half-open recovery, hedging, class routing, attribution, cache, deferred queue and recovery, idempotency, tenant rate limits, concurrent budgets, multi-tenant isolation, multi-worker consistency, concurrency ramp, sustained traffic and healthy recovery.
+
+### Changed
+
+- Readiness checks are bounded to two seconds for PostgreSQL and Redis so a dead dependency returns `503` promptly instead of hanging in the connection pool.
+- The frontend image now runs `nginxinc/nginx-unprivileged:1.27-alpine` on port 8080 (UID 101) instead of a root nginx master, with the Compose mapping and healthcheck updated.
+- Version bumped to 1.4.0 across the application, backend package, frontend package and lockfile.
+- CI validates the Prometheus rules with `promtool` and compiles the benchmark and resilience harnesses.
+
+### Fixed
+
+- Idempotency replay returned a cached `200` even when the same key was reused with a different payload. The reservation reason is now checked before replay, so a mismatched payload returns `422 idempotency_key_reused` with no `Idempotency-Replayed` header.
+- The readiness endpoint could block indefinitely when PostgreSQL was unavailable; it now fails fast and the database/Redis checks each have an explicit deadline.
+- Removed the metrics-auth assumption that `/metrics` is always unauthenticated in tests; the test now sends the configured bearer token when one is set.
+
 ## [1.3.0] - 2026-11-29
 
 ### Added

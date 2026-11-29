@@ -126,7 +126,7 @@ INFLIGHT = Gauge(
 )
 RATE_LIMITED = Counter(
     "shg_rate_limited_total",
-    "Requests rejected by the per-key rate limiter.",
+    "Requests rejected by the per-tenant rate limiter.",
     ["tenant"],
     registry=REGISTRY,
 )

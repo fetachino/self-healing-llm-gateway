@@ -29,6 +29,33 @@ def test_metrics_token_is_required_and_forwarded() -> None:
     assert 'exec /bin/prometheus --config.file="$config" "$@"' in entrypoint
 
 
+def test_prometheus_loads_alert_rules() -> None:
+    compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "./docker/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro" in compose
+    config = (ROOT / "docker" / "prometheus" / "prometheus.yml").read_text(encoding="utf-8")
+    assert "/etc/prometheus/alerts.yml" in config
+    rules = (ROOT / "docker" / "prometheus" / "alerts.yml").read_text(encoding="utf-8")
+    for alert in (
+        "SHGHighErrorRatio",
+        "SHGProviderCircuitOpen",
+        "SHGHighP95Latency",
+        "SHGBudgetRejections",
+        "SHGQueueBacklog",
+        "SHGNoSuccessfulRequests",
+    ):
+        assert f"alert: {alert}" in rules
+
+
+def test_frontend_uses_unprivileged_nginx() -> None:
+    dockerfile = (ROOT / "docker" / "frontend.Dockerfile").read_text(encoding="utf-8")
+    nginx = (ROOT / "docker" / "nginx.conf").read_text(encoding="utf-8")
+    compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "FROM nginxinc/nginx-unprivileged:1.27-alpine" in dockerfile
+    assert "EXPOSE 8080" in dockerfile
+    assert "listen 8080;" in nginx
+    assert "${SHG_FRONTEND_PORT:-3000}:8080" in compose
+
+
 def test_compose_has_no_weak_default_secrets_or_resource_bypass() -> None:
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     assert "POSTGRES_PASSWORD:-gateway" not in compose

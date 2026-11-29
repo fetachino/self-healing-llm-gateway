@@ -20,6 +20,7 @@ from app.errors import InvalidRequestError, NotFoundError
 from app.logging_setup import redact
 from app.metrics import render_metrics
 from app.models import (
+    ApiKey,
     AuditLog,
     BreakerTransition,
     BudgetHold,
@@ -47,13 +48,15 @@ from app.routing.engine import ADAPTERS
 from app.routing.health import evaluate
 from app.routing.registry import invalidate_provider_cache, load_deployments
 from app.schemas import (
+    ApiKeyCreate,
     FeatureBudgetUpdate,
     ProviderCreate,
     ProviderUpdate,
     RequestClassUpdate,
+    TenantCreate,
     TenantUpdate,
 )
-from app.security import require_admin
+from app.security import generate_api_key, require_admin
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -422,6 +425,143 @@ async def update_tenant(
         "cache_enabled": tenant.cache_enabled,
         "budgets": await _budget_snapshot(session, tenant),
     }
+
+
+@router.post("/tenants", status_code=201)
+async def create_tenant(
+    payload: TenantCreate,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    settings = get_settings()
+    existing = (await session.execute(select(Tenant).where(Tenant.name == payload.name))).scalar_one_or_none()
+    if existing is not None:
+        raise InvalidRequestError("A tenant with that name already exists")
+    tenant = Tenant(
+        name=payload.name,
+        rate_limit_rpm=payload.rate_limit_rpm or settings.default_rate_limit_rpm,
+        daily_budget_usd=payload.daily_budget_usd,
+        monthly_budget_usd=payload.monthly_budget_usd,
+        cache_enabled=payload.cache_enabled,
+    )
+    session.add(tenant)
+    await session.flush()
+    await _audit(
+        session,
+        "tenant.create",
+        tenant.id,
+        {
+            "name": tenant.name,
+            "rate_limit_rpm": tenant.rate_limit_rpm,
+            "daily_budget_usd": tenant.daily_budget_usd,
+            "monthly_budget_usd": tenant.monthly_budget_usd,
+        },
+    )
+    return {
+        "id": tenant.id,
+        "name": tenant.name,
+        "is_active": tenant.is_active,
+        "rate_limit_rpm": tenant.rate_limit_rpm,
+        "daily_budget_usd": tenant.daily_budget_usd,
+        "monthly_budget_usd": tenant.monthly_budget_usd,
+        "cache_enabled": tenant.cache_enabled,
+        "budgets": await _budget_snapshot(session, tenant),
+        "created_at": tenant.created_at.isoformat(),
+    }
+
+
+def _key_summary(key: ApiKey) -> dict[str, Any]:
+    last_used = _aware(key.last_used_at)
+    revoked = _aware(key.revoked_at)
+    return {
+        "id": key.id,
+        "tenant_id": key.tenant_id,
+        "name": key.name,
+        "key_prefix": key.key_prefix,
+        "created_at": key.created_at.isoformat(),
+        "last_used_at": last_used.isoformat() if last_used else None,
+        "revoked_at": revoked.isoformat() if revoked else None,
+    }
+
+
+@router.get("/tenants/{tenant_id}/keys")
+async def tenant_keys(
+    tenant_id: str,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    tenant = await session.get(Tenant, tenant_id)
+    if tenant is None:
+        raise NotFoundError("Tenant not found")
+    keys = (
+        (
+            await session.execute(
+                select(ApiKey).where(ApiKey.tenant_id == tenant_id).order_by(ApiKey.created_at)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return {
+        "tenant_id": tenant_id,
+        "keys": [_key_summary(key) for key in keys],
+        "note": "Only the prefix is stored in readable form; the full key is shown once at creation.",
+    }
+
+
+@router.post("/tenants/{tenant_id}/keys", status_code=201)
+async def create_tenant_key(
+    tenant_id: str,
+    payload: ApiKeyCreate,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    tenant = await session.get(Tenant, tenant_id)
+    if tenant is None:
+        raise NotFoundError("Tenant not found")
+    plaintext = prefix = key_hash = ""
+    for _ in range(5):
+        plaintext, prefix, key_hash = generate_api_key()
+        collision = (
+            await session.execute(select(ApiKey.id).where(ApiKey.key_prefix == prefix))
+        ).scalar_one_or_none()
+        if collision is None:
+            break
+    else:
+        raise InvalidRequestError("Unable to allocate a unique API key prefix")
+    key = ApiKey(tenant_id=tenant_id, name=payload.name, key_prefix=prefix, key_hash=key_hash)
+    session.add(key)
+    await session.flush()
+    await _audit(
+        session,
+        "api_key.create",
+        key.id,
+        {"tenant_id": tenant_id, "tenant": tenant.name, "name": key.name, "key_prefix": prefix},
+    )
+    return {
+        **_key_summary(key),
+        "api_key": plaintext,
+        "note": "Store this key now. The gateway never returns the plaintext again.",
+    }
+
+
+@router.delete("/tenants/{tenant_id}/keys/{key_id}")
+async def revoke_tenant_key(
+    tenant_id: str,
+    key_id: str,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    key = (
+        await session.execute(select(ApiKey).where(ApiKey.id == key_id, ApiKey.tenant_id == tenant_id))
+    ).scalar_one_or_none()
+    if key is None:
+        raise NotFoundError("API key not found")
+    if key.revoked_at is None:
+        key.revoked_at = utcnow()
+        await _audit(
+            session,
+            "api_key.revoke",
+            key.id,
+            {"tenant_id": tenant_id, "name": key.name, "key_prefix": key.key_prefix},
+        )
+    return _key_summary(key)
 
 
 @router.get("/tenants/{tenant_id}/budgets")
