@@ -77,7 +77,7 @@ Not just a scrape check: after a backend restart the harness sent six live reque
 | Pytest, PostgreSQL 16 | 89 passed in 64.39s |
 | Migration round-trip | `7b2f9c4d1a6e` -> base -> head; `alembic check` reports no new operations |
 | Compose | config valid; backend and frontend images build; six services start; `/readyz` and dashboard return 200 |
-| GitHub Actions (clean runner) | run 46210552012: backend SQLite 89 passed in 47.39s, PostgreSQL 89 passed in 26.01s, frontend build and image/Compose jobs succeeded |
+| GitHub Actions (clean runner) | run 46210868683 on the current head: backend SQLite 89 passed in 18.25s, PostgreSQL 89 passed in 27.83s, frontend build and image/Compose jobs succeeded |
 
 Additional caveats are recorded in `README.md` and `docs/architecture.md`: at-least-once queue delivery, the provider-cost/crash window around budgets, SQLite limits, and the network requirement when metrics auth is unset.
 
