@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.errors import NoRouteForModel
+from app.errors import NoCompatibleProvider, NoRouteForModel
 from app.models import Provider
 from app.providers.base import Deployment
 
@@ -47,10 +47,17 @@ def available_public_models(deployments: list[Deployment]) -> list[str]:
     return sorted({deployment.public_model for deployment in deployments})
 
 
-def select_candidates(deployments: list[Deployment], requested_model: str | None) -> list[Deployment]:
-    """Resolve a requested model into an ordered candidate list.
+def select_candidates(
+    deployments: list[Deployment],
+    requested_model: str | None,
+    *,
+    require_tools: bool = False,
+    require_streaming: bool = False,
+) -> list[Deployment]:
+    """Resolve a request into an ordered candidate list.
 
     Resolution order: explicit public model alias, provider name, or the configured default alias.
+    Providers that cannot satisfy a required capability are excluded before ordering.
     """
     if not deployments:
         raise NoRouteForModel(requested_model or "default", [])
@@ -63,25 +70,39 @@ def select_candidates(deployments: list[Deployment], requested_model: str | None
         group = [d for d in deployments if d.name == model]
     if not group:
         raise NoRouteForModel(model, available_public_models(deployments))
-    return _order(group)
+    compatible = [
+        d
+        for d in group
+        if (not require_tools or d.supports_tools) and (not require_streaming or d.supports_streaming)
+    ]
+    if not compatible:
+        raise NoCompatibleProvider(model, requires_tools=require_tools, requires_streaming=require_streaming)
+    return _order(compatible)
 
 
-def _order(group: list[Deployment]) -> list[Deployment]:
+def _order(group: list[Deployment], *, rng: random.Random | None = None) -> list[Deployment]:
     """Order by priority; within a priority band pick by weight using a request-local RNG."""
     ordered = sorted(group, key=lambda d: (d.priority, d.name))
     result: list[Deployment] = []
     index = 0
-    rng = random.Random(time.time_ns())  # noqa: S311 - weighted routing does not need crypto randomness
+    generator = rng or random.Random(  # noqa: S311 - weighted routing does not need crypto randomness
+        time.time_ns()
+    )
     while index < len(ordered):
         priority = ordered[index].priority
         band = [d for d in ordered if d.priority == priority]
         while band:
-            total = sum(max(0.0, d.weight) for d in band) or float(len(band))
-            pick = rng.uniform(0, total)
+            weights = [max(0.0, deployment.weight) for deployment in band]
+            if sum(weights) <= 0:
+                weights = [1.0] * len(band)
+            total = sum(weights)
+            pick = generator.uniform(0, total)
             running = 0.0
             chosen = band[-1]
-            for deployment in band:
-                running += max(0.0, deployment.weight) or 1.0
+            for deployment, weight in zip(band, weights, strict=True):
+                if weight <= 0:
+                    continue
+                running += weight
                 if pick <= running:
                     chosen = deployment
                     break

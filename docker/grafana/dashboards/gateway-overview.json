@@ -42,7 +42,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(shg_requests_total[1m]))",
+          "expr": "sum(rate(shg_requests_total[5m])) * 60",
           "instant": false,
           "range": true
         }

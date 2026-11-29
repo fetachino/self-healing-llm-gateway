@@ -3,6 +3,8 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+from app.config import get_settings
+from pydantic import SecretStr
 
 from tests.conftest import ADMIN_HEADERS, AUTH_HEADERS, CHAOS_HEADERS
 
@@ -19,6 +21,20 @@ async def test_authentication_is_required(client) -> None:
     assert response.status_code == 401
     assert response.json()["error"]["class"] == "auth"
     assert response.headers["X-Request-Id"]
+
+
+async def test_client_request_id_must_be_bounded(client) -> None:
+    supplied = "x" * 5000
+    response = await client.get("/healthz", headers={"X-Request-Id": supplied})
+    assert response.status_code == 200
+    assert response.headers["X-Request-Id"] != supplied
+    assert len(response.headers["X-Request-Id"]) == 36
+
+
+async def test_client_request_id_is_echoed_when_valid(client) -> None:
+    response = await client.get("/healthz", headers={"X-Request-Id": "client-id_123:ok"})
+    assert response.status_code == 200
+    assert response.headers["X-Request-Id"] == "client-id_123:ok"
 
 
 async def test_completion_reports_routing_and_cost(client) -> None:
@@ -41,6 +57,23 @@ async def test_cache_hit_after_deterministic_request(client) -> None:
     assert second.json()["gateway"]["cache_hit"] is True
 
 
+async def test_admin_cost_does_not_double_count_cache_hits(client) -> None:
+    first = await client.post("/v1/chat/completions", json=PAYLOAD, headers=AUTH_HEADERS)
+    second = await client.post("/v1/chat/completions", json=PAYLOAD, headers=AUTH_HEADERS)
+    assert first.status_code == second.status_code == 200
+    first_cost = first.json()["gateway"]["cost"]["usd"]
+    second_cost = second.json()["gateway"]["cost"]["usd"]
+    assert first_cost > 0
+    overview = (await client.get("/api/admin/overview", headers=ADMIN_HEADERS)).json()
+    assert overview["totals"]["billable_requests"] == 1
+    assert overview["totals"]["estimated_cost_usd"] == pytest.approx(first_cost, abs=1e-6)
+    assert overview["totals"]["estimated_savings_usd"] == pytest.approx(second_cost, abs=1e-6)
+    costs = (await client.get("/api/admin/costs", headers=ADMIN_HEADERS)).json()
+    assert costs["totals"]["billable_requests"] == 1
+    assert costs["totals"]["estimated_cost_usd"] == pytest.approx(first_cost, abs=1e-6)
+    assert costs["totals"]["cache_savings_usd"] == pytest.approx(second_cost, abs=1e-6)
+
+
 async def test_idempotent_replay(client) -> None:
     headers = {**AUTH_HEADERS, "Idempotency-Key": "test-idempotency-1"}
     first = await client.post("/v1/chat/completions", json=PAYLOAD, headers=headers)
@@ -48,6 +81,83 @@ async def test_idempotent_replay(client) -> None:
     assert first.status_code == second.status_code == 200
     assert first.json()["id"] == second.json()["id"]
     assert second.headers["Idempotency-Replayed"] == "true"
+
+
+async def test_idempotency_header_and_body_key_share_fingerprint(client) -> None:
+    first = await client.post(
+        "/v1/chat/completions",
+        json=PAYLOAD,
+        headers={**AUTH_HEADERS, "Idempotency-Key": "mixed-key"},
+    )
+    second = await client.post(
+        "/v1/chat/completions",
+        json={**PAYLOAD, "idempotency_key": "mixed-key"},
+        headers=AUTH_HEADERS,
+    )
+    assert first.status_code == 200
+    assert second.status_code == 200, second.text
+    assert second.headers["Idempotency-Replayed"] == "true"
+    assert second.json()["id"] == first.json()["id"]
+
+
+async def test_streaming_rejects_idempotency_key(client) -> None:
+    response = await client.post(
+        "/v1/chat/completions",
+        json={**PAYLOAD, "stream": True},
+        headers={**AUTH_HEADERS, "Idempotency-Key": "stream-key"},
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "invalid_request"
+
+
+async def test_concurrent_idempotency_reservation_returns_conflict_then_replay(client) -> None:
+    chaos = await client.post(
+        "/internal/chaos",
+        json={"provider": "mock-primary", "mode": "slow", "latency_ms": 250, "rate": 1.0},
+        headers=CHAOS_HEADERS,
+    )
+    assert chaos.status_code == 200, chaos.text
+    headers = {**AUTH_HEADERS, "Idempotency-Key": "concurrent-idempotency-1"}
+    first, second = await asyncio.gather(
+        client.post("/v1/chat/completions", json=PAYLOAD, headers=headers),
+        client.post("/v1/chat/completions", json=PAYLOAD, headers=headers),
+    )
+    assert {first.status_code, second.status_code} == {200, 409}
+    conflict = first if first.status_code == 409 else second
+    assert conflict.json()["error"]["code"] == "idempotency_in_progress"
+    replay = await client.post("/v1/chat/completions", json=PAYLOAD, headers=headers)
+    assert replay.status_code == 200
+    assert replay.headers["Idempotency-Replayed"] == "true"
+
+
+async def test_chunked_body_over_limit_is_rejected(client) -> None:
+    async def oversized():
+        yield b"{" + b" " * (256 * 1024 + 1)
+
+    response = await client.post(
+        "/v1/chat/completions",
+        content=oversized(),
+        headers={**AUTH_HEADERS, "Content-Type": "application/json"},
+    )
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "payload_too_large"
+
+
+async def test_chunked_body_within_limit_is_replayed_to_app(client) -> None:
+    import json
+
+    body = json.dumps(PAYLOAD).encode()
+
+    async def chunks():
+        yield body[:10]
+        yield body[10:]
+
+    response = await client.post(
+        "/v1/chat/completions",
+        content=chunks(),
+        headers={**AUTH_HEADERS, "Content-Type": "application/json"},
+    )
+    assert response.status_code == 200, response.text
 
 
 async def test_validation_error_envelope(client) -> None:
@@ -87,6 +197,141 @@ async def test_streaming_sse(client) -> None:
     assert "[DONE]" in text
 
 
+async def test_streaming_capability_error_is_not_an_sse_200(client) -> None:
+    response = await client.post(
+        "/v1/chat/completions",
+        json={
+            **PAYLOAD,
+            "model": "fast-chat",
+            "stream": True,
+            "tools": [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "lookup",
+                        "description": "Look up a value",
+                        "parameters": {"type": "object", "properties": {}},
+                    },
+                }
+            ],
+        },
+        headers=AUTH_HEADERS,
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "provider_capability_mismatch"
+
+
+async def test_streaming_fails_over_before_first_token(client) -> None:
+    chaos = await client.post(
+        "/internal/chaos",
+        json={
+            "provider": "mock-primary",
+            "mode": "server_error",
+            "rate": 1.0,
+            "duration_seconds": 2,
+        },
+        headers=CHAOS_HEADERS,
+    )
+    assert chaos.status_code == 200, chaos.text
+    stream_payload = {
+        **PAYLOAD,
+        "stream": True,
+        "stream_options": {"include_usage": True},
+    }
+    chunks: list[str] = []
+    async with client.stream(
+        "POST", "/v1/chat/completions", json=stream_payload, headers=AUTH_HEADERS
+    ) as response:
+        assert response.status_code == 200
+        async for chunk in response.aiter_text():
+            chunks.append(chunk)
+    text = "".join(chunks)
+    assert "mock-secondary" in text
+    assert "error" not in text.lower()
+    assert "[DONE]" in text
+
+
+async def test_streaming_tool_calls_are_forwarded(client) -> None:
+    payload = {
+        **PAYLOAD,
+        "stream": True,
+        "tools": [
+            {
+                "type": "function",
+                "function": {
+                    "name": "lookup",
+                    "description": "Look up a value",
+                    "parameters": {"type": "object", "properties": {}},
+                },
+            }
+        ],
+    }
+    chunks: list[str] = []
+    async with client.stream("POST", "/v1/chat/completions", json=payload, headers=AUTH_HEADERS) as response:
+        assert response.status_code == 200
+        async for chunk in response.aiter_text():
+            chunks.append(chunk)
+    text = "".join(chunks)
+    assert '"tool_calls"' in text
+    assert '"name": "lookup"' in text
+    assert '"finish_reason": "tool_calls"' in text
+    assert "[DONE]" in text
+
+
+async def test_tool_request_rejects_model_without_tool_support(client) -> None:
+    response = await client.post(
+        "/v1/chat/completions",
+        json={
+            **PAYLOAD,
+            "model": "fast-chat",
+            "tools": [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "lookup",
+                        "description": "Look up a value",
+                        "parameters": {"type": "object", "properties": {}},
+                    },
+                }
+            ],
+        },
+        headers=AUTH_HEADERS,
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "provider_capability_mismatch"
+
+
+async def test_failover_does_not_use_provider_without_tool_support(client) -> None:
+    for provider in ("mock-primary", "mock-secondary"):
+        response = await client.post(
+            "/internal/chaos",
+            json={"provider": provider, "mode": "server_error", "rate": 1.0, "duration_seconds": 60},
+            headers=CHAOS_HEADERS,
+        )
+        assert response.status_code == 200, response.text
+    response = await client.post(
+        "/v1/chat/completions",
+        json={
+            **PAYLOAD,
+            "tools": [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "lookup",
+                        "description": "Look up a value",
+                        "parameters": {"type": "object", "properties": {}},
+                    },
+                }
+            ],
+        },
+        headers=AUTH_HEADERS,
+    )
+    assert response.status_code in (500, 503), response.text
+    attempts = response.json()["error"]["details"]["attempts"]
+    assert attempts
+    assert {attempt["provider"] for attempt in attempts} <= {"mock-primary", "mock-secondary"}
+
+
 async def test_failover_to_next_priority_band(client) -> None:
     for provider in ("mock-primary", "mock-secondary"):
         response = await client.post(
@@ -112,7 +357,12 @@ async def test_deferred_queue_round_trip(client) -> None:
     for _ in range(80):
         poll = await client.get(f"/v1/deferred/{job_id}", headers=AUTH_HEADERS)
         if poll.status_code == 200:
-            assert poll.json()["object"] == "chat.completion"
+            body = poll.json()
+            assert body["object"] == "chat.completion"
+            request_id = body["gateway"]["request_id"]
+            record = await client.get(f"/v1/requests/{request_id}", headers=AUTH_HEADERS)
+            assert record.status_code == 200
+            assert record.json()["deferred"] is True
             return
         await asyncio.sleep(0.1)
     pytest.fail("deferred job did not complete")
@@ -134,6 +384,35 @@ async def test_admin_endpoints_and_metric_exposure(client) -> None:
     metrics = await client.get("/metrics")
     assert "shg_requests_total" in metrics.text
     assert "shg_circuit_breaker_state" in metrics.text
+    assert "authorization" not in metrics.text.lower()
+
+
+async def test_metrics_token_can_protect_the_endpoint(client) -> None:
+    settings = get_settings()
+    previous = settings.metrics_token
+    settings.metrics_token = SecretStr("metrics-secret")
+    try:
+        assert (await client.get("/metrics")).status_code == 401
+        assert (await client.get("/metrics", headers={"X-Metrics-Token": "wrong"})).status_code == 401
+        allowed = await client.get("/metrics", headers={"Authorization": "Bearer metrics-secret"})
+        assert allowed.status_code == 200
+        assert "shg_requests_total" in allowed.text
+        lower = await client.get("/metrics", headers={"Authorization": "bearer metrics-secret"})
+        assert lower.status_code == 200
+        alternative = await client.get("/metrics", headers={"X-Metrics-Token": "metrics-secret"})
+        assert alternative.status_code == 200
+        both = await client.get(
+            "/metrics",
+            headers={"X-Metrics-Token": "wrong", "Authorization": "Bearer metrics-secret"},
+        )
+        assert both.status_code == 200
+        both_alt = await client.get(
+            "/metrics",
+            headers={"X-Metrics-Token": "metrics-secret", "Authorization": "Bearer wrong"},
+        )
+        assert both_alt.status_code == 200
+    finally:
+        settings.metrics_token = previous
 
 
 async def test_chaos_key_is_enforced(client) -> None:

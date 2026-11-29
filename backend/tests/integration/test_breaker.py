@@ -1,15 +1,17 @@
 from __future__ import annotations
 
 import asyncio
+import time
 
 from app.config import get_settings
+from app.redis_state import get_store
 from app.routing.breaker import CLOSED, HALF_OPEN, OPEN, CircuitBreaker
 
 
 async def test_breaker_trips_half_opens_and_recovers(client, monkeypatch) -> None:
     settings = get_settings()
     monkeypatch.setattr(settings, "breaker_failure_threshold", 2)
-    monkeypatch.setattr(settings, "breaker_cooldown_seconds", 0.05)
+    monkeypatch.setattr(settings, "breaker_cooldown_seconds", 2.0)
     monkeypatch.setattr(settings, "breaker_max_cooldown_seconds", 0.2)
     monkeypatch.setattr(settings, "breaker_half_open_probes", 2)
     breaker = CircuitBreaker()
@@ -19,7 +21,7 @@ async def test_breaker_trips_half_opens_and_recovers(client, monkeypatch) -> Non
     await breaker.record_failure(provider, error_class="timeout")
     assert (await breaker.snapshot(provider)).state == OPEN
     assert (await breaker.permit(provider)).allowed is False
-    await asyncio.sleep(0.08)
+    await get_store().client.hset(f"shg:cb:{provider}", "opened_at", int(time.time() * 1000) - 3_000)
     probe = await breaker.permit(provider)
     assert probe.allowed is True
     assert probe.state == HALF_OPEN
@@ -28,6 +30,33 @@ async def test_breaker_trips_half_opens_and_recovers(client, monkeypatch) -> Non
     await breaker.record_success(provider)
     await breaker.record_success(provider)
     assert (await breaker.snapshot(provider)).state == CLOSED
+
+
+async def test_success_keeps_failures_inside_the_rolling_window(client, monkeypatch) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "breaker_failure_threshold", 3)
+    breaker = CircuitBreaker()
+    provider = "unit-breaker-window"
+    await breaker.record_failure(provider, error_class="timeout")
+    await breaker.record_failure(provider, error_class="timeout")
+    await breaker.record_success(provider)
+    snapshot = await breaker.snapshot(provider)
+    assert snapshot.state == CLOSED
+    assert snapshot.failures_in_window == 2
+    await breaker.record_failure(provider, error_class="timeout")
+    assert (await breaker.snapshot(provider)).state == OPEN
+
+
+async def test_stale_success_does_not_clear_evidence_while_open(client, monkeypatch) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "breaker_failure_threshold", 1)
+    breaker = CircuitBreaker()
+    provider = "unit-breaker-stale-success"
+    await breaker.record_failure(provider, error_class="server_error")
+    await breaker.record_success(provider)
+    snapshot = await breaker.snapshot(provider)
+    assert snapshot.state == OPEN
+    assert snapshot.failures_in_window == 1
 
 
 async def test_half_open_failure_reopens_with_longer_cooldown(client, monkeypatch) -> None:

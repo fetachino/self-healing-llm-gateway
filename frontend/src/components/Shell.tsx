@@ -87,7 +87,7 @@ export function Shell({ children, onDisconnect }: { children: ReactNode; onDisco
               <span className="pulse-dot" style={{ background: healthy ? "var(--accent)" : "var(--amber)" }} />
               {health.data ? (healthy ? "All systems nominal" : "Degraded") : health.error ? "Unreachable" : "Connecting…"}
             </span>
-            <span className="env-tag">v{health.data?.version ?? "1.0.0"}</span>
+            <span className="env-tag">v{health.data?.version ?? "1.0.1"}</span>
           </div>
           <div className="env-row" style={{ marginTop: 9 }}>
             <span>{health.data?.providers ?? "—"} providers</span>

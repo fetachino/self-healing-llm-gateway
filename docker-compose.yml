@@ -45,10 +45,14 @@ services:
       SHG_LOG_JSON: "true"
       SHG_LOG_LEVEL: INFO
       SHG_TRUST_PROXY_HEADERS: "true"
+      SHG_METRICS_TOKEN: ${SHG_METRICS_TOKEN:-}
+      SHG_BUDGET_HOLD_SECONDS: ${SHG_BUDGET_HOLD_SECONDS:-600}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:
-      - "8000:8000"
+      # Keep the raw API, docs, and metrics endpoint off non-loopback interfaces.
+      # The frontend proxies /v1 and /api; local operators can still use :8000.
+      - "127.0.0.1:${SHG_BACKEND_PORT:-8000}:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -75,15 +79,18 @@ services:
 
   prometheus:
     image: prom/prometheus:v2.55.1
+    environment:
+      SHG_METRICS_TOKEN: ${SHG_METRICS_TOKEN:-}
+    entrypoint: ["/bin/sh", "/etc/prometheus/entrypoint.sh"]
     command:
-      - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=15d
     volumes:
       - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./docker/prometheus/entrypoint.sh:/etc/prometheus/entrypoint.sh:ro
       - promdata:/prometheus
     ports:
-      - "9090:9090"
+      - "127.0.0.1:${SHG_PROMETHEUS_PORT:-9090}:9090"
     depends_on:
       backend:
         condition: service_healthy
@@ -101,7 +108,7 @@ services:
       - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafanadata:/var/lib/grafana
     ports:
-      - "3001:3000"
+      - "127.0.0.1:${SHG_GRAFANA_PORT:-3001}:3000"
     depends_on:
       - prometheus
     restart: unless-stopped

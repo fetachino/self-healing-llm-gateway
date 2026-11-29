@@ -17,7 +17,7 @@ export function AuditPage() {
       <PageHead
         eyebrow="Governance"
         title="Operator actions leave a trail."
-        description="Breaker resets, queue retries and configuration reads performed through the console are attributed and timestamped."
+        description="Breaker resets and queue retries performed through the console are attributed and timestamped."
         actions={<button className="btn" onClick={audit.refresh}><Icon name="refresh" size={14} /> Refresh</button>}
       />
 

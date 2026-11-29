@@ -25,6 +25,19 @@ These numbers were measured on 2026-11-28 with the committed harness against a l
 
 `requests_with_failover` in the raw JSON counts failovers that occurred inside the measured requests. In the hard-down scenario the five pre-scenario warm-up calls opened the breaker, so measured requests skipped the failed primary instead of attempting it first.
 
+## Raw JSON comparison
+
+Every number above is derived from `benchmark-20261128T214542Z.json`. The fields below are the ones not visible in the summary table, reproduced exactly:
+
+| Scenario | Wall | Max latency | Status counts | Provider split | Failovers | Cache hits |
+| --- | ---: | ---: | --- | --- | ---: | ---: |
+| Normal | 1.82 s | 410.65 ms | 200: 120 | primary 120 | 0 | 0 |
+| Degraded primary | 1.98 s | 655.67 ms | 200: 120 | secondary 111, primary 9 | 7 | 0 |
+| Primary hard-down | 1.23 s | 434.01 ms | 200: 80 | secondary 80 | 0 | 0 |
+| Cache | 1.37 s | 46.68 ms (p95) | 200: 40 | not recorded | 0 | 39 / 40 |
+
+`throughput_rps` is computed from the harness's unrounded wall clock; the `wall_seconds` field is rounded to two decimals. The cache scenario records a p95 but no p99 because 40 samples are too few for a stable tail estimate. The JSON includes no errors for any scenario.
+
 ## Reproduce
 
 1. Start PostgreSQL and Redis, apply migrations, and start the gateway with the seeded mock fleet. If you expect more than 120 requests/minute, raise the demo tenant's `rate_limit_rpm` or use a fresh tenant configured for load.

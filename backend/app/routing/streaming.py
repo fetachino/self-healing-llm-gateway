@@ -8,12 +8,26 @@ import logging
 import time
 from collections.abc import AsyncIterator
 from contextlib import suppress
+from datetime import datetime
 from typing import Any
 
+from app.budget import BudgetReservation, release_budget, release_budget_durably
 from app.config import get_settings
 from app.db import get_session_factory
-from app.errors import ErrorClass, GatewayError, ProviderUnavailable
-from app.metrics import INFLIGHT, REQUESTS_TOTAL, RETRIES, TOKENS_TOTAL
+from app.errors import TERMINAL_CLASSES, ErrorClass, GatewayError, ProviderUnavailable
+from app.logging_setup import redact
+from app.metrics import (
+    ESTIMATED_COST,
+    FAILOVERS,
+    INFLIGHT,
+    PROVIDER_ERRORS,
+    PROVIDER_LATENCY,
+    REQUEST_DURATION,
+    REQUESTS_TOTAL,
+    RETRIES,
+    TOKENS_TOTAL,
+    UPSTREAM_ATTEMPTS,
+)
 from app.models import RequestRecord, RoutingEvent, utcnow
 from app.providers.base import Deployment, Usage, estimate_tokens, prompt_text
 from app.routing.backoff import backoff_delay
@@ -21,7 +35,7 @@ from app.routing.engine import ADAPTERS, AttemptRecord, GatewayOutcome, Router
 from app.routing.registry import load_deployments, select_candidates
 from app.schemas import ChatCompletionRequest
 from app.security import AuthContext
-from app.usage import estimate_cost
+from app.usage import CostBreakdown, estimate_cost
 
 log = logging.getLogger(__name__)
 
@@ -45,9 +59,34 @@ class StreamingSession:
         self.request_id = request_id
         self.source = source
         self.client_fingerprint = client_fingerprint
+        self._candidates: list[Deployment] = []
+        self._budget_hold: BudgetReservation | None = None
+
+    async def preflight(self) -> None:
+        """Fail before HTTP 200 when the request is over budget or unroutable.
+
+        The budget hold is created exactly once here; events() reuses it so a
+        streamed request cannot reserve twice or race a second admission check.
+        """
+        async with get_session_factory()() as session:
+            deployments = await load_deployments(session)
+            self._candidates = select_candidates(
+                deployments,
+                self.body.model,
+                require_tools=bool(self.body.tools),
+                require_streaming=True,
+            )
+            self._budget_hold = await self.router._check_budget(
+                session, self.auth, self.body, self._candidates
+            )
+
+    async def release(self) -> None:
+        """Release an admission hold when the HTTP stream never starts."""
+        await release_budget_durably(self._budget_hold)
 
     async def events(self) -> AsyncIterator[tuple[str, Any]]:
         started = time.perf_counter()
+        started_at = utcnow()
         INFLIGHT.inc()
         attempt_records: list[AttemptRecord] = []
         content_parts: list[str] = []
@@ -60,11 +99,12 @@ class StreamingSession:
         previous_provider: str | None = None
         last_error: GatewayError | None = None
         chosen: Deployment | None = None
+        completed = False
         try:
             async with get_session_factory()() as session:
-                deployments = await load_deployments(session)
-                candidates = select_candidates(deployments, self.body.model)
-                await self.router._check_budget(self.auth)
+                if not self._candidates:
+                    await self.preflight()
+                candidates = self._candidates
                 max_attempts = max(1, get_settings().max_attempts_per_request)
                 while attempts < max_attempts:
                     selected: Deployment | None = None
@@ -88,6 +128,7 @@ class StreamingSession:
                     attempts += 1
                     if previous_provider is not None and selected.name != previous_provider:
                         failover_count += 1
+                        FAILOVERS.labels(from_provider=previous_provider, to_provider=selected.name).inc()
                     effect = await self.router.chaos.draw(selected.name)
                     attempt_started = time.perf_counter()
                     first_chunk = None
@@ -119,15 +160,29 @@ class StreamingSession:
                     if failure is not None:
                         last_error = failure
                         previous_provider = selected.name
-                        await self.router.breaker.record_failure(
-                            selected.name, error_class=str(failure.error_class), request_id=self.request_id
+                        if failure.error_class not in TERMINAL_CLASSES:
+                            await self.router.breaker.record_failure(
+                                selected.name,
+                                error_class=str(failure.error_class),
+                                request_id=self.request_id,
+                            )
+                            await self.router.store.record_health(
+                                selected.name,
+                                ok=False,
+                                latency_ms=latency_ms,
+                                error_class=str(failure.error_class),
+                            )
+                        PROVIDER_LATENCY.labels(provider=selected.name, outcome="error").observe(
+                            latency_ms / 1000
                         )
-                        await self.router.store.record_health(
-                            selected.name,
-                            ok=False,
-                            latency_ms=latency_ms,
+                        PROVIDER_ERRORS.labels(
+                            provider=selected.name, error_class=str(failure.error_class)
+                        ).inc()
+                        UPSTREAM_ATTEMPTS.labels(
+                            provider=selected.name,
+                            outcome="error",
                             error_class=str(failure.error_class),
-                        )
+                        ).inc()
                         attempt_records.append(
                             AttemptRecord(
                                 provider=selected.name,
@@ -152,15 +207,6 @@ class StreamingSession:
                         continue
 
                     chosen = selected
-                    attempt_records.append(
-                        AttemptRecord(
-                            provider=selected.name,
-                            attempt=attempts,
-                            outcome="success",
-                            latency_ms=round(latency_ms, 2),
-                            chaos=effect is not None,
-                        )
-                    )
                     if first_chunk is not None:
                         if first_chunk.usage is not None:
                             usage = first_chunk.usage
@@ -169,6 +215,8 @@ class StreamingSession:
                         if first_chunk.text:
                             content_parts.append(first_chunk.text)
                             yield ("delta", first_chunk.text)
+                        if first_chunk.tool_calls:
+                            yield ("tool_calls", first_chunk.tool_calls)
                     try:
                         async for chunk in stream:  # type: ignore[union-attr]
                             if chunk.usage is not None:
@@ -178,16 +226,51 @@ class StreamingSession:
                             if chunk.text:
                                 content_parts.append(chunk.text)
                                 yield ("delta", chunk.text)
+                            if chunk.tool_calls:
+                                yield ("tool_calls", chunk.tool_calls)
                     except Exception as exc:
                         failure = self.router._wrap_exception(selected, exc)
-                        await self.router.breaker.record_failure(
-                            selected.name, error_class=str(failure.error_class), request_id=self.request_id
+                        elapsed_ms = (time.perf_counter() - started) * 1000
+                        if failure.error_class not in TERMINAL_CLASSES:
+                            await self.router.breaker.record_failure(
+                                selected.name,
+                                error_class=str(failure.error_class),
+                                request_id=self.request_id,
+                            )
+                            await self.router.store.record_health(
+                                selected.name,
+                                ok=False,
+                                latency_ms=elapsed_ms,
+                                error_class=str(failure.error_class),
+                            )
+                        PROVIDER_LATENCY.labels(provider=selected.name, outcome="error").observe(
+                            elapsed_ms / 1000
                         )
-                        await self.router.store.record_health(
-                            selected.name,
-                            ok=False,
-                            latency_ms=(time.perf_counter() - started) * 1000,
+                        PROVIDER_ERRORS.labels(
+                            provider=selected.name, error_class=str(failure.error_class)
+                        ).inc()
+                        UPSTREAM_ATTEMPTS.labels(
+                            provider=selected.name,
+                            outcome="error",
                             error_class=str(failure.error_class),
+                        ).inc()
+                        attempt_records.append(
+                            AttemptRecord(
+                                provider=selected.name,
+                                attempt=attempts,
+                                outcome="error",
+                                error_class=str(failure.error_class),
+                                latency_ms=round(elapsed_ms, 2),
+                                chaos=effect is not None,
+                                detail=redact(failure.message)[:300],
+                            )
+                        )
+                        partial_text = "".join(content_parts)
+                        partial_usage = self._final_usage(partial_text, usage)
+                        partial_cost = (
+                            estimate_cost(selected, partial_usage)
+                            if partial_text or partial_usage.total_tokens
+                            else CostBreakdown(0.0, "unavailable")
                         )
                         await self._persist(
                             session,
@@ -196,11 +279,13 @@ class StreamingSession:
                             attempts=attempts,
                             failover_count=failover_count,
                             attempt_records=attempt_records,
-                            latency_ms=(time.perf_counter() - started) * 1000,
+                            latency_ms=elapsed_ms,
                             error=failure,
                             request_hash=request_hash,
-                            content="".join(content_parts),
-                            usage=usage,
+                            content=partial_text,
+                            usage=partial_usage,
+                            cost=partial_cost,
+                            started_at=started_at,
                         )
                         REQUESTS_TOTAL.labels(
                             tenant=self.auth.tenant_name,
@@ -233,6 +318,7 @@ class StreamingSession:
                         request_hash=request_hash,
                         content="",
                         usage=usage,
+                        started_at=started_at,
                     )
                     REQUESTS_TOTAL.labels(
                         tenant=self.auth.tenant_name,
@@ -245,17 +331,9 @@ class StreamingSession:
                     return
 
                 text = "".join(content_parts)
-                if usage.total_tokens == 0:
-                    prompt = prompt_text([m.model_dump(exclude_none=True) for m in self.body.messages])
-                    input_tokens = estimate_tokens(prompt)
-                    output_tokens = estimate_tokens(text)
-                    usage = Usage(
-                        input_tokens=input_tokens,
-                        output_tokens=output_tokens,
-                        total_tokens=input_tokens + output_tokens,
-                        estimated=True,
-                    )
+                usage = self._final_usage(text, usage)
                 cost = estimate_cost(chosen, usage)
+                latency_ms = (time.perf_counter() - started) * 1000
                 outcome = GatewayOutcome(
                     request_id=self.request_id,
                     provider=chosen.name,
@@ -268,15 +346,27 @@ class StreamingSession:
                     cache_hit=False,
                     attempts=attempts,
                     failovers=failover_count,
-                    latency_ms=(time.perf_counter() - started) * 1000,
+                    latency_ms=latency_ms,
                     tool_calls=None,
                     routing_outcome=Router._routing_outcome(failover_count),
+                    created_at=started_at,
                 )
+                attempt_records.append(
+                    AttemptRecord(
+                        provider=chosen.name,
+                        attempt=attempts,
+                        outcome="success",
+                        latency_ms=round(latency_ms, 2),
+                        chaos=effect is not None,
+                    )
+                )
+                UPSTREAM_ATTEMPTS.labels(provider=chosen.name, outcome="success", error_class="").inc()
+                PROVIDER_LATENCY.labels(provider=chosen.name, outcome="success").observe(latency_ms / 1000)
                 await self.router.breaker.record_success(chosen.name, request_id=self.request_id)
                 await self.router.store.record_health(
                     chosen.name,
                     ok=True,
-                    latency_ms=(time.perf_counter() - started) * 1000,
+                    latency_ms=latency_ms,
                     error_class=None,
                 )
                 await self._persist(
@@ -286,12 +376,14 @@ class StreamingSession:
                     attempts=attempts,
                     failover_count=failover_count,
                     attempt_records=attempt_records,
-                    latency_ms=(time.perf_counter() - started) * 1000,
+                    latency_ms=latency_ms,
                     error=None,
                     request_hash=request_hash,
                     content=text,
                     usage=usage,
                     served_model=chosen.model,
+                    cost=cost,
+                    started_at=started_at,
                 )
                 TOKENS_TOTAL.labels(provider=chosen.name, model=chosen.model, direction="input").inc(
                     usage.input_tokens
@@ -299,7 +391,6 @@ class StreamingSession:
                 TOKENS_TOTAL.labels(provider=chosen.name, model=chosen.model, direction="output").inc(
                     usage.output_tokens
                 )
-                await self.router.store.add_spend(self.auth.tenant_id, cost.usd)
                 REQUESTS_TOTAL.labels(
                     tenant=self.auth.tenant_name,
                     provider=chosen.name,
@@ -307,26 +398,67 @@ class StreamingSession:
                     status="success",
                     streamed="true",
                 ).inc()
+                REQUEST_DURATION.labels(provider=chosen.name, model=chosen.model, streamed="true").observe(
+                    latency_ms / 1000
+                )
+                if cost.usd > 0:
+                    ESTIMATED_COST.labels(
+                        provider=chosen.name, model=chosen.model, tenant=self.auth.tenant_name
+                    ).inc(cost.usd)
+                completed = True
                 yield ("done", outcome)
         except (asyncio.CancelledError, GeneratorExit):
-            log.info("client disconnected during stream", extra={"request_id": self.request_id})
-            async with get_session_factory()() as session:
-                await self._persist(
-                    session,
-                    status="cancelled",
-                    provider=chosen.name if chosen else None,
-                    attempts=attempts,
-                    failover_count=failover_count,
-                    attempt_records=attempt_records,
-                    latency_ms=(time.perf_counter() - started) * 1000,
-                    error=None,
-                    request_hash=request_hash,
-                    content="".join(content_parts),
-                    usage=usage,
+            if not completed:
+                log.info("client disconnected during stream", extra={"request_id": self.request_id})
+                text = "".join(content_parts)
+                final_usage = self._final_usage(text, usage)
+                cost = (
+                    estimate_cost(chosen, final_usage)
+                    if chosen is not None and (text or final_usage.total_tokens)
+                    else CostBreakdown(0.0, "unavailable")
                 )
+                async with get_session_factory()() as session:
+                    await self._persist(
+                        session,
+                        status="cancelled",
+                        provider=chosen.name if chosen else None,
+                        attempts=attempts,
+                        failover_count=failover_count,
+                        attempt_records=attempt_records,
+                        latency_ms=(time.perf_counter() - started) * 1000,
+                        error=None,
+                        request_hash=request_hash,
+                        content=text,
+                        usage=final_usage,
+                        served_model=chosen.model if chosen else None,
+                        cost=cost,
+                        started_at=started_at,
+                    )
+                REQUESTS_TOTAL.labels(
+                    tenant=self.auth.tenant_name,
+                    provider=chosen.name if chosen else "none",
+                    model=self.body.model,
+                    status="cancelled",
+                    streamed="true",
+                ).inc()
             raise
         finally:
+            if self._budget_hold is not None:
+                await self._budget_hold.stop_heartbeat()
             INFLIGHT.dec()
+
+    def _final_usage(self, text: str, usage: Usage) -> Usage:
+        if usage.total_tokens == 0:
+            prompt = prompt_text([m.model_dump(exclude_none=True) for m in self.body.messages])
+            input_tokens = estimate_tokens(prompt)
+            output_tokens = estimate_tokens(text)
+            return Usage(
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                total_tokens=input_tokens + output_tokens,
+                estimated=True,
+            )
+        return usage
 
     async def _persist(
         self,
@@ -343,7 +475,10 @@ class StreamingSession:
         content: str,
         usage: Usage,
         served_model: str | None = None,
+        cost: CostBreakdown | None = None,
+        started_at: datetime | None = None,
     ) -> None:
+        cost = cost or CostBreakdown(0.0, "unavailable")
         record = RequestRecord(
             id=self.request_id,
             tenant_id=self.auth.tenant_id,
@@ -351,7 +486,7 @@ class StreamingSession:
             provider=provider,
             public_model=self.body.model,
             model=served_model or provider,
-            started_at=utcnow(),
+            started_at=started_at or utcnow(),
             completed_at=utcnow(),
             latency_ms=round(latency_ms, 2),
             status=status,
@@ -359,6 +494,8 @@ class StreamingSession:
             output_tokens=usage.output_tokens,
             total_tokens=usage.total_tokens,
             usage_estimated=usage.estimated,
+            cost_usd=cost.usd,
+            cost_source=cost.source,
             routing_outcome="stream_cancelled"
             if status == "cancelled"
             else Router._routing_outcome(failover_count),
@@ -388,8 +525,13 @@ class StreamingSession:
                     detail=attempt.detail,
                 )
             )
+        await release_budget(session, self._budget_hold)
         try:
             await session.commit()
         except Exception:
             await session.rollback()
             log.exception("failed to persist streaming record", extra={"request_id": self.request_id})
+        else:
+            if self._budget_hold is not None:
+                self._budget_hold.ids.clear()
+                self._budget_hold.released = True

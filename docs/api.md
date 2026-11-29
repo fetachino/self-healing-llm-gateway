@@ -134,7 +134,7 @@ Common codes:
 | ---: | --- | --- |
 | 400 | `invalid_request` | Validation/business rule failure |
 | 401 | `invalid_api_key` | Missing or invalid client key |
-| 402 | `budget_exceeded` | Tenant daily/monthly budget reached |
+| 402 | `budget_exceeded` | Tenant daily/monthly budget reached; details include `scope`, `limit_usd`, `spent_usd`, and `reserved_usd` |
 | 403 | `forbidden` | Invalid operator/chaos credential |
 | 404 | `not_found` / `model_not_found` | Unknown resource/model |
 | 409 | `idempotency_in_progress` | Duplicate request still running |
@@ -212,7 +212,7 @@ curl -sS http://localhost:8000/v1/chat/completions \
 
 Poll `GET /v1/deferred/{job_id}`. Pending/running responses return `202` with `X-Deferred-Status`; `dead` returns `200` with `status: dead` and the last error; `succeeded` returns the stored completion envelope plus `X-Deferred-Status: succeeded` (the envelope does not include a top-level `status` field).
 
-Deferred requests cannot use `stream` or `tools`. Queue depth is bounded; a full queue returns `429 queue_full`.
+Deferred requests cannot use `stream` or `tools`. Queue depth is bounded globally and per tenant; a full queue returns `429 queue_full`. Explicit and derived idempotency keys are scoped to the tenant, and reusing a key with a different payload returns `422 idempotency_key_reused`.
 
 ## Admin API
 
@@ -288,9 +288,9 @@ Chaos is intentionally excluded from production client traffic and must never be
 | --- | --- | --- | --- |
 | GET | `/healthz` | none | Liveness |
 | GET | `/readyz` | none | Database/Redis readiness |
-| GET | `/metrics` | none by default | Prometheus exposition |
+| GET | `/metrics` | optional: `Authorization: Bearer` or `X-Metrics-Token` when `SHG_METRICS_TOKEN` is set; none when unset | Prometheus exposition |
 | GET | `/docs` | none | Swagger UI |
 | GET | `/openapi.json` | none | OpenAPI schema |
 | GET | `/dashboard/` | admin key in UI | Operator SPA |
 
-Restrict `/metrics`, `/docs`, and admin traffic at the network layer in production.
+`/metrics` exposes aggregate request, provider, latency, queue, token, and cost series; it never exposes prompts, response bodies, or API keys. The endpoint accepts either a valid `Authorization: Bearer` credential or `X-Metrics-Token`; a wrong value in one header does not invalidate a valid value in the other. When `SHG_METRICS_TOKEN` is unset, the endpoint is unauthenticated: nginx does not proxy it, and the Compose backend, Prometheus, and Grafana host ports bind to loopback. The Compose Prometheus entrypoint forwards the token through a `credentials_file` when it is set. Restrict `/metrics`, `/docs`, and admin traffic at the network layer in production, or set the metrics token and configure the scraper with the same credential.

@@ -139,7 +139,7 @@ stateDiagram-v2
     open --> closed: operator reset
 ```
 
-The breaker is keyed by provider name and stored in Redis. Failure timestamps live in a sorted set trimmed to the rolling window. State transitions and probe permits run as Lua scripts so replicas cannot both over-admit probes. On success in half-open, the breaker closes; on failure, it reopens with an escalated cooldown.
+The breaker is keyed by provider name and stored in Redis. Failure timestamps live in a sorted set trimmed to the rolling window. State transitions and probe permits run as Lua scripts so replicas cannot both over-admit probes. After the configured number of probe successes (default 2), the breaker closes; any probe failure reopens it with an escalated cooldown.
 
 ### Health telemetry
 
@@ -158,7 +158,9 @@ stateDiagram-v2
     pending --> cancelled: operator cancel (model supports state)
 ```
 
-Queue jobs are durable rows. Redis is a latency optimization: if the wake-up is lost, the worker's poll loop still finds due jobs. Claims use `FOR UPDATE SKIP LOCKED` and a stale-running recovery path so a crashed worker does not strand work.
+Queue jobs are durable rows. Redis is a latency optimization: if the wake-up is lost, the worker's poll loop still finds due jobs. PostgreSQL claims use `FOR UPDATE SKIP LOCKED`; the SQLite fallback uses a compare-and-swap update so two workers cannot both claim the same pending row. Each claim carries an owner, a random lease token, and an expiry. A heartbeat renews the lease at one third of the lease interval, and every completion/retry update is fenced by `(state=running, lease_token=token)`; a stale worker can no longer overwrite a newer owner's result.
+
+Delivery is **at-least-once**, not exactly-once. If a worker is paused long enough for its lease to expire, recovery may hand the job to another worker while the first is still inside a provider call. Fencing prevents duplicate database transitions, but it cannot undo an upstream call that has already happened. Closing that hole requires provider-side idempotency keys, which are not available for every adapter. This limitation is explicit rather than hidden behind the lease.
 
 ## Data model
 
@@ -170,7 +172,8 @@ Queue jobs are durable rows. Redis is a latency optimization: if the wake-up is 
 | `requests` | One row per gateway request: status, provider, latency, tokens, cost/provenance, cache, source, client fingerprint |
 | `routing_events` | Ordered attempt trace including breaker skips and chaos flags |
 | `breaker_transitions` | Durable audit of state changes and reasons |
-| `queue_jobs` | Payload, state, attempts, next attempt, lease, response, last error |
+| `queue_jobs` | Payload, state, attempts, next attempt, owner/token/lease expiry, response, last error |
+| `budget_holds` | Durable per-tenant admission reservations with period, amount, and expiry |
 | `fault_injections` | Chaos rules and their lifecycle |
 | `audit_log` | Operator actions such as breaker reset and queue retry |
 | `provider_health_snapshots` | Periodic health/EWMA history |
@@ -182,8 +185,10 @@ PostgreSQL is the system of record. Redis is treated as rebuildable coordination
 - **Idempotency:** Redis reservations prevent concurrent duplicate work; the final response is stored after success. PostgreSQL queue enqueue also checks a tenant-scoped idempotency key.
 - **Rate limiting:** a single Lua script increments and expires the window, returning a retry-after value when denied.
 - **Breaker:** state and probe permits are updated atomically in Redis; PostgreSQL records transitions for history.
-- **Queue:** row locks plus `SKIP LOCKED` allow multiple workers; a lease timestamp prevents duplicate delivery of a running job.
-- **Cache:** tenant ID is part of the key, and cached entries are re-checked against the tenant before use.
+- **Queue:** PostgreSQL row locks plus `SKIP LOCKED` allow multiple workers. SQLite claims use a conditional update. Expired leases are recoverable, live leases are renewed, and terminal updates are token-fenced. Delivery is at-least-once, not exactly-once.
+- **Cache:** tenant ID is part of the key, so a hit is only readable by the tenant that stored it.
+- **Budgets:** admission takes a per-tenant PostgreSQL advisory lock, sums committed request cost plus unexpired `budget_holds`, and commits the hold before the provider call. The request record and hold release commit in one transaction. Redis is not in this path, so flushing Redis cannot reset spend or limits. SQLite uses a process-local lock and is a development/test fallback only.
+- **Budget limits are admission guards, not hard financial caps.** The reservation is a conservative token/price bound, but a provider may report more tokens or a higher cost than that bound, and a process crash after the provider call but before the ledger commit can lose that spend. Active requests renew their holds at one third of `budget_hold_seconds` (default 600); abandoned holds expire after that base lifetime. Renewal only updates unexpired rows, so a delayed heartbeat cannot resurrect a hold that admission has already reused.
 
 ## Streaming
 
@@ -191,7 +196,11 @@ Streaming is handled by `StreamingSession`. The router chooses and attempts a pr
 
 ## Observability
 
-The application exports a dedicated Prometheus registry at `/metrics`. Grafana is provisioned with a dashboard for traffic, errors, latency percentiles, breaker state, failover/retry rates, cache results, queue depth, tokens, and estimated cost. Logs are JSON with request IDs and secret redaction. OpenTelemetry and Langfuse exporters are optional and disabled by default.
+The application exports a dedicated Prometheus registry at `/metrics`. Grafana is provisioned with a dashboard for traffic, errors, latency percentiles, breaker state, failover/retry rates, cache results, queue depth, tokens, and estimated cost. The endpoint contains aggregate counters, labels, and latency histograms, never prompts, API keys, or response bodies.
+
+Set `SHG_METRICS_TOKEN` to require `Authorization: Bearer <token>` or `X-Metrics-Token: <token>` on `/metrics`; either valid credential is accepted. The Compose Prometheus entrypoint renders the token into a `credentials_file`, so enabling protection does not break scraping. When it is unset, the endpoint is unauthenticated by design for the single-host Compose reference: Prometheus scrapes it over the internal network, nginx does not proxy the path, and the backend, Prometheus, and Grafana host ports bind to loopback. In any other topology, set the token or enforce a network policy that allows only the monitoring scraper. This is a deployment decision, not an application default that silently assumes isolation.
+
+Logs are JSON with request IDs and secret redaction. OpenTelemetry and Langfuse exporters are optional and disabled by default.
 
 ## Deployment topology
 

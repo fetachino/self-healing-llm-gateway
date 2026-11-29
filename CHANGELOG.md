@@ -2,6 +2,40 @@
 
 All notable changes to this project are documented here. The format follows Keep a Changelog; versions use semantic versioning.
 
+## [1.0.1] - 2026-11-29
+
+### Fixed
+
+- Retry backoff now implements full jitter: the capped exponential delay is computed first, then a uniform delay in `[0, capped_delay]` is drawn. The previous implementation used equal jitter despite the documentation.
+- Provider routing now enforces declared capabilities: tool requests skip providers without tool support, streaming requests require streaming support, and a model with no compatible deployment returns a clear `400 provider_capability_mismatch` instead of a late provider failure.
+- Weighted routing handles mixed zero/positive weights and an all-zero band without selecting a zero-weight deployment or raising.
+- Circuit breakers no longer poison a provider after a terminal request error, and a success observed while a breaker is open no longer erases the failure evidence that opened it. The rolling failure window is no longer cleared by every success, success only closes a half-open breaker after the configured number of probes, and snapshots count only failures inside the window.
+- The exact-match cache key now includes `logit_bias`, and `logit_bias` is forwarded to LiteLLM providers instead of being accepted and ignored.
+- Idempotency fingerprints no longer include the key itself, so a key supplied by header on one request and in the body on a retry replays correctly. Reservations are released on unexpected exceptions, and streaming requests with idempotency keys are rejected explicitly rather than silently ignoring the key.
+- Budget admission is now durable and atomic. A per-tenant PostgreSQL advisory lock serializes the spend/hold check, a conservative reservation is committed to `budget_holds` before the provider call, and the request record plus hold release commit together. Redis counters are no longer the budget ledger, so a Redis flush cannot reset spend, and cache-hit cost is excluded from the spend sum. Active requests renew their holds at one third of the configured lifetime; renewal refuses to resurrect an expired hold, so a long stream cannot outlive its reservation while abandoned holds still expire.
+- Deferred queue idempotency is tenant-scoped in the schema via a new Alembic migration. Reusing a key with a different payload returns `422 idempotency_key_reused`, and concurrent enqueue races re-read the winning row.
+- Queue claims now carry an owner, random lease token, and expiry. Workers renew at one third of the lease interval; recovery only reclaims expired leases through a conditional update; completion and retry transitions are fenced by the token, so a stale worker cannot overwrite a newer result.
+- Queue workers wake on a Redis enqueue signal, stale-job recovery respects the attempt budget, and queue depth is bounded per tenant as well as globally. The depth check and insert are serialized with a PostgreSQL transaction advisory lock (or a process-local lock on SQLite), closing the last-slot race.
+- Worker shutdown cancels its Redis wait tasks and releases an interrupted claim instead of leaking tasks or dead-lettering healthy work.
+- `/metrics` can require a bearer token via `SHG_METRICS_TOKEN`; an empty value is treated as unset. Either a valid bearer credential or `X-Metrics-Token` is accepted, and a wrong value in one header no longer invalidates the other. nginx no longer proxies `/metrics`, the backend and Prometheus host ports bind to loopback by default, and the Compose Prometheus entrypoint forwards the optional token through a `credentials_file`.
+- The breaker test no longer depends on a sub-second cooldown elapsing while PostgreSQL work runs.
+- Terminal provider errors and mid-stream failures no longer record a successful provider attempt/breaker success for a stream that then fails. Streaming now forwards tool-call deltas and provider usage chunks, and records cost for partial streams and client cancellations.
+- Admin cost totals and the Prometheus estimated-cost counter no longer count cache-hit cost as billable spend; cache savings remain visible separately.
+- Gateway secret redaction now covers URL-safe key secrets, request IDs are bounded and validated before use, and chunked request bodies are capped before parsing.
+- Missing provider token usage on non-streaming responses is estimated instead of recorded as zero, and failed requests attribute the provider that actually failed rather than a breaker-skipped candidate.
+
+### Changed
+
+- Added a Software and tech stack section to the README and corrected cache eligibility, budget, half-open probe, queue idempotency/depth/lease, metrics security, and streaming idempotency descriptions.
+- CI now runs the complete backend suite twice: once on SQLite and once against a PostgreSQL 16 service, so PostgreSQL-specific locking, migrations, and SQL paths are exercised rather than inferred.
+- Bumped the application, backend package, frontend package, and dashboard fallback version to 1.0.1.
+- Added regression coverage for full jitter, capability routing, zero weights, cache key isolation, breaker failure windows and stale successes, tenant-scoped queue idempotency, queue wake-up behavior, streamed tool calls, idempotency source mixing, and request-body/request-ID bounds.
+
+### Upgrade notes
+
+- Run `alembic upgrade head`. Migration `601f6eccded3` drops the global queue idempotency uniqueness constraint and adds `UNIQUE (tenant_id, idempotency_key)`; its downgrade restores the old constraint.
+- Migration `7b2f9c4d1a6e` adds `budget_holds` and queue lease columns. Existing running jobs have no lease; recovery falls back to the legacy `updated_at` cutoff until they are next claimed. Rolling back removes the new table and lease columns.
+
 ## [1.0.0] - 2026-11-28
 
 ### Added

@@ -12,7 +12,7 @@ from typing import Any
 from app.config import get_settings
 
 _SECRET_PATTERNS = [
-    re.compile(r"shg_[a-z]+_[0-9a-f]{8}_[0-9a-f]{24,}", re.IGNORECASE),
+    re.compile(r"shg_[a-z]+_[0-9a-f]{8}_[A-Za-z0-9_-]{8,}", re.IGNORECASE),
     re.compile(r"sk-[A-Za-z0-9_-]{12,}"),
     re.compile(r"(?i)bearer[ ]+[A-Za-z0-9._~+/=-]{8,}"),
     re.compile(r"(?i)(authorization|x-admin-key|api[_-]?key)[ ]*[:=][ ]*[^ ]+"),

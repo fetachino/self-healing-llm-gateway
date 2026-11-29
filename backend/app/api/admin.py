@@ -103,6 +103,7 @@ async def overview(
     successes = [row for row in live if row.status == "success"]
     failures = [row for row in live if row.status == "error"]
     cache_hits = [row for row in live if row.cache_hit]
+    billable = [row for row in live if not row.cache_hit]
     latencies = [float(row.latency_ms) for row in live if row.latency_ms is not None]
     total = len(live)
     providers: dict[str, dict[str, Any]] = defaultdict(
@@ -112,7 +113,8 @@ async def overview(
         key = row.provider or "none"
         providers[key]["requests"] += 1
         providers[key]["errors"] += 1 if row.status == "error" else 0
-        providers[key]["cost_usd"] += float(row.cost_usd or 0.0)
+        if not row.cache_hit:
+            providers[key]["cost_usd"] += float(row.cost_usd or 0.0)
         providers[key]["tokens"] += int(row.total_tokens or 0)
     for entry in providers.values():
         entry["cost_usd"] = round(entry["cost_usd"], 6)
@@ -131,7 +133,8 @@ async def overview(
             "failovers": sum(int(row.failover_count or 0) for row in live),
             "retries": sum(int(row.retry_count or 0) for row in live),
             "tokens": sum(int(row.total_tokens or 0) for row in live),
-            "estimated_cost_usd": round(sum(float(row.cost_usd or 0.0) for row in live), 6),
+            "billable_requests": len(billable),
+            "estimated_cost_usd": round(sum(float(row.cost_usd or 0.0) for row in billable), 6),
             "estimated_savings_usd": round(sum(float(row.cost_usd or 0.0) for row in cache_hits), 6),
         },
         "latency": _latency_stats(latencies),
@@ -189,7 +192,8 @@ async def timeseries(
         bucket["requests"] += 1
         bucket["errors"] += 1 if row.status == "error" else 0
         bucket["tokens"] += int(row.total_tokens or 0)
-        bucket["cost"] += float(row.cost_usd or 0.0)
+        if not row.cache_hit:
+            bucket["cost"] += float(row.cost_usd or 0.0)
         if row.latency_ms is not None:
             bucket["latencies"].append(float(row.latency_ms))
     series = []
@@ -490,21 +494,26 @@ async def costs(
     )
     by_model: dict[str, dict[str, Any]] = defaultdict(lambda: {"requests": 0, "cost_usd": 0.0, "tokens": 0})
     by_source: dict[str, float] = defaultdict(float)
+    billable = [row for row in rows if not row.cache_hit]
     for row in rows:
         provider = row.provider or "none"
         by_provider[provider]["requests"] += 1
-        by_provider[provider]["cost_usd"] += float(row.cost_usd or 0.0)
         by_provider[provider]["tokens"] += int(row.total_tokens or 0)
         model = row.public_model or "unknown"
         by_model[model]["requests"] += 1
-        by_model[model]["cost_usd"] += float(row.cost_usd or 0.0)
         by_model[model]["tokens"] += int(row.total_tokens or 0)
-        by_source[row.cost_source] += float(row.cost_usd or 0.0)
+        if row.cache_hit:
+            continue
+        cost = float(row.cost_usd or 0.0)
+        by_provider[provider]["cost_usd"] += cost
+        by_model[model]["cost_usd"] += cost
+        by_source[row.cost_source] += cost
     return {
         "window_minutes": window_minutes,
         "totals": {
             "requests": len(rows),
-            "estimated_cost_usd": round(sum(float(row.cost_usd or 0.0) for row in rows), 6),
+            "billable_requests": len(billable),
+            "estimated_cost_usd": round(sum(float(row.cost_usd or 0.0) for row in billable), 6),
             "tokens": sum(int(row.total_tokens or 0) for row in rows),
             "cache_savings_usd": round(sum(float(row.cost_usd or 0.0) for row in rows if row.cache_hit), 6),
             "provider_reported_usd": round(by_source.get("provider_reported", 0.0), 6),
@@ -519,7 +528,10 @@ async def costs(
             {"model": key, **value, "cost_usd": round(value["cost_usd"], 6)}
             for key, value in sorted(by_model.items(), key=lambda item: item[1]["cost_usd"], reverse=True)
         ],
-        "note": "Costs are gateway estimates unless cost_source is provider_reported. Not billing data.",
+        "note": (
+            "Billable cost excludes cache hits; cache_savings_usd is the avoided cost. "
+            "Costs are gateway estimates unless cost_source is provider_reported. Not billing data."
+        ),
     }
 
 

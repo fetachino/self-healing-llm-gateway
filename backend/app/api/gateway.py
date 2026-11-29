@@ -103,7 +103,12 @@ def response_headers(outcome: GatewayOutcome, rate_limit: int, remaining: int) -
 
 
 def request_fingerprint(body: ChatCompletionRequest) -> str:
-    payload = json.dumps(body.model_dump(mode="json"), sort_keys=True, default=str)
+    # The key identifies the request; it is not part of the request payload.
+    payload = json.dumps(
+        body.model_dump(mode="json", exclude={"idempotency_key"}),
+        sort_keys=True,
+        default=str,
+    )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
@@ -157,6 +162,8 @@ async def chat_completions(
         return JSONResponse(accepted.model_dump(), status_code=202, headers={"X-Request-Id": request_id})
 
     if body.stream:
+        if idempotency_key:
+            raise InvalidRequestError("Idempotency keys are not supported for streaming responses")
         session_obj = StreamingSession(
             get_router(),
             auth,
@@ -165,6 +172,11 @@ async def chat_completions(
             source="live",
             client_fingerprint=request.headers.get("User-Agent", "")[:64] or None,
         )
+        try:
+            await session_obj.preflight()
+        except Exception:
+            await session_obj.release()
+            raise
         return StreamingResponse(
             _sse_stream(session_obj, request, body),
             media_type="text/event-stream",
@@ -211,6 +223,7 @@ async def chat_completions(
             request_id=request_id,
             source="live",
             client_fingerprint=request.headers.get("User-Agent", "")[:64] or None,
+            idempotency_key=idempotency_key,
         )
     except GatewayError as exc:
         if reserved and idempotency_key:
@@ -219,6 +232,10 @@ async def chat_completions(
             BUDGET_REJECTED.labels(
                 tenant=auth.tenant_name, scope=str(exc.details.get("scope", "unknown"))
             ).inc()
+        raise
+    except Exception:
+        if reserved and idempotency_key:
+            await store.release_idempotency(auth.tenant_id, idempotency_key)
         raise
     envelope = build_response(outcome, body)
     if reserved and idempotency_key:
@@ -258,6 +275,20 @@ async def _sse_stream(
     request: Request,
     body: ChatCompletionRequest,
 ) -> AsyncIterator[str]:
+    try:
+        async for chunk in _sse_stream_inner(session_obj, request, body):
+            yield chunk
+    finally:
+        # A client can disconnect before the first delta is consumed. The hold
+        # must not survive until its expiry in that case.
+        await session_obj.release()
+
+
+async def _sse_stream_inner(
+    session_obj: StreamingSession,
+    request: Request,
+    body: ChatCompletionRequest,
+) -> AsyncIterator[str]:
     created = int(time.time())
     completion = f"chatcmpl-{session_obj.request_id}"
     yield _chunk(completion, created, body.model, {"role": "assistant", "content": ""})
@@ -267,6 +298,8 @@ async def _sse_stream(
                 break
             if kind == "delta":
                 yield _chunk(completion, created, body.model, {"content": payload})
+            elif kind == "tool_calls":
+                yield _chunk(completion, created, body.model, {"tool_calls": payload})
             elif kind == "done":
                 outcome = payload
                 yield _chunk(

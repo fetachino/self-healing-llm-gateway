@@ -50,7 +50,7 @@ Before exposing a deployment:
 2. Terminate TLS at a trusted proxy and forward only the headers the gateway is configured to trust.
 3. Keep PostgreSQL and Redis on a private network. Enable Redis authentication and persistence; back up PostgreSQL.
 4. Disable chaos in production (`SHG_CHAOS_ENABLED=false`) unless you are actively running a controlled drill.
-5. Restrict `/api/admin`, `/internal/chaos`, `/metrics`, and `/docs` to trusted networks or an identity-aware proxy.
+5. Restrict `/api/admin`, `/internal/chaos`, `/metrics`, and `/docs` to trusted networks or an identity-aware proxy. The Compose reference binds the backend, Prometheus, and Grafana host ports to loopback and does not proxy `/metrics` through nginx.
 6. Rotate keys by inserting a replacement and setting `revoked_at` on the old key; do not reuse key material.
 7. Pin container images by digest and scan them in your supply chain.
 8. Review the known limitations in the README; prompt policy and per-user RBAC are not provided.
