@@ -85,6 +85,7 @@ class ProviderRequest:
     tool_choice: str | dict[str, Any] | None = None
     response_format: dict[str, Any] | None = None
     seed: int | None = None
+    logit_bias: dict[str, float] | None = None
     user: str | None = None
     timeout_seconds: float = 30.0
     extra: dict[str, Any] = field(default_factory=dict)

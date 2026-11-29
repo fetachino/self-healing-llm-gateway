@@ -20,7 +20,7 @@ class Settings(BaseSettings):
 
     # --- identity -------------------------------------------------------
     app_name: str = "Self-Healing LLM Gateway"
-    version: str = "1.0.0"
+    version: str = "1.0.1"
     environment: Literal["development", "test", "production"] = "development"
     log_level: str = "INFO"
     log_json: bool = True
@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     max_request_bytes: int = 256 * 1024
     default_public_model: str = "smart-chat"
     trust_proxy_headers: bool = False
+    # When set, /metrics requires "Authorization: Bearer <token>" or
+    # "X-Metrics-Token: <token>". Left unset for local Compose: the endpoint must
+    # then be protected by network policy and is documented as such.
+    metrics_token: SecretStr | None = None
 
     # --- routing & resilience -------------------------------------------
     request_timeout_seconds: float = 30.0
@@ -56,6 +60,9 @@ class Settings(BaseSettings):
     default_rate_limit_rpm: int = 120
     default_daily_budget_usd: float = 5.0
     default_monthly_budget_usd: float = 50.0
+    # Holds expire if a worker dies between admission and ledger commit. They are
+    # deliberately longer than the maximum provider timeout (30s * 4 attempts).
+    budget_hold_seconds: int = 600
 
     # --- cache ----------------------------------------------------------
     cache_enabled: bool = True
@@ -65,11 +72,15 @@ class Settings(BaseSettings):
     # --- deferred queue -------------------------------------------------
     queue_enabled: bool = True
     queue_max_depth: int = 1000
+    queue_max_depth_per_tenant: int = 200
     queue_max_attempts: int = 5
     queue_base_backoff_seconds: float = 1.0
     queue_max_backoff_seconds: float = 60.0
     queue_poll_interval_seconds: float = 1.0
     queue_worker_concurrency: int = 2
+    # Long enough for a 30s provider timeout plus four attempts. Workers renew
+    # at one third of this interval; recovery only touches expired leases.
+    queue_lease_seconds: int = 300
 
     # --- chaos ----------------------------------------------------------
     chaos_enabled: bool = False
@@ -88,6 +99,13 @@ class Settings(BaseSettings):
     seed_demo_data: bool = False
     bootstrap_api_key: SecretStr | None = None
     bootstrap_tenant_name: str = "Development tenant"
+
+    @field_validator("metrics_token", mode="before")
+    @classmethod
+    def _empty_metrics_token_is_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
     @field_validator("cors_origins", mode="before")
     @classmethod

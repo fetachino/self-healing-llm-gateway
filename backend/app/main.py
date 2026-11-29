@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import hmac
 import logging
+import re
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -62,6 +64,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     log.info("gateway stopped")
 
 
+_REQUEST_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$")
+
+
+def request_id_from_header(value: str | None) -> str:
+    candidate = (value or "").strip()
+    return candidate if _REQUEST_ID.fullmatch(candidate) else str(uuid4())
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
@@ -79,7 +89,7 @@ def create_app() -> FastAPI:
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
-        request_id = request.headers.get("X-Request-Id") or str(uuid4())
+        request_id = request_id_from_header(request.headers.get("X-Request-Id"))
         request.state.request_id = request_id
         started = time.perf_counter()
         response = await call_next(request)
@@ -101,24 +111,39 @@ def create_app() -> FastAPI:
             )
         return response
 
+    def too_large(request: Request) -> JSONResponse:
+        return JSONResponse(
+            {
+                "error": {
+                    "message": f"Request body exceeds the {settings.max_request_bytes} byte limit",
+                    "type": "payload_too_large",
+                    "code": "payload_too_large",
+                    "class": "bad_request",
+                    "retryable": False,
+                    "request_id": getattr(request.state, "request_id", None),
+                }
+            },
+            status_code=413,
+        )
+
     @app.middleware("http")
     async def limit_body_size(request: Request, call_next):
         if request.method in ("POST", "PUT", "PATCH"):
             length = request.headers.get("content-length")
-            if length and length.isdigit() and int(length) > settings.max_request_bytes:
-                return JSONResponse(
-                    {
-                        "error": {
-                            "message": f"Request body exceeds the {settings.max_request_bytes} byte limit",
-                            "type": "payload_too_large",
-                            "code": "payload_too_large",
-                            "class": "bad_request",
-                            "retryable": False,
-                            "request_id": getattr(request.state, "request_id", None),
-                        }
-                    },
-                    status_code=413,
-                )
+            if length and length.isdigit():
+                if int(length) > settings.max_request_bytes:
+                    return too_large(request)
+            elif not length:
+                # Chunked bodies have no Content-Length. Buffer up to the cap so the
+                # ASGI app never receives an unbounded body.
+                chunks: list[bytes] = []
+                size = 0
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > settings.max_request_bytes:
+                        return too_large(request)
+                    chunks.append(chunk)
+                request._body = b"".join(chunks)  # type: ignore[attr-defined]
         return await call_next(request)
 
     app.add_middleware(
@@ -244,7 +269,23 @@ def create_app() -> FastAPI:
         )
 
     @app.get("/metrics", tags=["operations"])
-    async def metrics() -> Response:
+    async def metrics(
+        authorization: str | None = Header(default=None),
+        x_metrics_token: str | None = Header(default=None),
+    ) -> Response:
+        expected = settings.metrics_token
+        if expected is not None:
+            plain = expected.get_secret_value()
+            scheme, _, credential = (authorization or "").partition(" ")
+            bearer = credential.strip() if scheme.lower() == "bearer" else ""
+            provided = x_metrics_token or bearer
+            if not provided or not hmac.compare_digest(provided, plain):
+                return Response(
+                    content='{"error":{"code":"unauthorized","message":"metrics token required"}}',
+                    media_type="application/json",
+                    status_code=401,
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
         body, content_type = render_metrics()
         return Response(content=body, media_type=content_type)
 

@@ -12,12 +12,12 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.budget import BudgetReservation, release_budget, reserve_budget
 from app.cache import CacheHit, ResponseCache, eligibility
 from app.chaos import ChaosManager
 from app.config import get_settings
 from app.errors import (
     TERMINAL_CLASSES,
-    BudgetExceeded,
     ErrorClass,
     GatewayError,
     ProviderUnavailable,
@@ -39,7 +39,7 @@ from app.metrics import (
     UPSTREAM_ATTEMPTS,
 )
 from app.models import RequestRecord, RoutingEvent, utcnow
-from app.providers.base import Deployment, ProviderRequest, Usage
+from app.providers.base import Deployment, ProviderRequest, Usage, estimate_tokens, prompt_text
 from app.providers.litellm_provider import LiteLLMProvider
 from app.providers.mock import MOCK_PROVIDER
 from app.redis_state import StateStore, get_store
@@ -108,12 +108,20 @@ class Router:
         request_id: str,
         source: str = "live",
         client_fingerprint: str | None = None,
+        deferred: bool = False,
+        idempotency_key: str | None = None,
     ) -> GatewayOutcome:
         started = time.perf_counter()
+        started_at = utcnow()
         INFLIGHT.inc()
         try:
             deployments = await load_deployments(session)
-            candidates = select_candidates(deployments, body.model)
+            candidates = select_candidates(
+                deployments,
+                body.model,
+                require_tools=bool(body.tools),
+                require_streaming=body.stream,
+            )
             attempt_records: list[AttemptRecord] = []
             candidate_index = 0
             request_hash = hashlib.sha256(str(body.cache_key_payload()).encode("utf-8")).hexdigest()
@@ -122,7 +130,9 @@ class Router:
             if use_cache:
                 hit = await self.cache.get(auth.tenant_id, body)
                 if hit is not None:
-                    cached = self._outcome_from_cache(hit, request_id=request_id, started=started)
+                    cached = self._outcome_from_cache(
+                        hit, request_id=request_id, started=started, started_at=started_at
+                    )
                     CACHE_EVENTS.labels(result="hit").inc()
                     CACHE_SAVINGS.inc(cached.cost.usd)
                     attempt_records.append(
@@ -140,6 +150,8 @@ class Router:
                         client_fingerprint=client_fingerprint,
                         request_hash=request_hash,
                         streamed=False,
+                        deferred=deferred,
+                        idempotency_key=idempotency_key,
                     )
                     self._observe(cached, auth, streamed=False)
                     log.info(
@@ -151,7 +163,7 @@ class Router:
             else:
                 CACHE_EVENTS.labels(result="bypass").inc()
 
-            await self._check_budget(auth)
+            budget_hold = await self._check_budget(session, auth, body, candidates)
 
             last_error: GatewayError | None = None
             attempts = 0
@@ -224,7 +236,20 @@ class Router:
                             chaos=effect is not None,
                         )
                     )
-                    cost = estimate_cost(chosen, result.usage)
+                    result_usage = result.usage
+                    if result_usage.total_tokens == 0:
+                        prompt = prompt_text(
+                            [message.model_dump(exclude_none=True) for message in body.messages]
+                        )
+                        input_tokens = estimate_tokens(prompt)
+                        output_tokens = estimate_tokens(result.content or "")
+                        result_usage = Usage(
+                            input_tokens=input_tokens,
+                            output_tokens=output_tokens,
+                            total_tokens=input_tokens + output_tokens,
+                            estimated=True,
+                        )
+                    cost = estimate_cost(chosen, result_usage)
                     outcome = GatewayOutcome(
                         request_id=request_id,
                         provider=chosen.name,
@@ -232,7 +257,7 @@ class Router:
                         served_model=result.model,
                         content=result.content,
                         finish_reason=result.finish_reason,
-                        usage=result.usage,
+                        usage=result_usage,
                         cost=cost,
                         cache_hit=False,
                         attempts=attempts,
@@ -240,18 +265,20 @@ class Router:
                         latency_ms=(time.perf_counter() - started) * 1000,
                         tool_calls=result.tool_calls,
                         routing_outcome=self._routing_outcome(failover_count),
+                        created_at=started_at,
                     )
                     break
 
                 assert error is not None
                 last_error = error
                 previous_provider = chosen.name
-                await self.breaker.record_failure(
-                    chosen.name, error_class=str(error.error_class), request_id=request_id
-                )
-                await self.store.record_health(
-                    chosen.name, ok=False, latency_ms=latency_ms, error_class=str(error.error_class)
-                )
+                if error.error_class not in TERMINAL_CLASSES:
+                    await self.breaker.record_failure(
+                        chosen.name, error_class=str(error.error_class), request_id=request_id
+                    )
+                    await self.store.record_health(
+                        chosen.name, ok=False, latency_ms=latency_ms, error_class=str(error.error_class)
+                    )
                 PROVIDER_LATENCY.labels(provider=chosen.name, outcome="error").observe(latency_ms / 1000)
                 PROVIDER_ERRORS.labels(provider=chosen.name, error_class=str(error.error_class)).inc()
                 UPSTREAM_ATTEMPTS.labels(
@@ -282,6 +309,10 @@ class Router:
                         client_fingerprint=client_fingerprint,
                         request_hash=request_hash,
                         latency_ms=(time.perf_counter() - started) * 1000,
+                        started_at=started_at,
+                        deferred=deferred,
+                        idempotency_key=idempotency_key,
+                        budget_hold=budget_hold,
                     )
                     raise error
                 if attempts >= max_attempts:
@@ -333,6 +364,10 @@ class Router:
                     client_fingerprint=client_fingerprint,
                     request_hash=request_hash,
                     latency_ms=(time.perf_counter() - started) * 1000,
+                    started_at=started_at,
+                    deferred=deferred,
+                    idempotency_key=idempotency_key,
+                    budget_hold=budget_hold,
                 )
                 raise failure
 
@@ -366,6 +401,9 @@ class Router:
                 client_fingerprint=client_fingerprint,
                 request_hash=request_hash,
                 streamed=False,
+                deferred=deferred,
+                idempotency_key=idempotency_key,
+                budget_hold=budget_hold,
             )
             self._observe(outcome, auth, streamed=False)
             log.info(
@@ -406,6 +444,7 @@ class Router:
             tool_choice=body.tool_choice,
             response_format=body.response_format,
             seed=body.seed,
+            logit_bias=body.logit_bias,
             user=body.user,
             timeout_seconds=deployment.timeout_seconds or settings.request_timeout_seconds,
             extra=extra,
@@ -428,7 +467,9 @@ class Router:
     def _routing_outcome(failover_count: int) -> str:
         return "failover" if failover_count > 0 else "primary"
 
-    def _outcome_from_cache(self, hit: CacheHit, *, request_id: str, started: float) -> GatewayOutcome:
+    def _outcome_from_cache(
+        self, hit: CacheHit, *, request_id: str, started: float, started_at: datetime
+    ) -> GatewayOutcome:
         entry = hit.entry
         usage = usage_from_dict(entry.get("usage", {}))
         return GatewayOutcome(
@@ -449,29 +490,23 @@ class Router:
             latency_ms=(time.perf_counter() - started) * 1000,
             tool_calls=entry.get("tool_calls"),
             routing_outcome="cache",
+            created_at=started_at,
         )
 
-    async def _check_budget(self, auth: AuthContext) -> None:
-        if auth.daily_budget_usd is None and auth.monthly_budget_usd is None:
-            return
-        if auth.daily_budget_usd is not None:
-            spent = await self.store.get_spend(auth.tenant_id, "day")
-            if spent >= auth.daily_budget_usd:
-                raise BudgetExceeded(
-                    "Daily spending limit reached for this tenant",
-                    scope="daily",
-                    limit_usd=auth.daily_budget_usd,
-                    spent_usd=spent,
-                )
-        if auth.monthly_budget_usd is not None:
-            spent = await self.store.get_spend(auth.tenant_id, "month")
-            if spent >= auth.monthly_budget_usd:
-                raise BudgetExceeded(
-                    "Monthly spending limit reached for this tenant",
-                    scope="monthly",
-                    limit_usd=auth.monthly_budget_usd,
-                    spent_usd=spent,
-                )
+    async def _check_budget(
+        self,
+        session: AsyncSession,
+        auth: AuthContext,
+        body: ChatCompletionRequest,
+        candidates: list[Deployment],
+    ) -> BudgetReservation:
+        """Reserve a conservative upper bound before any provider call.
+
+        The reservation and the committed request ledger live in PostgreSQL, so a
+        Redis flush cannot silently reset spend. The hold is released in the same
+        transaction that records the final cost.
+        """
+        return await reserve_budget(session, auth, body, candidates)
 
     def _observe(self, outcome: GatewayOutcome, auth: AuthContext, *, streamed: bool) -> None:
         REQUESTS_TOTAL.labels(
@@ -509,6 +544,9 @@ class Router:
         client_fingerprint: str | None,
         request_hash: str,
         streamed: bool,
+        deferred: bool = False,
+        idempotency_key: str | None = None,
+        budget_hold: BudgetReservation | None = None,
     ) -> None:
         record = RequestRecord(
             id=outcome.request_id,
@@ -532,8 +570,9 @@ class Router:
             failover_count=failover_count,
             cache_hit=outcome.cache_hit,
             streamed=streamed,
-            deferred=False,
+            deferred=deferred,
             source=source,
+            idempotency_key=idempotency_key,
             request_hash=request_hash,
             client_fingerprint=client_fingerprint,
             request_preview=self._preview_request(body),
@@ -554,16 +593,16 @@ class Router:
                     detail=attempt.detail,
                 )
             )
+        await release_budget(session, budget_hold)
         try:
             await session.commit()
         except Exception:
             await session.rollback()
             log.exception("failed to persist request record", extra={"request_id": outcome.request_id})
-        try:
-            if not outcome.cache_hit:
-                await self.store.add_spend(auth.tenant_id, outcome.cost.usd)
-        except Exception:
-            log.exception("failed to update spend counters")
+        else:
+            if budget_hold is not None:
+                budget_hold.ids.clear()
+                budget_hold.released = True
 
     async def _persist_failure(
         self,
@@ -580,15 +619,23 @@ class Router:
         client_fingerprint: str | None,
         request_hash: str,
         latency_ms: float,
+        started_at: datetime,
+        deferred: bool = False,
+        idempotency_key: str | None = None,
+        budget_hold: BudgetReservation | None = None,
     ) -> None:
+        last_attempted_provider = next(
+            (attempt.provider for attempt in reversed(attempt_records) if attempt.outcome != "breaker_open"),
+            None,
+        )
         record = RequestRecord(
             id=request_id,
             tenant_id=auth.tenant_id,
             api_key_id=auth.api_key_id,
-            provider=attempt_records[-1].provider if attempt_records else None,
+            provider=last_attempted_provider,
             public_model=body.model,
             model=None,
-            started_at=utcnow(),
+            started_at=started_at,
             completed_at=utcnow(),
             latency_ms=round(latency_ms, 2),
             status="error",
@@ -598,8 +645,9 @@ class Router:
             error_class=str(error.error_class),
             error_message=redact(error.message)[:1000],
             streamed=body.stream,
-            deferred=False,
+            deferred=deferred,
             source=source,
+            idempotency_key=idempotency_key,
             request_hash=request_hash,
             client_fingerprint=client_fingerprint,
             request_preview=self._preview_request(body),
@@ -626,11 +674,16 @@ class Router:
             status="error",
             streamed=str(body.stream).lower(),
         ).inc()
+        await release_budget(session, budget_hold)
         try:
             await session.commit()
         except Exception:
             await session.rollback()
             log.exception("failed to persist failed request record", extra={"request_id": request_id})
+        else:
+            if budget_hold is not None:
+                budget_hold.ids.clear()
+                budget_hold.released = True
 
     @staticmethod
     def _preview_request(body: ChatCompletionRequest) -> str:

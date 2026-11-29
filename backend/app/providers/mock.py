@@ -89,6 +89,20 @@ class MockProvider:
             piece = word if index == 0 else " " + word
             yield StreamChunk(text=piece)
             await asyncio.sleep(0.002)
+        if request.tools and deployment.supports_tools:
+            first = request.tools[0]
+            function = first.get("function", {}) if isinstance(first, dict) else {}
+            yield StreamChunk(
+                tool_calls=[
+                    {
+                        "id": f"call_{hashlib.sha256(text.encode()).hexdigest()[:16]}",
+                        "type": "function",
+                        "function": {"name": function.get("name", "mock_tool"), "arguments": "{}"},
+                    }
+                ]
+            )
+            yield StreamChunk(finish_reason="tool_calls", usage=usage)
+            return
         yield StreamChunk(finish_reason="stop", usage=usage)
 
 

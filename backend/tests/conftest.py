@@ -81,3 +81,5 @@ async def client(tmp_path):
     reset_worker()
     set_store(None)
     await dispose_engine()
+    # Let aiosqlite worker threads finish queuing callbacks while this loop is alive.
+    await asyncio.sleep(0.05)

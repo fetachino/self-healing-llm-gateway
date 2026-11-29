@@ -85,6 +85,7 @@ class ChatCompletionRequest(BaseModel):
             "seed": self.seed,
             "presence_penalty": self.presence_penalty,
             "frequency_penalty": self.frequency_penalty,
+            "logit_bias": self.logit_bias,
         }
 
 

@@ -16,6 +16,7 @@ from sqlalchemy import (
     MetaData,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -141,6 +142,22 @@ class RequestRecord(Base):
     )
 
 
+class BudgetHold(Base):
+    """A short-lived, durable reservation for a request whose final cost is unknown."""
+
+    __tablename__ = "budget_holds"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True)
+    period: Mapped[str] = mapped_column(String(8))
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    amount_usd: Mapped[float] = mapped_column(Float)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    __table_args__ = (Index("ix_budget_holds_tenant_period", "tenant_id", "period", "window_start"),)
+
+
 class RoutingEvent(Base):
     """Ordered per-attempt diagnostics for a request."""
 
@@ -177,7 +194,7 @@ class QueueJob(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True)
     api_key_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    idempotency_key: Mapped[str] = mapped_column(String(160), unique=True)
+    idempotency_key: Mapped[str] = mapped_column(String(160))
     state: Mapped[str] = mapped_column(String(16), default="pending", index=True)
     payload: Mapped[dict] = mapped_column(JSON)
     response: Mapped[dict | None] = mapped_column(JSON, nullable=True)
@@ -189,8 +206,15 @@ class QueueJob(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     request_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    lease_owner: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    lease_token: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    __table_args__ = (Index("ix_queue_jobs_state_next", "state", "next_attempt_at"),)
+    __table_args__ = (
+        Index("ix_queue_jobs_state_next", "state", "next_attempt_at"),
+        Index("ix_queue_jobs_lease_expiry", "state", "lease_expires_at"),
+        UniqueConstraint("tenant_id", "idempotency_key", name="uq_queue_jobs_tenant_idempotency_key"),
+    )
 
 
 class FaultInjection(Base):

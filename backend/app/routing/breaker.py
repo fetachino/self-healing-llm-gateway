@@ -61,18 +61,18 @@ local failures = KEYS[2]
 local now = tonumber(ARGV[1])
 local required = tonumber(ARGV[2])
 local state = redis.call("HGET", key, "state") or "closed"
-redis.call("DEL", failures)
+if state == "open" then
+  return {"open", "open", "stale_success_ignored"}
+end
 if state == "half_open" then
   local ok = redis.call("HINCRBY", key, "probe_successes", 1)
   if ok >= required then
+    redis.call("DEL", failures)
     redis.call("HSET", key, "state", "closed", "probes", 0,
       "probe_successes", 0, "escalations", 0, "opened_at", 0)
     return {"closed", "half_open", "recovery_probes_succeeded"}
   end
   return {"half_open", "half_open", "recovery_probe_succeeded"}
-end
-if state == "open" then
-  return {"open", "open", "stale_success_ignored"}
 end
 return {"closed", "closed", "success"}
 """
@@ -247,6 +247,7 @@ class CircuitBreaker:
             log.exception("failed to persist circuit breaker transition", extra={"provider": provider})
 
     async def reset(self, provider: str, reason: str = "manual_reset") -> None:
+        previous = await self.snapshot(provider)
         await self.store.client.hset(
             f"shg:cb:{provider}",
             mapping={"state": CLOSED, "probes": 0, "probe_successes": 0, "escalations": 0, "opened_at": 0},
@@ -254,12 +255,15 @@ class CircuitBreaker:
         await self.store.client.delete(f"shg:cb:fail:{provider}")
         observe_breaker_state(provider, CLOSED)
         PROVIDER_HEALTHY.labels(provider=provider).set(1)
-        await self._persist(provider, OPEN, CLOSED, reason, None)
+        if previous.state != CLOSED:
+            await self._persist(provider, previous.state, CLOSED, reason, None)
 
     async def snapshot(self, provider: str) -> BreakerSnapshot:
         settings = get_settings()
         data = await self.store.client.hgetall(f"shg:cb:{provider}")
-        failures = await self.store.client.zcard(f"shg:cb:fail:{provider}")
+        now_ms = int(time.time() * 1000)
+        window_ms = int(settings.breaker_window_seconds * 1000)
+        failures = await self.store.client.zcount(f"shg:cb:fail:{provider}", now_ms - window_ms, "+inf")
         state = _text(data.get("state") or CLOSED)
         opened_at = _to_float(data.get("opened_at"))
         cooldown_ms = int(_to_float(data.get("cooldown_ms")) or settings.breaker_cooldown_seconds * 1000)

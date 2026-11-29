@@ -158,29 +158,7 @@ class StateStore:
         )
         return RateDecision(bool(int(allowed)), int(remaining), int(retry_after))
 
-    # --- budgets --------------------------------------------------------
-    @staticmethod
-    def _budget_key(tenant_id: str, period: str) -> str:
-        stamp = datetime.now(UTC)
-        suffix = stamp.strftime("%Y-%m-%d") if period == "day" else stamp.strftime("%Y-%m")
-        return f"shg:budget:{tenant_id}:{period}:{suffix}"
-
-    async def get_spend(self, tenant_id: str, period: str) -> float:
-        raw = await self.client.get(self._budget_key(tenant_id, period))
-        return float(raw) if raw else 0.0
-
-    async def add_spend(self, tenant_id: str, amount: float) -> None:
-        if amount <= 0:
-            return
-        day_key = self._budget_key(tenant_id, "day")
-        month_key = self._budget_key(tenant_id, "month")
-        async with self.client.pipeline(transaction=False) as pipe:
-            pipe.incrbyfloat(day_key, amount)
-            pipe.expire(day_key, 172_800)
-            pipe.incrbyfloat(month_key, amount)
-            pipe.expire(month_key, 2_678_400)
-            await pipe.execute()
-
+    # --- cache ----------------------------------------------------------
     # --- cache ----------------------------------------------------------
     async def cache_get(self, key: str) -> dict[str, Any] | None:
         raw = await self.client.get(key)

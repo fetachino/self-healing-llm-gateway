@@ -64,6 +64,7 @@ class LiteLLMProvider:
             "tool_choice",
             "response_format",
             "seed",
+            "logit_bias",
             "user",
         ):
             value = getattr(request, field)
@@ -98,6 +99,7 @@ class LiteLLMProvider:
                 usage = getattr(chunk, "usage", None)
                 if usage is not None:
                     final_usage = _usage_from(usage)
+                    yield StreamChunk(usage=final_usage)
                 choices = getattr(chunk, "choices", None) or []
                 if not choices:
                     continue
@@ -107,6 +109,12 @@ class LiteLLMProvider:
                 if piece:
                     emitted_text.append(piece)
                     yield StreamChunk(text=piece)
+                raw_tool_calls = getattr(delta, "tool_calls", None) if delta is not None else None
+                if raw_tool_calls:
+                    serialized = [
+                        call.model_dump() if hasattr(call, "model_dump") else call for call in raw_tool_calls
+                    ]
+                    yield StreamChunk(tool_calls=serialized)
                 finish = getattr(choice, "finish_reason", None)
                 if finish:
                     usage = final_usage or Usage(

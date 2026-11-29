@@ -108,13 +108,25 @@ class RateLimitExceeded(GatewayError):
 
 
 class BudgetExceeded(GatewayError):
-    def __init__(self, message: str, scope: str, limit_usd: float, spent_usd: float) -> None:
+    def __init__(
+        self,
+        message: str,
+        scope: str,
+        limit_usd: float,
+        spent_usd: float,
+        reserved_usd: float = 0.0,
+    ) -> None:
         super().__init__(
             message,
             code="budget_exceeded",
             status_code=402,
             error_class=ErrorClass.BAD_REQUEST,
-            details={"scope": scope, "limit_usd": limit_usd, "spent_usd": round(spent_usd, 6)},
+            details={
+                "scope": scope,
+                "limit_usd": limit_usd,
+                "spent_usd": round(spent_usd, 6),
+                "reserved_usd": round(reserved_usd, 6),
+            },
         )
 
 
@@ -148,6 +160,26 @@ class NoRouteForModel(GatewayError):
             status_code=404,
             error_class=ErrorClass.BAD_REQUEST,
             details={"requested_model": model, "available_models": available},
+        )
+
+
+class NoCompatibleProvider(GatewayError):
+    def __init__(self, model: str, *, requires_tools: bool, requires_streaming: bool) -> None:
+        requirements = []
+        if requires_tools:
+            requirements.append("tool calling")
+        if requires_streaming:
+            requirements.append("streaming")
+        super().__init__(
+            f"No enabled provider serves model {model!r} with {' and '.join(requirements)} support",
+            code="provider_capability_mismatch",
+            status_code=400,
+            error_class=ErrorClass.BAD_REQUEST,
+            details={
+                "requested_model": model,
+                "requires_tools": requires_tools,
+                "requires_streaming": requires_streaming,
+            },
         )
 
 
