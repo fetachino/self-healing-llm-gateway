@@ -1,0 +1,268 @@
+{
+  "dashboardUid": "shg-overview",
+  "generatedAt": "2026-11-29T23:48:35.551Z",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Requests / minute",
+      "type": "stat",
+      "datasource": "prometheus",
+      "targets": 1,
+      "frames": [
+        {
+          "ref": "A",
+          "error": null,
+          "status": 200,
+          "points": 1,
+          "series": 1,
+          "nonNull": 1
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Error ratio",
+      "type": "stat",
+      "datasource": "prometheus",
+      "targets": 1,
+      "frames": [
+        {
+          "ref": "A",
+          "error": null,
+          "status": 200,
+          "points": 1,
+          "series": 1,
+          "nonNull": 1
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "p95 gateway latency",
+      "type": "stat",
+      "datasource": "prometheus",
+      "targets": 1,
+      "frames": [
+        {
+          "ref": "A",
+          "error": null,
+          "status": 200,
+          "points": 1,
+          "series": 1,
+          "nonNull": 1
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Inflight requests",
+      "type": "stat",
+      "datasource": "prometheus",
+      "targets": 1,
+      "frames": [
+        {
+          "ref": "A",
+          "error": null,
+          "status": 200,
+          "points": 2,
+          "series": 1,
+          "nonNull": 2
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Request rate by provider",
+      "type": "timeseries",
+      "datasource": "prometheus",
+      "targets": 1,
+      "frames": [
+        {
+          "ref": "A",
+          "error": null,
+          "status": 200,
+          "points": 1,
+          "series": 1,
+          "nonNull": 1
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Latency percentiles",
+      "type": "timeseries",
+      "datasource": "prometheus",
+      "targets": 3,
+      "frames": [
+        {
+          "ref": "A",
+          "error": null,
+          "status": 200,
+          "points": 1,
+          "series": 1,
+          "nonNull": 1
+        },
+        {
+          "ref": "B",
+          "error": null,
+          "status": 200,
+          "points": 1,
+          "series": 1,
+          "nonNull": 1
+        },
+        {
+          "ref": "C",
+          "error": null,
+          "status": 200,
+          "points": 1,
+          "series": 1,
+          "nonNull": 1
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Circuit breaker state",
+      "type": "state-timeline",
+      "datasource": "prometheus",
+      "targets": 1,
+      "frames": [
+        {
+          "ref": "A",
+          "error": null,
+          "status": 200,
+          "points": 2,
+          "series": 1,
+          "nonNull": 2
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Failovers and retries",
+      "type": "timeseries",
+      "datasource": "prometheus",
+      "targets": 2,
+      "frames": [
+        {
+          "ref": "A",
+          "error": null,
+          "status": 200,
+          "points": 61,
+          "series": 1,
+          "nonNull": 61
+        },
+        {
+          "ref": "B",
+          "error": null,
+          "status": 200,
+          "points": 61,
+          "series": 1,
+          "nonNull": 61
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Cache events by result",
+      "type": "timeseries",
+      "datasource": "prometheus",
+      "targets": 1,
+      "frames": [
+        {
+          "ref": "A",
+          "error": null,
+          "status": 200,
+          "points": 1,
+          "series": 1,
+          "nonNull": 1
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Deferred queue depth",
+      "type": "timeseries",
+      "datasource": "prometheus",
+      "targets": 1,
+      "frames": [
+        {
+          "ref": "A",
+          "error": null,
+          "status": 200,
+          "points": 2,
+          "series": 1,
+          "nonNull": 2
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Tokens processed",
+      "type": "timeseries",
+      "datasource": "prometheus",
+      "targets": 1,
+      "frames": [
+        {
+          "ref": "A",
+          "error": null,
+          "status": 200,
+          "points": 1,
+          "series": 1,
+          "nonNull": 1
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "Estimated cost",
+      "type": "timeseries",
+      "datasource": "prometheus",
+      "targets": 1,
+      "frames": [
+        {
+          "ref": "A",
+          "error": null,
+          "status": 200,
+          "points": 1,
+          "series": 1,
+          "nonNull": 1
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "Cost per hour by tenant",
+      "type": "timeseries",
+      "datasource": "gateway-postgres",
+      "targets": 1,
+      "frames": [
+        {
+          "ref": "A",
+          "error": null,
+          "status": 200,
+          "points": 1,
+          "series": 2,
+          "nonNull": 1
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "title": "Cost per hour by feature",
+      "type": "timeseries",
+      "datasource": "gateway-postgres",
+      "targets": 1,
+      "frames": [
+        {
+          "ref": "A",
+          "error": null,
+          "status": 200,
+          "points": 2,
+          "series": 2,
+          "nonNull": 2
+        }
+      ]
+    }
+  ]
+}

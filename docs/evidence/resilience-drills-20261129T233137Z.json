@@ -1,0 +1,308 @@
+{
+  "generated_at": "2026-11-29T23:31:37.354430+00:00",
+  "gateway_version": "1.4.0",
+  "scope": "Single-host Docker Compose reference stack. Process/container restarts are destructive by design and are not an HA failover test.",
+  "base_url": "http://127.0.0.1:8000",
+  "drills": [
+    {
+      "name": "worker_restart",
+      "result": "pass",
+      "failure": null,
+      "portable_claim": "single-host reference stack only; not an HA or multi-host result",
+      "started_at": "2026-11-29T23:31:51.227783+00:00",
+      "elapsed_seconds": 13.873,
+      "detail": {
+        "before_ready": {
+          "status": 200,
+          "body": {
+            "status": "ready",
+            "checks": {
+              "database": true,
+              "providers": true,
+              "redis": true,
+              "worker": true
+            }
+          }
+        },
+        "before_requests": {
+          "count": 3,
+          "succeeded": 3,
+          "elapsed_seconds": 0.711,
+          "providers": [
+            "mock-primary"
+          ],
+          "sample": [
+            {
+              "ok": true,
+              "status": 200,
+              "request_id": "chatcmpl-fa2b9173-27ca-4a96-9d5e-593d7b32bbad",
+              "provider": "mock-primary",
+              "error": null
+            },
+            {
+              "ok": true,
+              "status": 200,
+              "request_id": "chatcmpl-e3023234-ebc0-41cf-9593-f790bee748ba",
+              "provider": "mock-primary",
+              "error": null
+            }
+          ]
+        },
+        "restart_seconds": 13.141,
+        "ready_after_seconds": 10.834,
+        "ready_status": 200,
+        "ready_body": {
+          "status": "ready",
+          "checks": {
+            "database": true,
+            "providers": true,
+            "redis": true,
+            "worker": true
+          }
+        },
+        "after_requests": {
+          "count": 3,
+          "succeeded": 3,
+          "elapsed_seconds": 0.539,
+          "providers": [
+            "mock-primary"
+          ],
+          "sample": [
+            {
+              "ok": true,
+              "status": 200,
+              "request_id": "chatcmpl-10b3a4ef-ebd0-48c5-b28c-80d1057e5199",
+              "provider": "mock-primary",
+              "error": null
+            },
+            {
+              "ok": true,
+              "status": 200,
+              "request_id": "chatcmpl-82b16782-f2b6-4976-9632-e0c96c49247c",
+              "provider": "mock-primary",
+              "error": null
+            }
+          ]
+        },
+        "passed": true
+      }
+    },
+    {
+      "name": "redis_interruption",
+      "result": "pass",
+      "failure": null,
+      "portable_claim": "single-host reference stack only; not an HA or multi-host result",
+      "started_at": "2026-11-29T23:32:01.399081+00:00",
+      "elapsed_seconds": 10.171,
+      "detail": {
+        "before_ready": {
+          "status": 200,
+          "body": {
+            "status": "ready",
+            "checks": {
+              "database": true,
+              "providers": true,
+              "redis": true,
+              "worker": true
+            }
+          }
+        },
+        "before_requests": {
+          "count": 2,
+          "succeeded": 2,
+          "elapsed_seconds": 0.379,
+          "providers": [
+            "mock-primary"
+          ],
+          "sample": [
+            {
+              "ok": true,
+              "status": 200,
+              "request_id": "chatcmpl-bc78c437-cf33-46c7-b75b-5d1141525144",
+              "provider": "mock-primary",
+              "error": null
+            },
+            {
+              "ok": true,
+              "status": 200,
+              "request_id": "chatcmpl-6d2bba7f-60de-47ca-9cd3-aaf45ea5cb4d",
+              "provider": "mock-primary",
+              "error": null
+            }
+          ]
+        },
+        "during_ready": {
+          "status": 503,
+          "body": {
+            "status": "degraded",
+            "checks": {
+              "database": true,
+              "providers": true,
+              "redis": false,
+              "worker": true
+            }
+          }
+        },
+        "during_request": {
+          "ok": false,
+          "status": 500,
+          "request_id": null,
+          "provider": null,
+          "error": {
+            "message": "The gateway encountered an internal error",
+            "type": "internal_error",
+            "code": "internal_error",
+            "class": "internal",
+            "retryable": true,
+            "request_id": "6dddb6ce-7b05-45fa-adcd-0f57b0081396"
+          }
+        },
+        "ready_after_seconds": 0.591,
+        "ready_status": 200,
+        "ready_body": {
+          "status": "ready",
+          "checks": {
+            "database": true,
+            "providers": true,
+            "redis": true,
+            "worker": true
+          }
+        },
+        "after_requests": {
+          "count": 3,
+          "succeeded": 3,
+          "elapsed_seconds": 0.519,
+          "providers": [
+            "mock-primary"
+          ],
+          "sample": [
+            {
+              "ok": true,
+              "status": 200,
+              "request_id": "chatcmpl-ac122d49-20a7-4d9b-ac3e-6cf257584e72",
+              "provider": "mock-primary",
+              "error": null
+            },
+            {
+              "ok": true,
+              "status": 200,
+              "request_id": "chatcmpl-4bc1b0d0-2b63-45a2-ac76-1a7acd68a4c3",
+              "provider": "mock-primary",
+              "error": null
+            }
+          ]
+        },
+        "passed": true
+      }
+    },
+    {
+      "name": "postgres_interruption",
+      "result": "pass",
+      "failure": null,
+      "portable_claim": "single-host reference stack only; not an HA or multi-host result",
+      "started_at": "2026-11-29T23:32:20.244446+00:00",
+      "elapsed_seconds": 18.845,
+      "detail": {
+        "before_ready": {
+          "status": 200,
+          "body": {
+            "status": "ready",
+            "checks": {
+              "database": true,
+              "providers": true,
+              "redis": true,
+              "worker": true
+            }
+          }
+        },
+        "before_requests": {
+          "count": 2,
+          "succeeded": 2,
+          "elapsed_seconds": 0.422,
+          "providers": [
+            "mock-primary"
+          ],
+          "sample": [
+            {
+              "ok": true,
+              "status": 200,
+              "request_id": "chatcmpl-7ffe6aa2-27d4-4c32-ba09-5a8da7b00401",
+              "provider": "mock-primary",
+              "error": null
+            },
+            {
+              "ok": true,
+              "status": 200,
+              "request_id": "chatcmpl-4b0abadb-38af-4fd4-9128-aa63e8752b72",
+              "provider": "mock-primary",
+              "error": null
+            }
+          ]
+        },
+        "during_ready": {
+          "status": 503,
+          "body": {
+            "status": "degraded",
+            "checks": {
+              "database": false,
+              "providers": false,
+              "redis": true,
+              "worker": true
+            }
+          }
+        },
+        "during_request": {
+          "ok": false,
+          "status": 500,
+          "request_id": null,
+          "provider": null,
+          "error": {
+            "message": "The gateway encountered an internal error",
+            "type": "internal_error",
+            "code": "internal_error",
+            "class": "internal",
+            "retryable": true,
+            "request_id": "73ba91aa-35b8-4edf-9012-909c612c0842"
+          }
+        },
+        "ready_after_seconds": 3.591,
+        "ready_status": 200,
+        "ready_body": {
+          "status": "ready",
+          "checks": {
+            "database": true,
+            "providers": true,
+            "redis": true,
+            "worker": true
+          }
+        },
+        "after_requests": {
+          "count": 3,
+          "succeeded": 3,
+          "elapsed_seconds": 0.814,
+          "providers": [
+            "mock-primary"
+          ],
+          "sample": [
+            {
+              "ok": true,
+              "status": 200,
+              "request_id": "chatcmpl-dbcfdfd3-a4ad-42ec-bb86-eda7e922550e",
+              "provider": "mock-primary",
+              "error": null
+            },
+            {
+              "ok": true,
+              "status": 200,
+              "request_id": "chatcmpl-4bf4c708-061c-4466-aa23-fc58b75a13cc",
+              "provider": "mock-primary",
+              "error": null
+            }
+          ]
+        },
+        "passed": true
+      }
+    }
+  ],
+  "passed": true
+}

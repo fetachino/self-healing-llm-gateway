@@ -41,9 +41,9 @@ Coverage relevant to this release:
 - existing rolling-health, breaker, class ordering, attribution, streaming,
   cache, idempotency and tenant-isolation suites.
 
-The readiness run recorded `229 passed in 135.25s` on SQLite and `229 passed in
-179.60s` against PostgreSQL 16, with `76 files already formatted` and no MyPy
-issues in 38 source files.
+The v1.4.0 final run recorded `234 passed in 101.62s` on SQLite and
+`234 passed in 190.51s` against PostgreSQL 16, with `77 files already formatted` and no
+MyPy issues in 38 source files.
 
 ## Frontend
 

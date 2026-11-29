@@ -1,0 +1,134 @@
+{
+  "generated_at": "2026-11-29T23:46:45.433281+00:00",
+  "gateway_version": "1.4.0",
+  "checks": [
+    {
+      "name": "healthz",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "status": "ok",
+          "version": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "readyz",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "status": "ready",
+          "checks": {
+            "database": true,
+            "providers": true,
+            "redis": true,
+            "worker": true
+          }
+        }
+      }
+    },
+    {
+      "name": "nginx_models",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "count": 1
+      }
+    },
+    {
+      "name": "nginx_chat",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "provider": "prod-mock",
+        "cost_source": "gateway_estimate",
+        "served_model": "prod-mock-v1"
+      }
+    },
+    {
+      "name": "request_ledger",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "pricing_version": "2026-12-01",
+        "attempts": 1
+      }
+    },
+    {
+      "name": "metrics_auth",
+      "passed": true,
+      "detail": {
+        "without": 401,
+        "with": 200
+      }
+    },
+    {
+      "name": "metrics_not_proxied",
+      "passed": true,
+      "detail": {
+        "status": 404
+      }
+    },
+    {
+      "name": "prometheus_target",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "result": [
+          {
+            "metric": {
+              "__name__": "up",
+              "instance": "backend:8000",
+              "job": "gateway",
+              "service": "self-healing-llm-gateway"
+            },
+            "value": [
+              1795996005.941,
+              "1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "grafana_health",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "database": "ok",
+          "version": "11.3.0",
+          "commit": "d9455ff7db73b694db7d412e49a68bec767f2b5a"
+        }
+      }
+    }
+  ],
+  "passed": true,
+  "post_run_hardening": {
+    "checked_at": "2026-11-29T23:53:18.622041+00:00",
+    "backend_container": {
+      "user": "gateway",
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "memory_bytes": 1073741824,
+      "nano_cpus": 1000000000,
+      "restart": "unless-stopped"
+    },
+    "frontend_container": {
+      "user": "101",
+      "image": "nginxinc/nginx-unprivileged:1.27-alpine",
+      "port": 8080,
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "memory_bytes": 134217728,
+      "nano_cpus": 250000000,
+      "restart": "unless-stopped"
+    },
+    "frontend_health": "healthy after rebuild",
+    "frontend_chat_status": 200
+  }
+}
