@@ -42,7 +42,7 @@ from app.routing.engine import ADAPTERS, AttemptRecord, GatewayOutcome, Router
 from app.routing.registry import load_deployments, select_candidates
 from app.schemas import ChatCompletionRequest
 from app.security import AuthContext
-from app.usage import CostBreakdown, estimate_cost
+from app.usage import PRICING_VERSION, CostBreakdown, estimate_cost
 
 log = logging.getLogger(__name__)
 
@@ -86,8 +86,16 @@ class StreamingSession:
                 require_streaming=True,
                 class_policy=self._class_policy,
             )
+            max_attempts = max(1, get_settings().max_attempts_per_request)
+            if self._class_policy.max_attempts is not None:
+                max_attempts = max(1, min(max_attempts, self._class_policy.max_attempts))
+            # Streaming does not hedge, but it can fail over between providers.
             self._budget_hold = await self.router._check_budget(
-                session, self.auth, self.body, self._candidates
+                session,
+                self.auth,
+                self.body,
+                self._candidates,
+                attempt_bound=max_attempts,
             )
 
     async def release(self) -> None:
@@ -201,6 +209,7 @@ class StreamingSession:
                             outcome="error",
                             error_class=str(failure.error_class),
                         ).inc()
+                        failed_usage = self.router._failed_attempt_usage(self.body)
                         attempt_records.append(
                             AttemptRecord(
                                 provider=selected.name,
@@ -210,6 +219,9 @@ class StreamingSession:
                                 latency_ms=round(latency_ms, 2),
                                 chaos=effect is not None,
                                 detail=failure.message[:300],
+                                model=selected.model,
+                                usage=failed_usage,
+                                cost=estimate_cost(selected, failed_usage),
                             )
                         )
                         if attempts >= max_attempts:
@@ -274,6 +286,13 @@ class StreamingSession:
                             outcome="error",
                             error_class=str(failure.error_class),
                         ).inc()
+                        partial_text = "".join(content_parts)
+                        partial_usage = self._final_usage(partial_text, usage)
+                        partial_cost = (
+                            estimate_cost(selected, partial_usage)
+                            if partial_text or partial_usage.total_tokens
+                            else CostBreakdown(0.0, "unavailable")
+                        )
                         attempt_records.append(
                             AttemptRecord(
                                 provider=selected.name,
@@ -283,14 +302,10 @@ class StreamingSession:
                                 latency_ms=round(elapsed_ms, 2),
                                 chaos=effect is not None,
                                 detail=redact(failure.message)[:300],
+                                model=selected.model,
+                                usage=partial_usage,
+                                cost=partial_cost,
                             )
-                        )
-                        partial_text = "".join(content_parts)
-                        partial_usage = self._final_usage(partial_text, usage)
-                        partial_cost = (
-                            estimate_cost(selected, partial_usage)
-                            if partial_text or partial_usage.total_tokens
-                            else CostBreakdown(0.0, "unavailable")
                         )
                         await self._persist(
                             session,
@@ -384,6 +399,9 @@ class StreamingSession:
                         outcome="success",
                         latency_ms=round(latency_ms, 2),
                         chaos=effect is not None,
+                        model=chosen.model,
+                        usage=usage,
+                        cost=cost,
                     )
                 )
                 UPSTREAM_ATTEMPTS.labels(provider=chosen.name, outcome="success", error_class="").inc()
@@ -446,6 +464,20 @@ class StreamingSession:
                     if chosen is not None and (text or final_usage.total_tokens)
                     else CostBreakdown(0.0, "unavailable")
                 )
+                if chosen is not None:
+                    attempt_records.append(
+                        AttemptRecord(
+                            provider=chosen.name,
+                            attempt=attempts or 1,
+                            outcome="cancelled",
+                            latency_ms=round((time.perf_counter() - started) * 1000, 2),
+                            chaos=effect is not None,
+                            detail="client disconnected during stream",
+                            model=chosen.model,
+                            usage=final_usage,
+                            cost=cost,
+                        )
+                    )
                 async with get_session_factory()() as session:
                     await self._persist(
                         session,
@@ -474,6 +506,8 @@ class StreamingSession:
         finally:
             if self._budget_hold is not None:
                 await self._budget_hold.stop_heartbeat()
+                if not self._budget_hold.released:
+                    await release_budget_durably(self._budget_hold)
             INFLIGHT.dec()
 
     def _final_usage(self, text: str, usage: Usage) -> Usage:
@@ -510,6 +544,15 @@ class StreamingSession:
     ) -> None:
         cost = cost or CostBreakdown(0.0, "unavailable")
         class_name = self._class_policy.name if self._class_policy else self.body.request_class.lower()
+        # On a mid-stream error the final failed attempt supplies cost_usd and
+        # its partial usage. Do not also count that same attempt as a retry;
+        # earlier failed attempts remain retry-billable.
+        retry_records = attempt_records[:-1] if status == "error" else attempt_records
+        retry_cost, retry_input, retry_output, retry_total, retry_provider = self.router._retry_accounting(
+            retry_records,
+            hedge_provider=None,
+            exclude_success=status in {"success", "cancelled"},
+        )
         record = RequestRecord(
             id=self.request_id,
             tenant_id=self.auth.tenant_id,
@@ -527,9 +570,17 @@ class StreamingSession:
             input_tokens=usage.input_tokens,
             output_tokens=usage.output_tokens,
             total_tokens=usage.total_tokens,
-            usage_estimated=usage.estimated,
+            usage_estimated=usage.estimated or retry_cost > 0,
             cost_usd=cost.usd,
-            cost_source=cost.source,
+            cost_source="gateway_estimate" if retry_cost > 0 else cost.source,
+            retry_cost_usd=retry_cost,
+            retry_provider=retry_provider,
+            retry_input_tokens=retry_input,
+            retry_output_tokens=retry_output,
+            retry_total_tokens=retry_total,
+            cached_input_tokens=usage.cached_input_tokens,
+            pricing_version=PRICING_VERSION if retry_cost > 0 else cost.pricing_version,
+            budget_reserved_usd=self._budget_hold.amount_usd if self._budget_hold else 0.0,
             routing_outcome="stream_cancelled"
             if status == "cancelled"
             else Router._routing_outcome(failover_count),
@@ -545,6 +596,18 @@ class StreamingSession:
             response_preview=content[:500],
         )
         session.add(record)
+        # The attempt ledger and routing events carry a real FK to the request on
+        # PostgreSQL. Flush the parent row before adding children; otherwise
+        # autoflush during budget release attempts to insert them first.
+        await session.flush()
+        Router._add_attempt_ledger(
+            session,
+            request_id=self.request_id,
+            tenant_id=self.auth.tenant_id,
+            feature=self.body.feature,
+            request_class=class_name,
+            records=attempt_records,
+        )
         for index, attempt in enumerate(attempt_records, start=1):
             session.add(
                 RoutingEvent(

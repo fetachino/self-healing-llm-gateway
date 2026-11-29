@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import weakref
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
@@ -21,14 +22,28 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.errors import BudgetExceeded
-from app.models import BudgetHold, RequestRecord, utcnow
+from app.models import BudgetHold, FeatureBudget, RequestRecord, utcnow
 from app.providers.base import Deployment
 from app.schemas import ChatCompletionRequest
 from app.security import AuthContext
 
 log = logging.getLogger(__name__)
 
-_SQLITE_LOCK = asyncio.Lock()
+# One lock per running loop. A module-level lock binds to the first loop that
+# waits on it, which breaks test clients and embedded runners that create a new
+# loop per component while the module stays imported.
+_SQLITE_LOCKS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _sqlite_lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    lock = _SQLITE_LOCKS.get(loop)
+    if lock is None:
+        lock = asyncio.Lock()
+        _SQLITE_LOCKS[loop] = lock
+    return lock
 
 
 @dataclass(slots=True)
@@ -67,26 +82,32 @@ def _window_start(period: str, now: datetime) -> datetime:
     return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
-def estimate_reservation_usd(body: ChatCompletionRequest, candidates: list[Deployment]) -> float:
-    """Conservative upper bound for one request across all eligible deployments.
+def estimate_reservation_usd(
+    body: ChatCompletionRequest,
+    candidates: list[Deployment],
+    attempt_bound: int = 1,
+) -> float:
+    """Conservative upper bound for one request across every possible call.
 
     Input is bounded by the serialized request bytes (a tokenizer cannot emit more
     tokens than UTF-8 bytes for normal text), and output by max_tokens or by the
-    largest eligible context window.  Unknown/zero-priced deployments reserve zero.
+    largest eligible context window. Unknown/zero-priced deployments reserve zero.
+    attempt_bound covers retries and both hedge legs so admission happens before
+    the first upstream call and no later retry can exceed the reserve.
     """
     if not candidates:
         return 0.0
     encoded = json.dumps(body.model_dump(mode="json", exclude_none=True), sort_keys=True).encode()
     input_bound = len(encoded) + 256
     output_bound = body.max_tokens or max(max(1, item.context_window) for item in candidates)
-    bound = max(
+    per_call = max(
         (
             input_bound / 1_000_000 * item.input_price_per_mtok
             + output_bound / 1_000_000 * item.output_price_per_mtok
         )
         for item in candidates
     )
-    return max(0.0, round(bound, 10))
+    return max(0.0, round(per_call * max(1, attempt_bound), 10))
 
 
 @asynccontextmanager
@@ -102,7 +123,7 @@ async def _tenant_lock(session: AsyncSession, tenant_id: str) -> AsyncIterator[N
         return
     # SQLite has no advisory locks.  This protects concurrent coroutines in one
     # process; multi-process deployments must use PostgreSQL.
-    async with _SQLITE_LOCK:
+    async with _sqlite_lock():
         yield
 
 
@@ -111,15 +132,57 @@ async def reserve_budget(
     auth: AuthContext,
     body: ChatCompletionRequest,
     candidates: list[Deployment],
+    attempt_bound: int = 1,
 ) -> BudgetReservation:
-    """Atomically reserve a conservative cost against daily and monthly limits."""
-    amount = estimate_reservation_usd(body, candidates)
-    if amount <= 0 or (auth.daily_budget_usd is None and auth.monthly_budget_usd is None):
-        return BudgetReservation(amount_usd=amount)
+    """Atomically reserve before any upstream call, including retries and hedges.
+
+    Tenant limits and an optional per-feature limit are checked under one
+    transaction lock. A single request creates holds for every applicable scope,
+    so a feature cannot bypass the tenant budget and a feature limit cannot be
+    bypassed by concurrent requests.
+    """
+    amount = estimate_reservation_usd(body, candidates, attempt_bound)
+    # The request schema defaults an omitted feature to "default", and the
+    # ledger stores that same value, so a budget on that row covers unattributed
+    # traffic consistently at admission and spend time.
+    feature = body.feature
+    feature_budget = (
+        await session.execute(
+            select(FeatureBudget).where(
+                FeatureBudget.tenant_id == auth.tenant_id,
+                FeatureBudget.feature == feature,
+            )
+        )
+    ).scalar_one_or_none()
+    tenant_limited = auth.daily_budget_usd is not None or auth.monthly_budget_usd is not None
+    feature_limited = feature_budget is not None and (
+        feature_budget.daily_budget_usd is not None or feature_budget.monthly_budget_usd is not None
+    )
+    if amount <= 0 or not (tenant_limited or feature_limited):
+        # No configured limit means no hold was created. Report zero so the
+        # request ledger never claims a reservation that does not exist.
+        return BudgetReservation(amount_usd=0.0)
 
     settings = get_settings()
     now = utcnow()
     hold_ids: list[str] = []
+    spent_sql = func.coalesce(
+        func.sum(RequestRecord.cost_usd + RequestRecord.retry_cost_usd + RequestRecord.hedge_cost_usd),
+        0.0,
+    )
+    checks: list[tuple[str, str, float, str | None]] = []
+    if tenant_limited:
+        if auth.daily_budget_usd is not None:
+            checks.append(("tenant", "day", auth.daily_budget_usd, None))
+        if auth.monthly_budget_usd is not None:
+            checks.append(("tenant", "month", auth.monthly_budget_usd, None))
+    if feature_limited:
+        assert feature_budget is not None
+        if feature_budget.daily_budget_usd is not None:
+            checks.append(("feature", "day", feature_budget.daily_budget_usd, feature))
+        if feature_budget.monthly_budget_usd is not None:
+            checks.append(("feature", "month", feature_budget.monthly_budget_usd, feature))
+
     async with _tenant_lock(session, auth.tenant_id):
         try:
             await session.execute(
@@ -128,51 +191,44 @@ async def reserve_budget(
                     BudgetHold.expires_at < now,
                 )
             )
-            for period, limit in (("day", auth.daily_budget_usd), ("month", auth.monthly_budget_usd)):
-                if limit is None:
-                    continue
+            for scope, period, limit, feature_scope in checks:
                 start = _window_start(period, now)
-                spent = float(
-                    (
-                        await session.execute(
-                            select(
-                                func.coalesce(
-                                    func.sum(RequestRecord.cost_usd + RequestRecord.hedge_cost_usd),
-                                    0.0,
-                                )
-                            ).where(
-                                RequestRecord.tenant_id == auth.tenant_id,
-                                RequestRecord.started_at >= start,
-                                RequestRecord.cache_hit.is_(False),
-                            )
-                        )
-                    ).scalar_one()
-                    or 0.0
+                spend_query = select(spent_sql).where(
+                    RequestRecord.tenant_id == auth.tenant_id,
+                    RequestRecord.started_at >= start,
+                    RequestRecord.cache_hit.is_(False),
                 )
-                reserved = float(
-                    (
-                        await session.execute(
-                            select(func.coalesce(func.sum(BudgetHold.amount_usd), 0.0)).where(
-                                BudgetHold.tenant_id == auth.tenant_id,
-                                BudgetHold.period == period,
-                                BudgetHold.window_start == start,
-                                BudgetHold.expires_at > now,
-                            )
-                        )
-                    ).scalar_one()
-                    or 0.0
+                if feature_scope is not None:
+                    spend_query = spend_query.where(RequestRecord.feature == feature_scope)
+                spent = float((await session.execute(spend_query)).scalar_one() or 0.0)
+                hold_query = select(func.coalesce(func.sum(BudgetHold.amount_usd), 0.0)).where(
+                    BudgetHold.tenant_id == auth.tenant_id,
+                    BudgetHold.scope == scope,
+                    BudgetHold.period == period,
+                    BudgetHold.window_start == start,
+                    BudgetHold.expires_at > now,
                 )
+                if feature_scope is not None:
+                    hold_query = hold_query.where(BudgetHold.feature == feature_scope)
+                reserved = float((await session.execute(hold_query)).scalar_one() or 0.0)
                 if spent + reserved + amount > limit + 1e-9:
                     await session.rollback()
+                    label = f"feature {feature_scope!r}" if feature_scope else "this tenant"
+                    scope_name = (
+                        f"feature_{period}" if feature_scope else ("daily" if period == "day" else "monthly")
+                    )
                     raise BudgetExceeded(
-                        f"{period.capitalize()} spending limit reached for this tenant",
-                        scope="daily" if period == "day" else "monthly",
+                        f"{period.capitalize()} spending limit reached for {label}",
+                        scope=scope_name,
                         limit_usd=limit,
                         spent_usd=spent + reserved,
                         reserved_usd=reserved,
+                        feature=feature_scope,
                     )
                 hold = BudgetHold(
                     tenant_id=auth.tenant_id,
+                    scope=scope,
+                    feature=feature_scope,
                     period=period,
                     window_start=start,
                     amount_usd=amount,

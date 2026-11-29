@@ -19,7 +19,7 @@ from app.config import get_settings
 from app.db import get_session
 from app.errors import ErrorClass, GatewayError, InvalidRequestError, NotFoundError, RateLimitExceeded
 from app.metrics import BUDGET_REJECTED, RATE_LIMITED
-from app.models import QueueJob, RequestRecord
+from app.models import ProviderAttempt, QueueJob, RequestRecord
 from app.queue_service import enqueue
 from app.redis_state import get_store
 from app.routing.engine import GatewayOutcome, Router, _combined_cost_source
@@ -82,7 +82,11 @@ def build_response(outcome: GatewayOutcome, body: ChatCompletionRequest) -> dict
             "cache_hit": outcome.cache_hit,
             "deferred": False,
             "routing_outcome": outcome.routing_outcome,
-            "cost": outcome.cost.to_dict(),
+            "cost": {
+                **outcome.cost.to_dict(),
+                "retry_usd": round(outcome.retry_cost_usd, 8),
+                "hedge_usd": round(outcome.hedge.cost.usd if outcome.hedge else 0.0, 8),
+            },
             "feature": outcome.feature,
             "request_class": outcome.request_class,
             "routing_reason": outcome.routing_reason,
@@ -103,15 +107,25 @@ def build_response(outcome: GatewayOutcome, body: ChatCompletionRequest) -> dict
             ),
             "billable_cost_usd": 0.0
             if outcome.cache_hit
-            else round(outcome.cost.usd + (outcome.hedge.cost.usd if outcome.hedge else 0.0), 8),
+            else round(
+                outcome.cost.usd
+                + outcome.retry_cost_usd
+                + (outcome.hedge.cost.usd if outcome.hedge else 0.0),
+                8,
+            ),
             "billable_tokens": 0
             if outcome.cache_hit
-            else outcome.usage.total_tokens + (outcome.hedge.usage.total_tokens if outcome.hedge else 0),
+            else outcome.usage.total_tokens
+            + outcome.retry_tokens
+            + (outcome.hedge.usage.total_tokens if outcome.hedge else 0),
         },
     }
 
 
 def response_headers(outcome: GatewayOutcome, rate_limit: int, remaining: int) -> dict[str, str]:
+    total_cost = (
+        outcome.cost.usd + outcome.retry_cost_usd + (outcome.hedge.cost.usd if outcome.hedge else 0.0)
+    )
     return {
         "X-Request-Id": outcome.request_id,
         "X-Gateway-Provider": outcome.provider,
@@ -119,9 +133,11 @@ def response_headers(outcome: GatewayOutcome, rate_limit: int, remaining: int) -
         "X-Gateway-Attempts": str(outcome.attempts),
         "X-Gateway-Failovers": str(outcome.failovers),
         "X-Gateway-Cache": "hit" if outcome.cache_hit else "miss",
-        "X-Gateway-Cost-USD": f"{outcome.cost.usd + (outcome.hedge.cost.usd if outcome.hedge else 0.0):.8f}",
-        "X-Gateway-Cost-Source": _combined_cost_source(
-            outcome.cost, outcome.hedge.cost if outcome.hedge else None
+        "X-Gateway-Cost-USD": f"{total_cost:.8f}",
+        "X-Gateway-Cost-Source": (
+            "gateway_estimate"
+            if outcome.retry_cost_usd > 0
+            else _combined_cost_source(outcome.cost, outcome.hedge.cost if outcome.hedge else None)
         ),
         "X-Gateway-Feature": outcome.feature,
         "X-Gateway-Request-Class": outcome.request_class,
@@ -452,6 +468,17 @@ async def request_status(
         .scalars()
         .all()
     )
+    attempts = (
+        (
+            await session.execute(
+                select(ProviderAttempt)
+                .where(ProviderAttempt.request_id == request_id)
+                .order_by(ProviderAttempt.attempt_number, ProviderAttempt.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
     return {
         "id": row.id,
         "status": row.status,
@@ -459,13 +486,74 @@ async def request_status(
         "model": row.public_model,
         "latency_ms": row.latency_ms,
         "total_tokens": row.total_tokens,
-        "cost": CostBreakdown(float(row.cost_usd or 0.0), row.cost_source).to_dict(),  # type: ignore[arg-type]
+        "cost": {
+            **CostBreakdown(
+                float(row.cost_usd or 0.0),
+                row.cost_source,  # type: ignore[arg-type]
+                pricing_version=row.pricing_version,
+                gateway_estimated_usd=(
+                    float(row.cost_usd or 0.0) if row.cost_source == "gateway_estimate" else 0.0
+                ),
+            ).to_dict(),
+            "retry_usd": round(float(row.retry_cost_usd or 0.0), 8),
+            "hedge_usd": round(float(row.hedge_cost_usd or 0.0), 8),
+            "budget_reserved_usd": round(float(row.budget_reserved_usd or 0.0), 8),
+        },
         "billable_cost_usd": 0.0
         if row.cache_hit
-        else round(float(row.cost_usd or 0.0) + float(row.hedge_cost_usd or 0.0), 8),
+        else round(
+            float(row.cost_usd or 0.0) + float(row.retry_cost_usd or 0.0) + float(row.hedge_cost_usd or 0.0),
+            8,
+        ),
         "billable_tokens": 0
         if row.cache_hit
-        else int(row.total_tokens or 0) + int(row.hedge_total_tokens or 0),
+        else int(row.total_tokens or 0) + int(row.retry_total_tokens or 0) + int(row.hedge_total_tokens or 0),
+        "attempt_ledger": [
+            {
+                "id": attempt.id,
+                "attempt": attempt.attempt_number,
+                "provider": attempt.provider,
+                "model": attempt.model,
+                "outcome": attempt.outcome,
+                "is_hedge": attempt.is_hedge,
+                "error_class": attempt.error_class,
+                "latency_ms": attempt.latency_ms,
+                "tokens": {
+                    "input": attempt.input_tokens,
+                    "output": attempt.output_tokens,
+                    "cached_input": attempt.cached_input_tokens,
+                    "total": attempt.total_tokens,
+                    "estimated": attempt.usage_estimated,
+                },
+                "cost": {
+                    "usd": attempt.cost_usd,
+                    "source": attempt.cost_source,
+                    "pricing_version": attempt.pricing_version,
+                    "provider_reported_usd": attempt.provider_reported_cost_usd,
+                    "gateway_estimated_usd": attempt.gateway_estimated_cost_usd,
+                },
+            }
+            for attempt in attempts
+        ],
+        "retry": {
+            "provider": row.retry_provider,
+            "providers": sorted(
+                {
+                    attempt.provider
+                    for attempt in attempts
+                    if attempt.outcome == "error" and (row.status == "error" or not attempt.is_hedge)
+                }
+            ),
+            "cost_usd": round(float(row.retry_cost_usd or 0.0), 8),
+            "tokens": int(row.retry_total_tokens or 0),
+        }
+        if row.retry_cost_usd
+        or row.retry_provider
+        or any(
+            attempt.outcome == "error" and (row.status == "error" or not attempt.is_hedge)
+            for attempt in attempts
+        )
+        else None,
         "hedge": (
             {
                 "provider": row.hedge_provider,

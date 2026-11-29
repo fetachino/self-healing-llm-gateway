@@ -233,7 +233,9 @@ async def test_hedged_request_uses_first_valid_response_and_accounts_loser(clien
     assert body["gateway"]["attempts"] == 2
     assert body["gateway"]["hedge"]["provider"] == "mock-primary"
     assert body["gateway"]["hedge"]["outcome"] == "cancelled"
-    assert body["gateway"]["billable_tokens"] >= body["usage"]["total_tokens"]
+    assert body["gateway"]["billable_tokens"] == (
+        body["usage"]["total_tokens"] + body["gateway"]["hedge"]["usage"]["total_tokens"]
+    )
     assert len(body["choices"]) == 1
     request_id = body["id"].removeprefix("chatcmpl-")
 
@@ -242,11 +244,65 @@ async def test_hedged_request_uses_first_valid_response_and_accounts_loser(clien
     record = detail.json()["request"]
     assert record["hedge_provider"] == "mock-primary"
     assert record["hedge_outcome"] == "cancelled"
+    assert record["billable_cost_usd"] == pytest.approx(
+        record["cost_usd"] + record["retry_cost_usd"] + record["hedge_cost_usd"]
+    )
+    assert (
+        record["billable_tokens"]
+        == record["total_tokens"] + record["retry_total_tokens"] + record["hedge_total_tokens"]
+    )
+    winner = next(item for item in record["attempt_ledger"] if item["outcome"] == "success")
+    assert record["cost_usd"] == pytest.approx(winner["cost"]["usd"])
+    assert sum(item["cost"]["usd"] for item in record["attempt_ledger"]) == pytest.approx(
+        record["billable_cost_usd"]
+    )
+    assert sum(item["tokens"]["total"] for item in record["attempt_ledger"]) == record["billable_tokens"]
     events = detail.json()["events"]
     assert [event["provider"] for event in events] == ["mock-primary", "mock-secondary"]
     assert events[0]["is_hedge"] is False
     assert events[1]["is_hedge"] is True
     assert events[0]["outcome"] == "cancelled"
+
+
+async def test_primary_failure_before_hedge_delay_is_billed_as_a_retry(client) -> None:
+    configured = await client.put(
+        "/api/admin/request-classes/interactive",
+        json=_class_body(hedge=True, delay=100),
+        headers=ADMIN_HEADERS,
+    )
+    assert configured.status_code == 200, configured.text
+    injected = await client.post(
+        "/internal/chaos",
+        json={"provider": "mock-primary", "mode": "server_error", "rate": 1.0},
+        headers=CHAOS_HEADERS,
+    )
+    assert injected.status_code == 200, injected.text
+
+    response = await client.post(
+        "/v1/chat/completions",
+        json=_payload("primary fails before hedge delay unique"),
+        headers=AUTH_HEADERS,
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["gateway"]["provider"] == "mock-secondary"
+    assert body["gateway"]["routing_outcome"] == "failover"
+    assert body["gateway"]["hedge"] is None
+    assert body["gateway"]["cost"]["retry_usd"] > 0
+    request_id = body["id"].removeprefix("chatcmpl-")
+
+    detail = (await client.get(f"/api/admin/requests/{request_id}", headers=ADMIN_HEADERS)).json()
+    record = detail["request"]
+    assert record["hedge_provider"] is None
+    assert record["hedge_cost_usd"] == 0
+    assert record["retry_cost_usd"] > 0
+    assert record["retry_provider"] == "mock-primary"
+    assert record["billable_cost_usd"] == pytest.approx(
+        record["cost_usd"] + record["retry_cost_usd"] + record["hedge_cost_usd"]
+    )
+    assert [item["outcome"] for item in record["attempt_ledger"]] == ["error", "success"]
+    assert all(item["is_hedge"] is False for item in record["attempt_ledger"])
+    assert all(event["is_hedge"] is False for event in detail["events"])
 
 
 async def test_hedging_is_opt_in_and_both_failures_are_bounded(client) -> None:
@@ -289,5 +345,10 @@ async def test_hedging_is_opt_in_and_both_failures_are_bounded(client) -> None:
     detail = await client.get(f"/api/admin/requests/{record['id']}", headers=ADMIN_HEADERS)
     events = detail.json()["events"]
     assert len(events) == 2
-    assert [event["is_hedge"] for event in events] == [False, True]
+    # The primary fails immediately, before the hedge delay, so the second call
+    # is an ordinary failover rather than a concurrent hedge leg.
+    assert [event["is_hedge"] for event in events] == [False, False]
     assert all(event["outcome"] == "error" for event in events)
+    retry = detail.json()["request"]["retry"]
+    assert retry["provider"] is None
+    assert retry["providers"] == ["mock-primary", "mock-secondary"]

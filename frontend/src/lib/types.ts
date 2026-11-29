@@ -122,6 +122,11 @@ export interface RequestItem {
   total_tokens: number | null;
   cost_usd: number;
   cost_source: string;
+  pricing_version?: string | null;
+  retry_cost_usd?: number;
+  retry_provider?: string | null;
+  retry_total_tokens?: number;
+  cached_input_tokens?: number;
   billable_cost_usd?: number;
   billable_tokens?: number;
   hedge_provider?: string | null;
@@ -151,6 +156,31 @@ export interface RequestDetail {
     request_preview: string;
     response_preview: string;
     request_hash: string | null;
+    attempt_ledger: {
+      id: number;
+      attempt: number;
+      provider: string;
+      model: string | null;
+      outcome: string;
+      is_hedge: boolean;
+      error_class: string | null;
+      latency_ms: number | null;
+      tokens: {
+        input: number;
+        output: number;
+        cached_input: number;
+        total: number;
+        estimated: boolean;
+      };
+      cost: {
+        usd: number;
+        source: string;
+        pricing_version: string | null;
+        provider_reported_usd: number | null;
+        gateway_estimated_usd: number;
+      };
+    }[];
+    retry: { provider: string | null; providers?: string[]; cost_usd: number; tokens: number } | null;
   };
   events: {
     seq: number;
