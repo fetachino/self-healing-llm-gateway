@@ -10,6 +10,8 @@ A production-oriented, OpenAI-compatible gateway that routes across multiple LLM
 
 ![Request ledger with routing provenance](docs/screenshots/03-requests.png)
 
+**Primary demo:** [87.9-second recovery drill (MP4)](https://github.com/fetachino/self-healing-llm-gateway/releases/download/v1.2.0/demo-recovery.mp4) · [WebM](https://github.com/fetachino/self-healing-llm-gateway/releases/download/v1.2.0/demo-recovery.webm) — one continuous recording of a breaker opening, real failover, half-open recovery and the dashboard evidence. The [5:18.588 walkthrough](https://github.com/fetachino/self-healing-llm-gateway/blob/main/docs/demo-walkthrough.mp4) is supplementary, not the primary demo.
+
 > The screenshots and video in this repository were captured from the running application. The demo fleet uses deterministic mock providers; responses are test data, not output from a commercial model. No provider API keys are required to run the demo.
 
 ## 1. Overview
@@ -641,34 +643,38 @@ The historical v1.0.1 baseline used a single-process host server without rolling
 - Hedging is opt-in per request class and can add a second billable call. Both calls are accounted, but a provider charge already made cannot be recovered.
 - Another worker can use a request-class policy for up to five seconds after an update; see [`docs/limitations.md`](docs/limitations.md) for these and other boundaries.
 
-**Screenshots and walkthrough**
+**Screenshots**
+
+All screenshots were recaptured from the running v1.2.0 stack; none is a mockup. The overview is intentionally not repeated here: the proof-ledger image at the top of this README already establishes the dashboard context.
 
 | | |
 | --- | --- |
-| Overview | ![Overview](docs/screenshots/02-overview.png) |
 | Breakers and chaos lab | ![Breakers](docs/screenshots/12-breakers.png) |
 | Request trace | ![Request detail](docs/screenshots/04-request-detail.png) |
 | Costs | ![Costs](docs/screenshots/06-costs.png) |
 | Queue | ![Queue](docs/screenshots/08-queue.png) |
 | Playground | ![Playground](docs/screenshots/09-playground.png) |
 
-**Recovery drill** (89.3 s)
+**Primary demo: recovery drill (87.900 s MP4 / 87.908 s WebM, under 90 seconds)**
 
-The separate **89.3-second interactive recovery drill** is recorded against the running v1.2.0 stack, not mocked for the video: healthy preferred provider, injected primary failure, threshold crossing, breaker open, secondary failover, cooldown, one `half_open` probe, a second successful probe, breaker close, traffic returning to primary, the request trace, and Grafana evidence. A visible pointer moves to and clicks real controls - Refresh, Requests, a drill-down row, and Grafana's time-range picker - and the recording and its live snapshots were produced together.
-
-[![Recovery drill: open breaker with error-rate threshold and failover](docs/demo-recovery-poster.jpg)](https://github.com/fetachino/self-healing-llm-gateway/releases/download/v1.2.0/demo-recovery.mp4)
-
-[MP4](https://github.com/fetachino/self-healing-llm-gateway/releases/download/v1.2.0/demo-recovery.mp4) · [WebM](https://github.com/fetachino/self-healing-llm-gateway/releases/download/v1.2.0/demo-recovery.webm) · [Timestamped transcript](docs/demo-recovery-transcript.md) · [Live evidence JSON](docs/demo-recovery-evidence.json) · 89.3 s
-
-**Full narrated walkthrough** (5:18)
-
-<video controls src="https://github.com/user-attachments/assets/f0bab601-eee9-4584-bfd2-b5f345fbf9a7" width="100%">
-  Your browser does not support HTML video. <a href="https://github.com/user-attachments/assets/f0bab601-eee9-4584-bfd2-b5f345fbf9a7">Watch the walkthrough</a>.
+<video controls poster="https://github.com/fetachino/self-healing-llm-gateway/releases/download/v1.2.0/demo-recovery-poster.jpg" src="https://github.com/fetachino/self-healing-llm-gateway/releases/download/v1.2.0/demo-recovery.mp4" width="100%">
+  Your browser does not support HTML video. <a href="https://github.com/fetachino/self-healing-llm-gateway/releases/download/v1.2.0/demo-recovery.mp4">Watch the 87.9-second recovery drill</a>.
 </video>
 
-[Chaptered transcript](docs/demo-transcript.md) · [GitHub-hosted MP4](https://github.com/user-attachments/assets/f0bab601-eee9-4584-bfd2-b5f345fbf9a7) · [WebM (jsDelivr)](https://cdn.jsdelivr.net/gh/fetachino/self-healing-llm-gateway@bbc6dc8/docs/demo-walkthrough.webm)
+This is the primary demonstration. It is one continuous screen recording against the running v1.2.0 stack, not a slideshow and not a post-hoc animation: healthy preferred provider, injected primary failure, threshold crossing, breaker open, secondary failover, cooldown, one `half_open` probe, a second successful probe, breaker close, traffic returning to primary, the request trace, and Grafana evidence. A visible pointer moves to and clicks real controls - Refresh, Requests, a drill-down row, and Grafana's time-range picker - and the live snapshots were captured during the same recording.
 
-The recovery drill is deliberately separate from the longer walkthrough: it focuses only on the breaker lifecycle and recovery evidence.
+[MP4](https://github.com/fetachino/self-healing-llm-gateway/releases/download/v1.2.0/demo-recovery.mp4) · [WebM](https://github.com/fetachino/self-healing-llm-gateway/releases/download/v1.2.0/demo-recovery.webm) · [Timestamped transcript](docs/demo-recovery-transcript.md) · [Live evidence JSON](docs/demo-recovery-evidence.json) · 87.900 s / 87.908 s
+
+<details>
+<summary><strong>Extended narrated walkthrough (5:18.588, supplementary)</strong></summary>
+
+The longer walkthrough is retained for full dashboard context. It is **supplementary material**, not the primary demo; the 87.9-second recovery drill above is the demonstration to watch first.
+
+- [MP4](https://github.com/fetachino/self-healing-llm-gateway/blob/main/docs/demo-walkthrough.mp4)
+- [WebM](https://github.com/fetachino/self-healing-llm-gateway/blob/main/docs/demo-walkthrough.webm)
+- [Chaptered transcript](docs/demo-transcript.md)
+
+</details>
 
 **License**
 

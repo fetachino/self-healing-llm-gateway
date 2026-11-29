@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 
 import httpx
@@ -105,12 +106,17 @@ def main() -> None:
                 json={"provider": "mock-primary", "mode": "server_error", "rate": 1.0, "duration_seconds": 60},
                 headers={"X-Chaos-Key": CHAOS_KEY},
             ).raise_for_status()
-            for index in range(3):
+            for index in range(35):
                 client.post(
                     "/v1/chat/completions",
                     json={"model": "smart-chat", "messages": [{"role": "user", "content": f"breaker evidence {index}"}], "temperature": 0.4},
                     headers={"Authorization": f"Bearer {API_KEY}"},
                 )
+            for _ in range(40):
+                payload = client.get("/api/admin/breakers", headers={"X-Admin-Key": ADMIN_KEY}).json()
+                if payload["breakers"]["mock-primary"]["state"] == "open":
+                    break
+                time.sleep(0.25)
         page.goto(BASE + "/dashboard/breakers", wait_until="domcontentloaded")
         page.wait_for_selector("text=Fail fast. Probe carefully.")
         settle(page, 1600)

@@ -89,11 +89,12 @@ panel returns an error or no frames. See [`grafana.md`](grafana.md).
 
 ## Recovery demo
 
-The short interactive recovery demo is built with Playwright against the
-running stack, with a visible pointer/click indicator and real dashboard clicks.
-It shows healthy traffic, chaos-induced primary degradation, breaker opening,
-failover, dashboard change, half-open probes, breaker closing and traffic
-returning to the primary. The longer walkthrough remains a separate recording.
+The short interactive recovery demo is the primary demonstration. It is built
+with Playwright against the running stack, with a visible pointer/click
+indicator and real dashboard clicks. It shows healthy traffic, chaos-induced
+primary degradation, breaker opening, failover, dashboard change, half-open
+probes, breaker closing and traffic returning to the primary. The longer 5:18
+walkthrough remains a separate, clearly labeled supplementary recording.
 The transcript, poster and exact duration are in
 [`demo-recovery-transcript.md`](demo-recovery-transcript.md) and the release
 notes.
