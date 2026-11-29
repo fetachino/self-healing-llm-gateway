@@ -20,7 +20,7 @@ class Settings(BaseSettings):
 
     # --- identity -------------------------------------------------------
     app_name: str = "Self-Healing LLM Gateway"
-    version: str = "1.1.0"
+    version: str = "1.2.0"
     environment: Literal["development", "test", "production"] = "development"
     log_level: str = "INFO"
     log_json: bool = True
@@ -92,6 +92,15 @@ class Settings(BaseSettings):
     # Long enough for a 30s provider timeout plus four attempts. Workers renew
     # at one third of this interval; recovery only touches expired leases.
     queue_lease_seconds: int = 300
+    # Redis queue index/claim set. PostgreSQL remains the durable job store and
+    # the Redis index is rebuilt from it after a Redis restart.
+    queue_redis_key: str = "shg:queue:due"
+    queue_redis_reconcile_seconds: float = 5.0
+
+    # --- request classes ------------------------------------------------
+    # Optional JSON file loaded at startup and upserted into request_classes.
+    # Relative paths are resolved from the process working directory.
+    request_classes_file: str | None = None
 
     # --- chaos ----------------------------------------------------------
     chaos_enabled: bool = False

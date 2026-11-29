@@ -35,13 +35,14 @@ from app.queue_service import get_worker, queue_depth
 from app.redis_state import get_store
 from app.routing.breaker import BreakerSnapshot, CircuitBreaker, policy_for
 from app.routing.classes import (
+    invalidate_class_cache,
     load_request_classes,
     parse_preferences,
 )
 from app.routing.engine import ADAPTERS
 from app.routing.health import evaluate
 from app.routing.registry import invalidate_provider_cache, load_deployments
-from app.schemas import RequestClassUpdate
+from app.schemas import ProviderUpdate, RequestClassUpdate
 from app.security import require_admin
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -292,6 +293,46 @@ async def validate_provider(
     return report
 
 
+@router.delete("/request-classes/{name}")
+async def delete_request_class(name: str, session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
+    class_name = name.strip().lower()
+    row = await session.get(RequestClass, class_name)
+    if row is None:
+        raise NotFoundError(f"Request class {class_name!r} does not exist")
+    await session.delete(row)
+    await session.commit()
+    invalidate_class_cache()
+    await _audit(session, "request_class.delete", class_name)
+    return {"deleted": True, "name": class_name}
+
+
+@router.patch("/providers/{provider_name}")
+async def update_provider(
+    provider_name: str,
+    payload: ProviderUpdate,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    """Operational toggle used by the opt-in live smoke test and operators.
+
+    Secrets are never accepted here: ``api_key_env`` names an environment
+    variable that the process reads when it constructs the provider.
+    """
+    row = (await session.execute(select(Provider).where(Provider.name == provider_name))).scalar_one_or_none()
+    if row is None:
+        raise NotFoundError(f"Provider {provider_name!r} does not exist")
+    changes = payload.model_dump(exclude_none=True)
+    if not changes:
+        raise InvalidRequestError("No provider fields were supplied")
+    for key, value in changes.items():
+        setattr(row, key, value)
+    await session.commit()
+    invalidate_provider_cache()
+    await _audit(session, "provider.update", provider_name, changes)
+    provider = Deployment.from_row(row).to_public_dict()
+    provider["enabled"] = bool(row.enabled)
+    return {"provider": provider, "updated": sorted(changes)}
+
+
 @router.get("/request-classes")
 async def request_classes(session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
     rows = (await session.execute(select(RequestClass).order_by(RequestClass.name))).scalars().all()
@@ -303,6 +344,8 @@ async def request_classes(session: AsyncSession = Depends(get_session)) -> dict[
             "enabled": row.enabled,
             "preferences": row.preferences,
             "max_attempts": row.max_attempts,
+            "hedge_enabled": row.hedge_enabled,
+            "hedge_delay_ms": row.hedge_delay_ms,
             "updated_at": row.updated_at.isoformat() if row.updated_at else None,
         }
         try:
@@ -349,8 +392,11 @@ async def update_request_class(
     row.preferences = [item.model_dump(exclude_none=True) for item in payload.preferences]
     row.max_attempts = payload.max_attempts
     row.enabled = payload.enabled
+    row.hedge_enabled = payload.hedge_enabled
+    row.hedge_delay_ms = payload.hedge_delay_ms
     await session.commit()
     invalidate_provider_cache()
+    invalidate_class_cache()
     await _audit(session, "request_class.update", class_name)
     return {
         "name": row.name,
@@ -358,6 +404,8 @@ async def update_request_class(
         "enabled": row.enabled,
         "preferences": row.preferences,
         "max_attempts": row.max_attempts,
+        "hedge_enabled": row.hedge_enabled,
+        "hedge_delay_ms": row.hedge_delay_ms,
     }
 
 
@@ -511,6 +559,14 @@ async def request_detail(request_id: str, session: AsyncSession = Depends(get_se
             "usage_estimated": row.usage_estimated,
             "cost_usd": row.cost_usd,
             "cost_source": row.cost_source,
+            "hedge_provider": row.hedge_provider,
+            "hedge_outcome": row.hedge_outcome,
+            "hedge_latency_ms": row.hedge_latency_ms,
+            "hedge_cost_usd": row.hedge_cost_usd,
+            "hedge_input_tokens": row.hedge_input_tokens,
+            "hedge_output_tokens": row.hedge_output_tokens,
+            "hedge_total_tokens": row.hedge_total_tokens,
+            "hedge_cost_source": row.hedge_cost_source,
             "routing_outcome": row.routing_outcome,
             "retry_count": row.retry_count,
             "failover_count": row.failover_count,
@@ -533,6 +589,7 @@ async def request_detail(request_id: str, session: AsyncSession = Depends(get_se
                 "error_class": event.error_class,
                 "latency_ms": event.latency_ms,
                 "chaos": event.chaos,
+                "is_hedge": event.is_hedge,
                 "detail": event.detail,
                 "created_at": event.created_at.isoformat(),
             }

@@ -33,6 +33,8 @@ class RoutingClassPolicy:
     description: str
     preferences: tuple[ClassPreference, ...]
     max_attempts: int | None = None
+    hedge_enabled: bool = False
+    hedge_delay_ms: int = 250
 
 
 @dataclass(slots=True)
@@ -106,6 +108,8 @@ async def load_request_classes(
             description=row.description,
             preferences=preferences,
             max_attempts=row.max_attempts,
+            hedge_enabled=bool(row.hedge_enabled),
+            hedge_delay_ms=row.hedge_delay_ms,
         )
     _class_cache = _ClassCacheEntry(policies=policies, loaded_at=now)
     return policies

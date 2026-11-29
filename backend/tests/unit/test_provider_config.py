@@ -62,6 +62,31 @@ async def test_seeded_provider_families_are_distinct_and_have_independent_creden
     assert configured["family"] == family
 
 
+async def test_admin_can_toggle_a_seeded_provider_and_audit_it(client) -> None:
+    response = await client.patch(
+        "/api/admin/providers/litellm-openai",
+        headers=ADMIN_HEADERS,
+        json={"enabled": True, "priority": 4},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["provider"]["enabled"] is True
+    assert response.json()["updated"] == ["enabled", "priority"]
+    report = (await client.get("/api/admin/providers/litellm-openai/validate", headers=ADMIN_HEADERS)).json()
+    assert report["enabled"] is True
+    await client.patch(
+        "/api/admin/providers/litellm-openai",
+        headers=ADMIN_HEADERS,
+        json={"enabled": False, "priority": 5},
+    )
+
+    rejected = await client.patch(
+        "/api/admin/providers/litellm-openai",
+        headers=ADMIN_HEADERS,
+        json={"api_key_env": "EVIL_SECRET"},
+    )
+    assert rejected.status_code == 422
+
+
 def test_missing_credentials_are_an_error_only_when_enabled(monkeypatch) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     report = validate_deployment(_deployment())
