@@ -51,6 +51,17 @@ export interface Breaker {
   probes?: number;
   escalations?: number;
   healthy?: boolean;
+  open_reason?: string | null;
+  probe_successes?: number;
+  required_probes?: number;
+  last_probe_result?: string | null;
+  error_rate_threshold?: number;
+  latency_p95_threshold_ms?: number;
+  min_observations?: number;
+  opened_error_rate?: number | null;
+  opened_p95_ms?: number | null;
+  opened_samples?: number | null;
+  health?: ProviderHealth;
 }
 
 export interface ProviderHealth {
@@ -59,9 +70,16 @@ export interface ProviderHealth {
   failures?: number;
   consecutive_failures?: number;
   success_rate?: number;
+  error_rate?: number;
   ewma_latency_ms?: number;
-  last_failure_at?: number;
-  last_success_at?: number;
+  p50_ms?: number;
+  p95_ms?: number;
+  p99_ms?: number;
+  sample_count?: number;
+  sufficient_samples?: boolean;
+  error_classes?: Record<string, number>;
+  last_failure_at?: string | number | null;
+  last_success_at?: string | number | null;
 }
 
 export interface Provider {
@@ -93,6 +111,10 @@ export interface RequestItem {
   id: string;
   status: string;
   provider: string | null;
+  tenant_id?: string;
+  feature?: string;
+  request_class?: string;
+  routing_reason?: string | null;
   public_model: string;
   model: string;
   started_at: string;
@@ -149,10 +171,21 @@ export interface QueueJob {
 }
 export interface QueueView { depth: Record<string, number>; worker_running: boolean; items: QueueJob[] }
 
+export interface CostBucket {
+  requests: number;
+  cost_usd: number;
+  tokens: number;
+  cache_savings_usd: number;
+  errors: number;
+}
+
 export interface Costs {
   window_minutes: number;
+  tenants: { id: string; name: string }[];
+  filters: { tenant_id: string | null; feature: string | null; request_class: string | null; provider: string | null; model: string | null };
   totals: {
     requests: number;
+    billable_requests: number;
     estimated_cost_usd: number;
     tokens: number;
     cache_savings_usd: number;
@@ -160,8 +193,11 @@ export interface Costs {
     gateway_estimated_usd: number;
     unavailable_pricing_usd: number;
   };
-  by_provider: { provider: string; requests: number; cost_usd: number; tokens: number }[];
-  by_model: { model: string; requests: number; cost_usd: number; tokens: number }[];
+  by_provider: ({ provider: string } & CostBucket)[];
+  by_model: ({ model: string } & CostBucket)[];
+  by_tenant: ({ tenant: string } & CostBucket)[];
+  by_feature: ({ feature: string } & CostBucket)[];
+  by_request_class: ({ request_class: string } & CostBucket)[];
   note: string;
 }
 

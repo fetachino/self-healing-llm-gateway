@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useResource } from "../lib/hooks";
 import type { Provider, RequestItem } from "../lib/types";
 import { fmtMs, fmtTime, fmtUsd, shortId } from "../lib/format";
@@ -9,10 +9,14 @@ import { Icon } from "../components/Icon";
 const PAGE_SIZE = 25;
 
 export function RequestsPage() {
+  const [urlParams] = useSearchParams();
   const [status, setStatus] = useState("");
   const [provider, setProvider] = useState("");
   const [source, setSource] = useState("");
   const [search, setSearch] = useState("");
+  const [tenant, setTenant] = useState(urlParams.get("tenant_id") ?? "");
+  const [feature, setFeature] = useState(urlParams.get("feature") ?? "");
+  const [requestClass, setRequestClass] = useState(urlParams.get("request_class") ?? "");
   const [offset, setOffset] = useState(0);
 
   const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) });
@@ -20,6 +24,9 @@ export function RequestsPage() {
   if (provider) params.set("provider", provider);
   if (source) params.set("source", source);
   if (search.trim()) params.set("search", search.trim());
+  if (tenant.trim()) params.set("tenant_id", tenant.trim());
+  if (feature.trim()) params.set("feature", feature.trim());
+  if (requestClass.trim()) params.set("request_class", requestClass.trim());
   const path = `/api/admin/requests?${params.toString()}`;
   const requests = useResource<{ total: number; items: RequestItem[] }>(path, 5000);
   const providers = useResource<{ providers: Provider[] }>("/api/admin/providers", 30000);
@@ -60,6 +67,18 @@ export function RequestsPage() {
               <option value="">Any</option><option value="live">Live</option><option value="seed">Seed</option>
             </select>
           </div>
+          <div className="field" style={{ minWidth: 130 }}>
+            <label htmlFor="feature">Feature</label>
+            <input id="feature" className="input" placeholder="All" value={feature} onChange={(event) => { setFeature(event.target.value); resetPage(); }} />
+          </div>
+          <div className="field" style={{ minWidth: 140 }}>
+            <label htmlFor="request-class">Class</label>
+            <input id="request-class" className="input" placeholder="All" value={requestClass} onChange={(event) => { setRequestClass(event.target.value); resetPage(); }} />
+          </div>
+          <div className="field" style={{ minWidth: 150 }}>
+            <label htmlFor="tenant">Tenant ID</label>
+            <input id="tenant" className="input" placeholder="All" value={tenant} onChange={(event) => { setTenant(event.target.value); resetPage(); }} />
+          </div>
           <div className="spacer" />
           <span className="faint small mono">{requests.data ? `${requests.data.total.toLocaleString()} rows` : "…"}</span>
         </div>
@@ -70,7 +89,7 @@ export function RequestsPage() {
         {requests.data && requests.data.items.length > 0 ? (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Request</th><th>Status</th><th>Provider / model</th><th>Route</th><th className="num">Latency</th><th className="num">Tokens</th><th className="num">Cost</th><th>Source</th><th>Started</th></tr></thead>
+              <thead><tr><th>Request</th><th>Status</th><th>Attribution</th><th>Provider / model</th><th>Route</th><th className="num">Latency</th><th className="num">Tokens</th><th className="num">Cost</th><th>Source</th><th>Started</th></tr></thead>
               <tbody>
                 {requests.data.items.map((item) => (
                   <tr key={item.id} className="clickable">
@@ -79,6 +98,7 @@ export function RequestsPage() {
                       <Badge tone={item.status === "success" ? "success" : "error"}>{item.status}</Badge>
                       {item.cache_hit ? <span style={{ marginLeft: 5 }}><Badge tone="cache_hit">cache</Badge></span> : null}
                     </td>
+                    <td title={item.routing_reason ?? undefined}><div className="mono small">{item.feature ?? "default"}</div><div className="faint small">{item.request_class ?? "default"}</div></td>
                     <td><div className="mono small">{item.provider ?? "—"}</div><div className="faint small">{item.model}</div></td>
                     <td className="small muted">{item.routing_outcome}{item.failover_count ? <span className="warn"> · {item.failover_count} failover</span> : null}</td>
                     <td className="num">{fmtMs(item.latency_ms)}</td>

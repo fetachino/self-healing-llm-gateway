@@ -44,7 +44,13 @@ from app.providers.litellm_provider import LiteLLMProvider
 from app.providers.mock import MOCK_PROVIDER
 from app.redis_state import StateStore, get_store
 from app.routing.backoff import backoff_delay
-from app.routing.breaker import CircuitBreaker
+from app.routing.breaker import CircuitBreaker, policy_for
+from app.routing.classes import (
+    RoutingClassPolicy,
+    load_request_classes,
+    resolve_class,
+    selection_reason,
+)
 from app.routing.registry import load_deployments, select_candidates
 from app.schemas import ChatCompletionRequest
 from app.security import AuthContext
@@ -82,6 +88,9 @@ class GatewayOutcome:
     latency_ms: float
     tool_calls: list[dict[str, Any]] | None
     routing_outcome: str
+    feature: str = "default"
+    request_class: str = "default"
+    routing_reason: str | None = None
     created_at: datetime = field(default_factory=utcnow)
 
 
@@ -117,11 +126,13 @@ class Router:
         INFLIGHT.inc()
         try:
             deployments = await load_deployments(session)
+            class_policy = resolve_class(body.request_class, await load_request_classes(session))
             candidates = select_candidates(
                 deployments,
                 body.model,
                 require_tools=bool(body.tools),
                 require_streaming=body.stream,
+                class_policy=class_policy,
             )
             attempt_records: list[AttemptRecord] = []
             candidate_index = 0
@@ -132,7 +143,13 @@ class Router:
                 hit = await self.cache.get(auth.tenant_id, body)
                 if hit is not None:
                     cached = self._outcome_from_cache(
-                        hit, request_id=request_id, started=started, started_at=started_at
+                        hit,
+                        request_id=request_id,
+                        started=started,
+                        started_at=started_at,
+                        feature=body.feature,
+                        request_class=class_policy.name,
+                        routing_reason=f"class={class_policy.name}; selected=cache; source=response_cache",
                     )
                     CACHE_EVENTS.labels(result="hit").inc()
                     CACHE_SAVINGS.inc(cached.cost.usd)
@@ -172,12 +189,14 @@ class Router:
             previous_provider: str | None = None
             outcome: GatewayOutcome | None = None
             max_attempts = max(1, get_settings().max_attempts_per_request)
+            if class_policy.max_attempts is not None:
+                max_attempts = max(1, min(max_attempts, class_policy.max_attempts))
 
             while attempts < max_attempts:
                 chosen: Deployment | None = None
                 for offset in range(len(candidates)):
                     deployment = candidates[(candidate_index + offset) % len(candidates)]
-                    permit = await self.breaker.permit(deployment.name)
+                    permit = await self.breaker.permit(deployment.name, policy=policy_for(deployment))
                     if permit.allowed:
                         chosen = deployment
                         candidate_index = (candidate_index + offset + 1) % len(candidates)
@@ -220,9 +239,14 @@ class Router:
                 latency_ms = (time.perf_counter() - attempt_started) * 1000
 
                 if error is None and result is not None:
-                    await self.breaker.record_success(chosen.name, request_id=request_id)
-                    await self.store.record_health(
-                        chosen.name, ok=True, latency_ms=latency_ms, error_class=None
+                    health = await self._record_health(
+                        chosen, ok=True, latency_ms=latency_ms, error_class=None
+                    )
+                    await self.breaker.record_success(
+                        chosen.name,
+                        request_id=request_id,
+                        health=health,
+                        policy=policy_for(chosen),
                     )
                     UPSTREAM_ATTEMPTS.labels(provider=chosen.name, outcome="success", error_class="").inc()
                     PROVIDER_LATENCY.labels(provider=chosen.name, outcome="success").observe(
@@ -266,6 +290,11 @@ class Router:
                         latency_ms=(time.perf_counter() - started) * 1000,
                         tool_calls=result.tool_calls,
                         routing_outcome=self._routing_outcome(failover_count),
+                        feature=body.feature,
+                        request_class=class_policy.name,
+                        routing_reason=self._selection_reason(
+                            chosen, candidates, class_policy, failover_count
+                        ),
                         created_at=started_at,
                     )
                     break
@@ -273,12 +302,19 @@ class Router:
                 assert error is not None
                 last_error = error
                 previous_provider = chosen.name
+                health = await self._record_health(
+                    chosen,
+                    ok=False,
+                    latency_ms=latency_ms,
+                    error_class=str(error.error_class),
+                )
                 if error.error_class not in TERMINAL_CLASSES:
                     await self.breaker.record_failure(
-                        chosen.name, error_class=str(error.error_class), request_id=request_id
-                    )
-                    await self.store.record_health(
-                        chosen.name, ok=False, latency_ms=latency_ms, error_class=str(error.error_class)
+                        chosen.name,
+                        error_class=str(error.error_class),
+                        request_id=request_id,
+                        health=health,
+                        policy=policy_for(chosen),
                     )
                 PROVIDER_LATENCY.labels(provider=chosen.name, outcome="error").observe(latency_ms / 1000)
                 PROVIDER_ERRORS.labels(provider=chosen.name, error_class=str(error.error_class)).inc()
@@ -470,8 +506,52 @@ class Router:
     def _routing_outcome(failover_count: int) -> str:
         return "failover" if failover_count > 0 else "primary"
 
+    @staticmethod
+    def _selection_reason(
+        chosen: Deployment,
+        candidates: list[Deployment],
+        policy: RoutingClassPolicy,
+        failover_count: int,
+    ) -> str:
+        reason = selection_reason(chosen, candidates, policy)
+        if failover_count:
+            reason = f"{reason}; failover_count={failover_count}"
+        return reason
+
+    async def _record_health(
+        self,
+        deployment: Deployment,
+        *,
+        ok: bool,
+        latency_ms: float,
+        error_class: str | None,
+    ) -> dict[str, Any] | None:
+        """Health telemetry must never make an otherwise-routable request fail."""
+        try:
+            return await self.store.record_health(
+                deployment.name,
+                ok=ok,
+                latency_ms=latency_ms,
+                error_class=error_class,
+                window_seconds=deployment.health_window_seconds,
+            )
+        except Exception:
+            log.exception(
+                "provider health observation failed; continuing without statistics",
+                extra={"provider": deployment.name},
+            )
+            return None
+
     def _outcome_from_cache(
-        self, hit: CacheHit, *, request_id: str, started: float, started_at: datetime
+        self,
+        hit: CacheHit,
+        *,
+        request_id: str,
+        started: float,
+        started_at: datetime,
+        feature: str,
+        request_class: str,
+        routing_reason: str,
     ) -> GatewayOutcome:
         entry = hit.entry
         usage = usage_from_dict(entry.get("usage", {}))
@@ -493,6 +573,9 @@ class Router:
             latency_ms=(time.perf_counter() - started) * 1000,
             tool_calls=entry.get("tool_calls"),
             routing_outcome="cache",
+            feature=feature,
+            request_class=request_class,
+            routing_reason=routing_reason,
             created_at=started_at,
         )
 
@@ -558,6 +641,9 @@ class Router:
             tenant_id=auth.tenant_id,
             api_key_id=auth.api_key_id,
             provider=outcome.provider,
+            feature=body.feature,
+            request_class=outcome.request_class,
+            routing_reason=outcome.routing_reason,
             public_model=body.model,
             model=outcome.served_model,
             started_at=outcome.created_at,
@@ -638,6 +724,9 @@ class Router:
             tenant_id=auth.tenant_id,
             api_key_id=auth.api_key_id,
             provider=last_attempted_provider,
+            feature=body.feature,
+            request_class=body.request_class.lower(),
+            routing_reason=f"class={body.request_class.lower()}; status=failed",
             public_model=body.model,
             model=None,
             started_at=started_at,

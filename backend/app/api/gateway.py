@@ -83,6 +83,9 @@ def build_response(outcome: GatewayOutcome, body: ChatCompletionRequest) -> dict
             "deferred": False,
             "routing_outcome": outcome.routing_outcome,
             "cost": outcome.cost.to_dict(),
+            "feature": outcome.feature,
+            "request_class": outcome.request_class,
+            "routing_reason": outcome.routing_reason,
         },
     }
 
@@ -97,6 +100,9 @@ def response_headers(outcome: GatewayOutcome, rate_limit: int, remaining: int) -
         "X-Gateway-Cache": "hit" if outcome.cache_hit else "miss",
         "X-Gateway-Cost-USD": f"{outcome.cost.usd:.8f}",
         "X-Gateway-Cost-Source": outcome.cost.source,
+        "X-Gateway-Feature": outcome.feature,
+        "X-Gateway-Request-Class": outcome.request_class,
+        "X-Gateway-Routing-Reason": outcome.routing_reason or "",
         "X-RateLimit-Limit": str(rate_limit),
         "X-RateLimit-Remaining": str(max(0, remaining)),
     }
@@ -105,7 +111,7 @@ def response_headers(outcome: GatewayOutcome, rate_limit: int, remaining: int) -
 def request_fingerprint(body: ChatCompletionRequest) -> str:
     # The key identifies the request; it is not part of the request payload.
     payload = json.dumps(
-        body.model_dump(mode="json", exclude={"idempotency_key"}),
+        body.model_dump(mode="json", exclude={"idempotency_key", "feature", "request_class"}),
         sort_keys=True,
         default=str,
     )
@@ -184,6 +190,8 @@ async def chat_completions(
                 "Cache-Control": "no-cache, no-transform",
                 "X-Accel-Buffering": "no",
                 "X-Request-Id": request_id,
+                "X-Gateway-Feature": body.feature,
+                "X-Gateway-Request-Class": body.request_class.lower(),
                 "X-RateLimit-Limit": str(auth.rate_limit_rpm),
                 "X-RateLimit-Remaining": str(max(0, decision.remaining)),
             },
@@ -323,6 +331,9 @@ async def _sse_stream_inner(
                         "cache_hit": False,
                         "deferred": False,
                         "routing_outcome": outcome.routing_outcome,
+                        "feature": outcome.feature,
+                        "request_class": outcome.request_class,
+                        "routing_reason": outcome.routing_reason,
                         "cost": outcome.cost.to_dict(),
                     },
                 )

@@ -33,6 +33,9 @@ export function RequestDetailPage() {
             <dt>Upstream model</dt><dd className="mono">{request.model}</dd>
             <dt>Provider</dt><dd className="mono">{request.provider ?? "—"}</dd>
             <dt>Route outcome</dt><dd>{request.routing_outcome}</dd>
+            <dt>Feature</dt><dd className="mono">{request.feature ?? "default"}</dd>
+            <dt>Request class</dt><dd className="mono">{request.request_class ?? "default"}</dd>
+            <dt>Selection reason</dt><dd className="mono small">{request.routing_reason ?? "—"}</dd>
             <dt>Attempts</dt><dd>{request.retry_count + 1} · {request.failover_count} failovers</dd>
             <dt>Cache</dt><dd>{request.cache_hit ? "Hit" : "Miss / bypass"}</dd>
             <dt>Streamed</dt><dd>{request.streamed ? "Yes" : "No"}</dd>

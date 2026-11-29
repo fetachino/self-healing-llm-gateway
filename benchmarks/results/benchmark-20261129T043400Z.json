@@ -1,0 +1,367 @@
+{
+  "generated_at": "2026-11-29T04:34:00.854321+00:00",
+  "environment": {
+    "base_url": "http://127.0.0.1:8000",
+    "gateway_version": "1.1.0",
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "git_commit": "7e163b1",
+    "providers": "mock-primary (priority 10, 90 ms), mock-secondary (20, 140 ms), mock-tertiary (30, 210 ms)",
+    "storage": "PostgreSQL 16 + Redis 7 (local Docker)",
+    "worker_count": 2,
+    "rate_limit": "raised for load generation",
+    "breaker_policy": {
+      "error_rate": 0.5,
+      "p95_ms": 400.0,
+      "min_observations": 10,
+      "required_probes": 2
+    }
+  },
+  "methodology": {
+    "client": "httpx AsyncClient, keep-alive, 64 connection ceiling",
+    "latency": "client wall time including HTTP overhead",
+    "percentiles": "nearest-rank over observed client latencies",
+    "mocks": "Deterministic in-process mock providers; no paid API calls or traffic.",
+    "cache": "Same deterministic prompt and temperature 0 for all cache requests."
+  },
+  "scenarios": [
+    {
+      "scenario": "normal",
+      "requests": 120,
+      "concurrency": 16,
+      "wall_seconds": 4.091,
+      "throughput_rps": 29.34,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 120
+      },
+      "latency_ms": {
+        "mean": 520.2,
+        "p50": 467.98,
+        "p95": 931.1,
+        "p99": 1124.67,
+        "max": 1164.79
+      },
+      "providers": {
+        "mock-primary": 120
+      },
+      "requests_with_failover": 0,
+      "failover_rate": 0.0,
+      "cache_hits": 0,
+      "errors": []
+    },
+    {
+      "scenario": "degraded_50pct",
+      "requests": 120,
+      "concurrency": 16,
+      "wall_seconds": 4.007,
+      "throughput_rps": 29.95,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 120
+      },
+      "latency_ms": {
+        "mean": 510.24,
+        "p50": 481.32,
+        "p95": 780.47,
+        "p99": 910.08,
+        "max": 941.32
+      },
+      "providers": {
+        "mock-primary": 4,
+        "mock-secondary": 116
+      },
+      "requests_with_failover": 5,
+      "failover_rate": 0.0417,
+      "cache_hits": 0,
+      "errors": []
+    },
+    {
+      "scenario": "complete_primary_failure",
+      "requests": 80,
+      "concurrency": 16,
+      "wall_seconds": 2.919,
+      "throughput_rps": 27.41,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 80
+      },
+      "latency_ms": {
+        "mean": 545.52,
+        "p50": 458.9,
+        "p95": 809.4,
+        "p99": 935.03,
+        "max": 977.46
+      },
+      "providers": {
+        "mock-secondary": 80
+      },
+      "requests_with_failover": 5,
+      "failover_rate": 0.0625,
+      "cache_hits": 0,
+      "errors": []
+    },
+    {
+      "scenario": "breaker_error_rate",
+      "requests_until_open": 10,
+      "duration_seconds": 2.995,
+      "threshold": 0.5,
+      "open_reason": "error_rate_threshold",
+      "opened_error_rate": 1.0,
+      "sample_count": 10,
+      "request_success_rate": 1.0,
+      "failover_rate": 1.0
+    },
+    {
+      "scenario": "breaker_latency_p95",
+      "threshold_ms": 400.0,
+      "open_reason": "latency_p95_threshold",
+      "opened_p95_ms": 892.0,
+      "opened_samples": 10,
+      "opened": true
+    },
+    {
+      "scenario": "half_open_recovery",
+      "opened": true,
+      "cooldown_seconds": 6.916,
+      "probe_one_ok": true,
+      "state_after_probe_one": "half_open",
+      "probe_successes_after_one": 1,
+      "required_probes": 2,
+      "probe_two_ok": true,
+      "state_after_probe_two": "closed",
+      "probe_successes_after_two": 0
+    },
+    {
+      "scenario": "class_routing",
+      "classes": {
+        "interactive": {
+          "success_rate": 1.0,
+          "providers": {
+            "mock-primary": 8
+          },
+          "sample_reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1"
+        },
+        "high_reliability": {
+          "success_rate": 1.0,
+          "providers": {
+            "mock-secondary": 8
+          },
+          "sample_reason": "class=high_reliability; selected=mock-secondary; preference=1/3; candidate_rank=1"
+        },
+        "batch": {
+          "success_rate": 1.0,
+          "providers": {
+            "mock-tertiary": 8
+          },
+          "sample_reason": "class=batch; selected=mock-tertiary; preference=1/3; candidate_rank=1"
+        },
+        "cost_sensitive": {
+          "success_rate": 1.0,
+          "providers": {
+            "mock-tertiary": 8
+          },
+          "sample_reason": "class=cost_sensitive; selected=mock-tertiary; preference=1/3; candidate_rank=1"
+        },
+        "standard": {
+          "success_rate": 1.0,
+          "providers": {
+            "mock-primary": 8
+          },
+          "sample_reason": "class=standard; selected=mock-primary; base-priority=10; candidate_rank=1"
+        }
+      }
+    },
+    {
+      "scenario": "attribution",
+      "requests": 5,
+      "response_attribution_accuracy": 1.0,
+      "filtered_attribution_accuracy": 1.0,
+      "expected_features": {
+        "checkout": 2,
+        "search": 2,
+        "support": 1
+      },
+      "filtered_features": {
+        "checkout": {
+          "feature": "checkout-00f2968e",
+          "request_classes": [
+            "interactive",
+            "batch"
+          ],
+          "expected": 2,
+          "usage_requests": 2,
+          "cost_requests": 2,
+          "providers": [
+            "mock-tertiary",
+            "mock-primary"
+          ],
+          "models": [
+            "smart-chat",
+            "smart-chat"
+          ],
+          "exact": true
+        },
+        "search": {
+          "feature": "search-00f2968e",
+          "request_classes": [
+            "cost_sensitive",
+            "high_reliability"
+          ],
+          "expected": 2,
+          "usage_requests": 2,
+          "cost_requests": 2,
+          "providers": [
+            "mock-secondary",
+            "mock-tertiary"
+          ],
+          "models": [
+            "smart-chat",
+            "smart-chat"
+          ],
+          "exact": true
+        },
+        "support": {
+          "feature": "support-00f2968e",
+          "request_classes": [
+            "standard"
+          ],
+          "expected": 1,
+          "usage_requests": 1,
+          "cost_requests": 1,
+          "providers": [
+            "mock-primary"
+          ],
+          "models": [
+            "smart-chat"
+          ],
+          "exact": true
+        }
+      },
+      "usage_features": {
+        "normal": 240,
+        "degraded": 240,
+        "benchmark": 176,
+        "failure": 160,
+        "recovery-drill": 82,
+        "recovery": 12,
+        "warmup-normal": 10,
+        "warmup-degraded_50pct": 10,
+        "warmup-complete_primary_failure": 10,
+        "warmup-healthy_recovery": 5,
+        "checkout-00f2968e": 2,
+        "checkout-fd8a6561": 2,
+        "cache-f178250d": 40,
+        "search-00f2968e": 2,
+        "search-fd8a6561": 2,
+        "support-00f2968e": 1,
+        "support-fd8a6561": 1
+      },
+      "usage_classes": {
+        "default": 704,
+        "interactive": 219,
+        "standard": 18,
+        "high_reliability": 18,
+        "cost_sensitive": 18,
+        "batch": 18
+      },
+      "admin_cost_features": {
+        "normal": 240,
+        "degraded": 240,
+        "benchmark": 176,
+        "failure": 160,
+        "recovery-drill": 82,
+        "recovery": 12,
+        "warmup-normal": 10,
+        "warmup-degraded_50pct": 10,
+        "warmup-complete_primary_failure": 10,
+        "warmup-healthy_recovery": 5,
+        "checkout-00f2968e": 2,
+        "checkout-fd8a6561": 2,
+        "cache-f178250d": 40,
+        "search-00f2968e": 2,
+        "search-fd8a6561": 2,
+        "support-00f2968e": 1,
+        "support-fd8a6561": 1
+      },
+      "usage_totals": {
+        "requests": 995,
+        "tokens": 62360,
+        "cost_usd": 0.024417,
+        "cache_savings_usd": 0.001462
+      },
+      "cost_totals": {
+        "requests": 995,
+        "billable_requests": 956,
+        "estimated_cost_usd": 0.024417,
+        "tokens": 62360,
+        "cache_savings_usd": 0.001462,
+        "provider_reported_usd": 0.0,
+        "gateway_estimated_usd": 0.024417,
+        "unavailable_pricing_usd": 0.0
+      }
+    },
+    {
+      "feature": "cache-1470f3e3",
+      "scenario": "cache",
+      "requests": 40,
+      "concurrency": 1,
+      "wall_seconds": 0.835,
+      "throughput_rps": 47.9,
+      "cache_hits": 39,
+      "cache_hit_rate": 0.975,
+      "cache_savings_usd": 0.001462,
+      "billable_cost_usd": 3.7e-05,
+      "latency_ms": {
+        "mean": 20.84,
+        "p50": 17.44,
+        "p95": 22.86,
+        "p99": 137.32,
+        "max": 137.32
+      }
+    },
+    {
+      "scenario": "multi_worker_consistency",
+      "workers": [
+        "http://127.0.0.1:8000",
+        "http://127.0.0.1:8001"
+      ],
+      "requests": 24,
+      "success_rate": 1.0,
+      "primary_sample_counts": [
+        25,
+        25
+      ],
+      "sample_count_delta": 0,
+      "usage_totals": [
+        1055,
+        1055
+      ]
+    },
+    {
+      "scenario": "healthy_recovery",
+      "requests": 12,
+      "concurrency": 4,
+      "wall_seconds": 0.535,
+      "throughput_rps": 22.43,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 12
+      },
+      "latency_ms": {
+        "mean": 161.97,
+        "p50": 155.6,
+        "p95": 209.22,
+        "p99": 224.18,
+        "max": 224.18
+      },
+      "providers": {
+        "mock-primary": 12
+      },
+      "requests_with_failover": 0,
+      "failover_rate": 0.0,
+      "cache_hits": 0,
+      "errors": []
+    }
+  ]
+}

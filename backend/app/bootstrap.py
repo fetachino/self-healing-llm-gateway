@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from app.config import get_settings
 from app.db import get_session_factory
-from app.seed import ensure_bootstrap_key, ensure_demo_providers
+from app.seed import ensure_bootstrap_key, ensure_demo_providers, ensure_request_classes
 
 
 async def bootstrap() -> None:
@@ -12,6 +12,7 @@ async def bootstrap() -> None:
     async with get_session_factory()() as session:
         if settings.seed_demo_data:
             await ensure_demo_providers(session)
+            await ensure_request_classes(session)
         if settings.bootstrap_api_key is not None:
             await ensure_bootstrap_key(
                 session,

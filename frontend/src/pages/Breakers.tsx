@@ -96,11 +96,17 @@ export function BreakersPage() {
           {Object.entries(breakers.data.breakers).map(([name, breaker]) => (
             <Panel key={name} title={name} subtitle={`State: ${titleCase(breaker.state)}`} action={<Badge tone={breaker.state}>{breaker.state}</Badge>}>
               <dl className="kv">
-                <dt>Failures in window</dt><dd className="mono">{breaker.failures_in_window ?? 0}</dd>
-                <dt>Cooldown</dt><dd className="mono">{breaker.cooldown_remaining_ms ? `${(breaker.cooldown_remaining_ms / 1000).toFixed(1)} s left` : breaker.cooldown_ms ? `${(breaker.cooldown_ms / 1000).toFixed(1)} s` : "—"}</dd>
-                <dt>Half-open probes</dt><dd className="mono">{breaker.probes ?? 0}</dd>
+                <dt>Rolling error rate</dt><dd className="mono">{breaker.health?.error_rate != null ? `${(breaker.health.error_rate * 100).toFixed(1)}%` : "—"} <span className="faint">/ {(100 * (breaker.error_rate_threshold ?? 0)).toFixed(0)}% threshold</span></dd>
+                <dt>p95 latency</dt><dd className="mono">{breaker.health?.p95_ms != null ? `${breaker.health.p95_ms.toFixed(0)} ms` : "—"} <span className="faint">/ {breaker.latency_p95_threshold_ms ? `${breaker.latency_p95_threshold_ms.toFixed(0)} ms threshold` : "latency gate off"}</span></dd>
+                <dt>Rolling samples</dt><dd className="mono">{breaker.health?.sample_count ?? 0} <span className="faint">/ {breaker.min_observations ?? 0} min{breaker.health?.sufficient_samples ? "" : " · insufficient"}</span></dd>
+                <dt>Open reason</dt><dd className="mono">{breaker.open_reason ?? "—"}</dd>
+                <dt>Last probe</dt><dd className="mono">{breaker.last_probe_result ?? "—"} <span className="faint">{breaker.probe_successes ?? 0}/{breaker.required_probes ?? 0} required</span></dd>
+                <dt>Cooldown</dt><dd className="mono">{breaker.state === "open" && breaker.cooldown_remaining_ms ? `${(breaker.cooldown_remaining_ms / 1000).toFixed(1)} s left` : breaker.state === "open" && breaker.cooldown_ms ? `${(breaker.cooldown_ms / 1000).toFixed(1)} s` : "—"}</dd>
                 <dt>Escalations</dt><dd className="mono">{breaker.escalations ?? 0}</dd>
               </dl>
+              {breaker.opened_error_rate != null || breaker.opened_p95_ms != null ? (
+                <div className="callout mt-2">Opened at {(100 * (breaker.opened_error_rate ?? 0)).toFixed(1)}% errors · p95 {(breaker.opened_p95_ms ?? 0).toFixed(0)} ms · {breaker.opened_samples ?? 0} samples.</div>
+              ) : null}
               <button className="btn btn-sm mt-3" onClick={() => void reset(name)}><Icon name="reset" size={12} /> Reset breaker</button>
             </Panel>
           ))}

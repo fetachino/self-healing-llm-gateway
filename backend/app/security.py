@@ -26,7 +26,9 @@ def hash_api_key(raw_key: str) -> str:
 
 def generate_api_key() -> tuple[str, str, str]:
     """Return (plaintext, prefix, hash). The plaintext is shown exactly once."""
-    prefix = secrets.token_hex(KEY_PREFIX_LENGTH)
+    # token_hex returns two characters per byte; the prefix parser expects
+    # exactly KEY_PREFIX_LENGTH characters.
+    prefix = secrets.token_hex(KEY_PREFIX_LENGTH // 2)
     secret = secrets.token_urlsafe(32)
     plaintext = f"{KEY_PREFIX}_{prefix}_{secret}"
     return plaintext, prefix, hash_api_key(plaintext)

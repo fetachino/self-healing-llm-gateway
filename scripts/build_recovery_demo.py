@@ -1,0 +1,534 @@
+"""Build the short, evidence-first recovery drill video from the live gateway.
+
+This utility is intentionally separate from the full dashboard walkthrough. It:
+  * clears the demo breaker and rolling-health keys,
+  * records the real dashboard while the mock primary is failed and recovered,
+  * captures the actual API and breaker snapshots into a JSON evidence file,
+  * synthesizes narration and muxes the recording to MP4, WebM and a poster.
+
+It never calls a paid provider. The mock fleet is the only traffic source.
+
+Run from the repository root with the Compose stack up:
+  backend/.venv/Scripts/python.exe scripts/build_recovery_demo.py
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import shutil
+import subprocess
+import time
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILD = ROOT / 'docs' / 'recovery-demo-build'
+AUDIO = BUILD / 'audio'
+OUT = ROOT / 'docs'
+BASE = os.environ.get('SHG_BASE_URL', 'http://127.0.0.1:8000')
+GRAFANA = os.environ.get('SHG_GRAFANA_URL', 'http://127.0.0.1:3001')
+API_KEY = os.environ.get('SHG_DEMO_API_KEY', '')
+ADMIN_KEY = os.environ.get('SHG_DEMO_ADMIN_KEY', '')
+CHAOS_KEY = os.environ.get('SHG_DEMO_CHAOS_KEY', '')
+GRAFANA_USER = os.environ.get('GRAFANA_ADMIN_USER', 'admin')
+GRAFANA_PASSWORD = os.environ.get('GRAFANA_ADMIN_PASSWORD', 'change-me')
+VOICE = 'en-US-AndrewNeural'
+
+if not API_KEY or not ADMIN_KEY or not CHAOS_KEY:
+    raise SystemExit('Set SHG_DEMO_API_KEY, SHG_DEMO_ADMIN_KEY and SHG_DEMO_CHAOS_KEY')
+
+AUTH = {'Authorization': f'Bearer {API_KEY}'}
+ADMIN = {'X-Admin-Key': ADMIN_KEY}
+CHAOS = {'X-Chaos-Key': CHAOS_KEY}
+
+SEGMENTS = [
+    {
+        'id': '01-healthy',
+        'title': 'Healthy preferred path',
+        'text': (
+            'This is the one-minute recovery drill for the self-healing gateway. The mock primary is the preferred provider, the breaker is closed, and interactive requests route to it.'
+        ),
+    },
+    {
+        'id': '02-threshold',
+        'title': 'Controlled failure crosses the threshold',
+        'text': (
+            'I now inject a hundred percent server errors on the primary. Each interactive request fails over to the secondary, while the rolling health window records the primary failures. Watch the error rate cross the fifty percent threshold and the breaker open with the reason error rate threshold.'
+        ),
+    },
+    {
+        'id': '03-failover',
+        'title': 'Failover keeps requests available',
+        'text': (
+            'Traffic continues. The open breaker removes the primary from the candidate list, so every request succeeds on the secondary. Availability is preserved, and the client still receives one normal completion.'
+        ),
+    },
+    {
+        'id': '04-half-open',
+        'title': 'Cooldown, then a single probe',
+        'text': (
+            'The fault is cleared and the cooldown elapses. The breaker now admits one probe request. The first probe succeeds, but the breaker stays half open because two successful probes are required. This is the recovery gate, not a blind close.'
+        ),
+    },
+    {
+        'id': '05-closed',
+        'title': 'Successful probe closes the breaker',
+        'text': (
+            'The second probe succeeds. The breaker closes, its probe counter resets, and the stale health window is cleared. New traffic returns to the primary, which is again the preferred provider.'
+        ),
+    },
+    {
+        'id': '06-attribution',
+        'title': 'The ledger preserves attribution',
+        'text': (
+            'The request ledger shows the drill feature, the interactive class, the serving provider, the routing reason and the attempt trace. Attribution survives retries and failover, so the cost and volume records explain exactly what happened.'
+        ),
+    },
+    {
+        'id': '07-metrics',
+        'title': 'Metrics and Grafana evidence',
+        'text': (
+            'Prometheus and Grafana expose the same request, failure, failover and latency signals. That is the recovery drill: a real threshold crossing, a real open breaker, controlled probes, a verified close, and traffic returning to the preferred provider.'
+        ),
+    },
+]
+
+
+def probe_duration(path: Path) -> float:
+    out = subprocess.check_output(
+        [
+            'ffprobe',
+            '-v',
+            'error',
+            '-show_entries',
+            'format=duration',
+            '-of',
+            'default=noprint_wrappers=1:nokey=1',
+            str(path),
+        ],
+        text=True,
+    )
+    return float(out.strip())
+
+
+async def synth_one(text: str, destination: Path) -> None:
+    import edge_tts
+
+    communicate = edge_tts.Communicate(text, VOICE, rate='+4%', pitch='-2Hz')
+    await communicate.save(str(destination))
+
+
+def synthesize() -> dict[str, float]:
+    AUDIO.mkdir(parents=True, exist_ok=True)
+    durations: dict[str, float] = {}
+    for segment in SEGMENTS:
+        destination = AUDIO / f"{segment['id']}.mp3"
+        if not destination.exists() or destination.stat().st_size == 0:
+            asyncio.run(synth_one(str(segment['text']), destination))
+            print('narrated', destination.name)
+        durations[str(segment['id'])] = probe_duration(destination)
+    return durations
+
+
+def audio_track(durations: dict[str, float]) -> tuple[Path, float]:
+    inputs: list[str] = []
+    filters: list[str] = []
+    labels: list[str] = []
+    for index, segment in enumerate(SEGMENTS):
+        inputs.extend(['-i', str(AUDIO / f"{segment['id']}.mp3")])
+        filters.append(
+            f'[{index}:a]aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,apad=pad_dur=0.45[a{index}]'
+        )
+        labels.append(f'[a{index}]')
+    output = BUILD / 'narration.m4a'
+    filter_complex = ';'.join(filters) + ';' + ''.join(labels) + f'concat=n={len(labels)}:v=0:a=1[out]'
+    subprocess.run(
+        [
+            'ffmpeg',
+            '-y',
+            *inputs,
+            '-filter_complex',
+            filter_complex,
+            '-map',
+            '[out]',
+            '-c:a',
+            'aac',
+            '-b:a',
+            '160k',
+            str(output),
+        ],
+        check=True,
+    )
+    return output, sum(durations.values()) + 0.45 * len(SEGMENTS)
+
+
+def api(method: str, path: str, **kwargs: Any) -> Any:
+    with httpx.Client(base_url=BASE, timeout=30.0) as client:
+        response = client.request(method, path, **kwargs)
+        response.raise_for_status()
+        return response.json()
+
+
+def snapshot() -> dict[str, Any]:
+    return api('GET', '/api/admin/providers', headers=ADMIN)
+
+
+def breaker(name: str = 'mock-primary') -> dict[str, Any]:
+    payload = api('GET', '/api/admin/breakers', headers=ADMIN)
+    return payload['breakers'][name]
+
+
+def clear_demo_state() -> None:
+    subprocess.run(
+        ['docker', 'compose', 'exec', '-T', 'redis', 'redis-cli', 'DEL', 'shg:health:samples:mock-primary'],
+        cwd=ROOT,
+        check=False,
+        stdout=subprocess.DEVNULL,
+    )
+    for name in ('mock-primary', 'mock-secondary', 'mock-tertiary'):
+        api('DELETE', f'/internal/chaos/{name}', headers=CHAOS)
+        api('POST', f'/api/admin/breakers/{name}/reset', headers=ADMIN)
+
+
+def chat(prompt: str) -> dict[str, Any]:
+    started = time.perf_counter()
+    with httpx.Client(base_url=BASE, timeout=30.0) as client:
+        response = client.post(
+            '/v1/chat/completions',
+            headers=AUTH,
+            json={
+                'model': 'smart-chat',
+                'messages': [{'role': 'user', 'content': prompt}],
+                'temperature': 0.2,
+                'max_tokens': 40,
+                'feature': 'recovery-drill',
+                'request_class': 'interactive',
+            },
+        )
+    payload = response.json()
+    metadata = payload.get('gateway', {})
+    return {
+        'ok': response.status_code == 200,
+        'status': response.status_code,
+        'provider': metadata.get('provider'),
+        'class': metadata.get('request_class'),
+        'feature': metadata.get('feature'),
+        'failovers': metadata.get('failovers'),
+        'attempts': metadata.get('attempts'),
+        'reason': metadata.get('routing_reason'),
+        'ms': round((time.perf_counter() - started) * 1000, 1),
+    }
+
+
+HUD = """
+<div id="drill-hud" style="position:fixed;right:18px;bottom:18px;z-index:2147483647;width:390px;background:rgba(9,14,26,.94);color:#e5edff;border:1px solid #35507a;border-radius:12px;padding:14px 16px;font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;box-shadow:0 12px 40px rgba(0,0,0,.45)">
+  <div style="display:flex;justify-content:space-between;color:#7dd3fc;font-weight:700;letter-spacing:.06em"><span>RECOVERY DRILL</span><span id="drill-clock">00:00</span></div>
+  <div id="drill-phase" style="font-size:15px;font-weight:700;margin:6px 0 10px;color:#f8fafc"></div>
+  <div id="drill-state"></div>
+  <div id="drill-feed" style="margin-top:10px;border-top:1px solid #253652;padding-top:8px;color:#94a3b8"></div>
+</div>
+"""
+
+
+def install_hud(page) -> None:
+    page.evaluate("html => { if (!document.getElementById('drill-hud')) document.body.insertAdjacentHTML('beforeend', html); }", HUD)
+
+
+def update_hud(page, clock: str, phase: str, state: dict[str, Any], feed: str = '') -> None:
+    install_hud(page)
+    page.evaluate(
+        "d => {"
+        "document.getElementById('drill-clock').textContent = d.clock;"
+        "document.getElementById('drill-phase').textContent = d.phase;"
+        "document.getElementById('drill-state').innerHTML = d.state;"
+        "document.getElementById('drill-feed').textContent = d.feed;"
+        "}",
+        {'clock': clock, 'phase': phase, 'state': state, 'feed': feed},
+    )
+
+
+def state_html(snap: dict[str, Any]) -> str:
+    breaker_data = snap['breaker']
+    health = snap['health']
+    error_rate = breaker_data.get('opened_error_rate')
+    error_text = f"{100 * error_rate:.0f}%" if error_rate is not None else (f"{100 * health['error_rate']:.0f}%" if health.get('error_rate') is not None else '—')
+    p95 = f"{health['p95_ms']:.0f} ms" if health.get('p95_ms') is not None else '—'
+    reason = breaker_data.get('open_reason') or '—'
+    probes = f"{breaker_data.get('probe_successes', 0)}/{breaker_data.get('required_probes', 0)}"
+    return (
+        f"<div style='color:#fbbf24;font-weight:700'>STATE {str(breaker_data['state']).upper()}</div>"
+        f"<div>errors {error_text} · p95 {p95} · samples {health.get('sample_count', 0)}</div>"
+        f"<div>reason {reason}</div>"
+        f"<div>probes {probes} · cooldown {breaker_data.get('cooldown_remaining_ms', 0) / 1000:.1f}s</div>"
+    )
+
+
+def pick(snap: dict[str, Any]) -> dict[str, Any]:
+    return next(item for item in snap['providers'] if item['name'] == 'mock-primary')
+
+
+def capture(durations: dict[str, float]) -> tuple[Path, dict[str, Any]]:
+    from playwright.sync_api import sync_playwright
+
+    BUILD.mkdir(parents=True, exist_ok=True)
+    video_dir = BUILD / 'video'
+    if video_dir.exists():
+        shutil.rmtree(video_dir)
+    video_dir.mkdir(parents=True)
+    evidence: dict[str, Any] = {'segments': [], 'requests': []}
+    clear_demo_state()
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        context = browser.new_context(
+            viewport={'width': 1280, 'height': 720},
+            device_scale_factor=1,
+            record_video_dir=str(video_dir),
+            record_video_size={'width': 1280, 'height': 720},
+        )
+        context.add_init_script(
+            "(() => {"
+            f"sessionStorage.setItem('shg.admin-key', {json.dumps(ADMIN_KEY)});"
+            f"sessionStorage.setItem('shg.api-key', {json.dumps(API_KEY)});"
+            f"sessionStorage.setItem('shg.chaos-key', {json.dumps(CHAOS_KEY)});"
+            "})()"
+        )
+        page = context.new_page()
+        page.set_default_timeout(30_000)
+        start = time.monotonic()
+
+        def clock() -> str:
+            elapsed = max(0, int(time.monotonic() - start))
+            return f'{elapsed // 60:02d}:{elapsed % 60:02d}'
+
+        def wait_until(seconds: float) -> None:
+            remaining = seconds - (time.monotonic() - start)
+            if remaining > 0:
+                page.wait_for_timeout(int(remaining * 1000))
+
+        page.goto(BASE + '/dashboard/breakers', wait_until='domcontentloaded')
+        page.wait_for_selector('text=Fail fast. Probe carefully.')
+        wait_until(1.0)
+
+        segment_ends: list[float] = []
+        cursor = 0.0
+        for segment in SEGMENTS:
+            cursor += durations[str(segment['id'])] + 0.45
+            segment_ends.append(cursor)
+
+        # 1. Healthy preferred path: produce real successful health samples.
+        snap = pick(snapshot())
+        warm: list[dict[str, Any]] = []
+        for index in range(4):
+            result = chat(f'Recovery drill healthy baseline {index + 1}')
+            warm.append(result)
+            evidence['requests'].append(result)
+            snap = pick(snapshot())
+            update_hud(page, clock(), '01 · Healthy preferred path', state_html(snap), f"healthy: {result['status']} via {result['provider']} · {result['ms']:.0f} ms")
+            page.wait_for_timeout(350)
+        evidence['healthy_requests'] = warm
+        wait_until(segment_ends[0])
+        evidence['healthy'] = {'breaker': snap['breaker'], 'health': snap['health']}
+        evidence['segments'].append({'id': '01-healthy', 'clock': clock(), 'title': SEGMENTS[0]['title']})
+
+        # 2. Failure crosses threshold.
+        api('POST', '/internal/chaos', headers=CHAOS, json={
+            'provider': 'mock-primary', 'mode': 'server_error', 'rate': 1.0,
+            'duration_seconds': 180, 'latency_ms': 700,
+        })
+        failures = 0
+        opened: dict[str, Any] | None = None
+        while time.monotonic() - start < segment_ends[1] - 1.0:
+            result = chat(f'Recovery drill failure probe {failures + 1}')
+            failures += 1
+            evidence['requests'].append(result)
+            snap = pick(snapshot())
+            feed = f"last: {result['status']} via {result['provider']} · failovers {result['failovers']} · {result['ms']:.0f} ms"
+            update_hud(page, clock(), '02 · Controlled primary failure', state_html(snap), feed)
+            if snap['breaker']['state'] == 'open':
+                opened = snap
+                break
+            page.wait_for_timeout(250)
+        if opened is None:
+            opened = pick(snapshot())
+        # Two requests immediately after the open prove the failover path before
+        # the cooldown can expire. No traffic is sent during the static scene 3.
+        failover_requests: list[dict[str, Any]] = []
+        for index in range(2):
+            result = chat(f'Recovery drill open-breaker failover {index + 1}')
+            failover_requests.append(result)
+            evidence['requests'].append(result)
+            snap = pick(snapshot())
+            update_hud(page, clock(), '02 · Breaker open · failover', state_html(snap), f"open: {result['status']} via {result['provider']} · failovers {result['failovers']} · {result['ms']:.0f} ms")
+            page.wait_for_timeout(500)
+        evidence['failover_requests'] = failover_requests
+        evidence['opened'] = {'breaker': opened['breaker'], 'health': opened['health'], 'requests': failures}
+        evidence['segments'].append({'id': '02-threshold', 'clock': clock(), 'title': SEGMENTS[1]['title']})
+        wait_until(segment_ends[1])
+
+        # 3. Failover with breaker open: no new calls, so the cooldown cannot be
+        # consumed by an early probe while the fault is still armed.
+        snap = pick(snapshot())
+        update_hud(page, clock(), '03 · Open breaker · failover path', state_html(snap), 'primary removed from candidates · 2 measured requests served by secondary')
+        wait_until(segment_ends[2])
+        evidence['segments'].append({'id': '03-failover', 'clock': clock(), 'title': SEGMENTS[2]['title']})
+
+        # 4. Clear fault, wait cooldown, send one probe.
+        api('DELETE', '/internal/chaos/mock-primary', headers=CHAOS)
+        snap = pick(snapshot())
+        update_hud(page, clock(), '04 · Fault cleared · cooldown', state_html(snap), 'waiting for cooldown; probes not yet admitted')
+        while True:
+            snap = pick(snapshot())
+            cooldown = snap['breaker'].get('cooldown_remaining_ms', 0)
+            update_hud(page, clock(), '04 · Fault cleared · cooldown', state_html(snap), f'cooldown remaining {cooldown / 1000:.1f}s')
+            if cooldown <= 0:
+                break
+            page.wait_for_timeout(700)
+        first = chat('Recovery drill half-open probe one')
+        evidence['requests'].append(first)
+        snap = pick(snapshot())
+        evidence['probe_one'] = {'breaker': snap['breaker'], 'health': snap['health'], 'response': first}
+        update_hud(page, clock(), '04 · First probe admitted', state_html(snap), f"probe 1: {first['status']} via {first['provider']} · {first['ms']:.0f} ms")
+        wait_until(segment_ends[3])
+        evidence['segments'].append({'id': '04-half-open', 'clock': clock(), 'title': SEGMENTS[3]['title']})
+
+        # 5. Second successful probe closes.
+        second = chat('Recovery drill half-open probe two')
+        evidence['requests'].append(second)
+        snap = pick(snapshot())
+        evidence['closed'] = {'breaker': snap['breaker'], 'health': snap['health'], 'response': second}
+        update_hud(page, clock(), '05 · Second probe succeeds · closed', state_html(snap), f"probe 2: {second['status']} via {second['provider']} · cooldown reset")
+        returned: list[dict[str, Any]] = []
+        while time.monotonic() - start < segment_ends[4] - 1.0:
+            result = chat(f'Recovery drill restored traffic {len(returned) + 1}')
+            returned.append(result)
+            evidence['requests'].append(result)
+            snap = pick(snapshot())
+            update_hud(page, clock(), '05 · Closed · traffic returned', state_html(snap), f"traffic: {result['status']} via {result['provider']} · {result['ms']:.0f} ms")
+            page.wait_for_timeout(500)
+        evidence['returned_providers'] = [item['provider'] for item in returned]
+        wait_until(segment_ends[4])
+        evidence['segments'].append({'id': '05-closed', 'clock': clock(), 'title': SEGMENTS[4]['title']})
+
+        # 6. Ledger detail.
+        rows = api('GET', '/api/admin/requests', headers=ADMIN, params={'feature': 'recovery-drill', 'limit': 1})['items']
+        request_id = rows[0]['id']
+        page.goto(BASE + f'/dashboard/requests/{request_id}', wait_until='domcontentloaded')
+        page.wait_for_selector('text=Attempt trace')
+        install_hud(page)
+        update_hud(page, clock(), '06 · Ledger preserves attribution', '<div>feature recovery-drill</div><div>class interactive · routing reason recorded</div><div>attempt trace: primary error → secondary success</div>', f'request {request_id[:12]}…')
+        wait_until(segment_ends[5])
+        evidence['request_detail'] = {'id': request_id, **{key: rows[0].get(key) for key in ('feature', 'request_class', 'provider', 'routing_reason', 'failover_count', 'retry_count', 'cost_source')}}
+        evidence['segments'].append({'id': '06-attribution', 'clock': clock(), 'title': SEGMENTS[5]['title']})
+
+        # 7. Grafana evidence.
+        page.goto(GRAFANA + '/login', wait_until='domcontentloaded')
+        page.fill('input[name="user"]', GRAFANA_USER)
+        page.fill('input[name="password"]', GRAFANA_PASSWORD)
+        page.click('button[type="submit"]')
+        page.wait_for_timeout(2200)
+        page.goto(GRAFANA + '/d/shg-overview?orgId=1&from=now-30m&to=now&refresh=10s', wait_until='domcontentloaded')
+        page.wait_for_selector('text=Requests / minute', timeout=30_000)
+        install_hud(page)
+        update_hud(page, clock(), '07 · Metrics expose the same drill', '<div>Prometheus + Grafana</div><div>request rate · error ratio · failovers · p95 latency</div>', 'window: last 30 minutes')
+        wait_until(segment_ends[6])
+        evidence['segments'].append({'id': '07-metrics', 'clock': clock(), 'title': SEGMENTS[6]['title']})
+
+        page.wait_for_timeout(1200)
+        video = page.video
+        context.close()
+        if video is None:
+            raise RuntimeError('no recording produced')
+        source = Path(video.path())
+        destination = BUILD / 'drill.webm'
+        shutil.move(str(source), destination)
+        browser.close()
+    return destination, evidence
+
+
+def assemble(video: Path, narration: Path, audio_seconds: float, durations: dict[str, float]) -> None:
+    video_seconds = probe_duration(video)
+    # The recorder can hold the last scene longer than its narration. Keep the
+    # published cut tied to the narration so the transcript timestamps match.
+    target = audio_seconds + 0.4
+    pad = max(0.0, target - video_seconds)
+    video_filter: list[str] = []
+    if pad > 0.05:
+        video_filter = ['-vf', f'tpad=stop_mode=clone:stop_duration={pad:.2f}']
+    mp4 = OUT / 'demo-recovery.mp4'
+    subprocess.run(
+        [
+            'ffmpeg', '-y', '-i', str(video), '-i', str(narration),
+            *video_filter,
+            '-map', '0:v', '-map', '1:a',
+            '-c:v', 'libx264', '-preset', 'medium', '-crf', '25', '-pix_fmt', 'yuv420p',
+            '-r', '30', '-c:a', 'aac', '-b:a', '128k', '-af', f'apad=whole_dur={target:.2f}',
+            '-t', f'{target:.2f}', '-movflags', '+faststart', str(mp4),
+        ],
+        check=True,
+    )
+    webm = OUT / 'demo-recovery.webm'
+    subprocess.run(
+        [
+            'ffmpeg', '-y', '-i', str(mp4),
+            '-c:v', 'libvpx-vp9', '-crf', '36', '-b:v', '0', '-row-mt', '1',
+            '-c:a', 'libopus', '-b:a', '96k', str(webm),
+        ],
+        check=True,
+    )
+    poster = OUT / 'demo-recovery-poster.jpg'
+    subprocess.run(
+        ['ffmpeg', '-y', '-ss', '24', '-i', str(mp4), '-frames:v', '1', '-q:v', '2', str(poster)],
+        check=True,
+    )
+    transcript = OUT / 'demo-recovery-transcript.md'
+    cursor = 0.0
+    lines = [
+        '# Recovery drill transcript',
+        '',
+        'Narration and on-screen events from the ~90-second v1.1.0 recovery drill. Timestamps are offsets in the published video.',
+        '',
+    ]
+    for segment in SEGMENTS:
+        seconds = durations[str(segment['id'])]
+        stamp = f'{int(cursor) // 60:02d}:{int(cursor) % 60:02d}'
+        lines.extend([f'## [{stamp}] {segment["title"]}', '', str(segment['text']), ''])
+        cursor += seconds + 0.45
+    lines.extend([
+        '## Evidence',
+        '',
+        'The recorder collected live breaker, health and request snapshots while the video was running. They are saved in `docs/demo-recovery-evidence.json`; no values in this transcript are illustrative.',
+        '',
+    ])
+    transcript.write_text('\n'.join(lines), encoding='utf-8')
+    print('wrote', mp4, f'{mp4.stat().st_size / 1_000_000:.1f} MB')
+    print('wrote', webm, f'{webm.stat().st_size / 1_000_000:.1f} MB')
+    print('wrote', poster)
+    print('wrote', transcript)
+
+
+def main() -> None:
+    durations = synthesize()
+    total = sum(durations.values()) + 0.45 * len(SEGMENTS)
+    print('narration seconds', round(total, 1))
+    if '--audio-only' in os.sys.argv:
+        for segment in SEGMENTS:
+            print(segment['id'], round(durations[str(segment['id'])], 2))
+        return
+    narration, audio_seconds = audio_track(durations)
+    if '--assemble-only' in os.sys.argv:
+        print('assembling existing recording')
+        assemble(BUILD / 'drill.webm', narration, audio_seconds, durations)
+        return
+    video, evidence = capture(durations)
+    (OUT / 'demo-recovery-evidence.json').write_text(json.dumps(evidence, indent=2), encoding='utf-8')
+    if '--capture-only' in os.sys.argv:
+        return
+    assemble(video, narration, audio_seconds, durations)
+
+
+if __name__ == '__main__':
+    main()

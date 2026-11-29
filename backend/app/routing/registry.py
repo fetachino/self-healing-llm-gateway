@@ -13,6 +13,12 @@ from app.config import get_settings
 from app.errors import NoCompatibleProvider, NoRouteForModel
 from app.models import Provider
 from app.providers.base import Deployment
+from app.routing.classes import (
+    RoutingClassPolicy,
+    invalidate_class_cache,
+    order_deployments,
+    order_for_class,
+)
 
 CACHE_TTL_SECONDS = 5.0
 
@@ -29,6 +35,7 @@ _cache: _CacheEntry | None = None
 def invalidate_provider_cache() -> None:
     global _cache
     _cache = None
+    invalidate_class_cache()
 
 
 async def load_deployments(session: AsyncSession, *, force: bool = False) -> list[Deployment]:
@@ -53,6 +60,7 @@ def select_candidates(
     *,
     require_tools: bool = False,
     require_streaming: bool = False,
+    class_policy: RoutingClassPolicy | None = None,
 ) -> list[Deployment]:
     """Resolve a request into an ordered candidate list.
 
@@ -77,36 +85,11 @@ def select_candidates(
     ]
     if not compatible:
         raise NoCompatibleProvider(model, requires_tools=require_tools, requires_streaming=require_streaming)
-    return _order(compatible)
+    if class_policy is not None:
+        return order_for_class(compatible, class_policy, known=deployments)
+    return order_deployments(compatible)
 
 
 def _order(group: list[Deployment], *, rng: random.Random | None = None) -> list[Deployment]:
-    """Order by priority; within a priority band pick by weight using a request-local RNG."""
-    ordered = sorted(group, key=lambda d: (d.priority, d.name))
-    result: list[Deployment] = []
-    index = 0
-    generator = rng or random.Random(  # noqa: S311 - weighted routing does not need crypto randomness
-        time.time_ns()
-    )
-    while index < len(ordered):
-        priority = ordered[index].priority
-        band = [d for d in ordered if d.priority == priority]
-        while band:
-            weights = [max(0.0, deployment.weight) for deployment in band]
-            if sum(weights) <= 0:
-                weights = [1.0] * len(band)
-            total = sum(weights)
-            pick = generator.uniform(0, total)
-            running = 0.0
-            chosen = band[-1]
-            for deployment, weight in zip(band, weights, strict=True):
-                if weight <= 0:
-                    continue
-                running += weight
-                if pick <= running:
-                    chosen = deployment
-                    break
-            result.append(chosen)
-            band = [d for d in band if d is not chosen]
-        index += len([d for d in ordered if d.priority == priority])
-    return result
+    """Backward-compatible ordering helper used by unit tests."""
+    return order_deployments(group, rng=rng)
