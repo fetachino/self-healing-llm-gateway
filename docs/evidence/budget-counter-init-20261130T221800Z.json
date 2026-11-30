@@ -1,0 +1,22 @@
+{
+  "method": "POST /api/admin/tenants against rebuilt local image, then GET /metrics with SHG_METRICS_TOKEN",
+  "tenant": "budget-series-verify-171908",
+  "expected_series": [
+    "daily",
+    "monthly"
+  ],
+  "observed": [
+    {
+      "series": "shg_budget_rejected_total{scope=\"daily\",tenant=\"budget-series-verify-171908\"}",
+      "value": 0
+    },
+    {
+      "series": "shg_budget_rejected_total{scope=\"monthly\",tenant=\"budget-series-verify-171908\"}",
+      "value": 0
+    }
+  ],
+  "integration_test": "backend/tests/integration/test_api.py::test_tenant_creation_initializes_budget_rejection_series",
+  "test_result": "250 passed on SQLite and PostgreSQL after the fix",
+  "passed": true,
+  "note": "The labelled children exist at zero before any rejection, so the first real 402 is visible to increase()/rate(). The earlier six-rule lifecycle ran before this rebuild and needed a second 402; that historical result is retained and not rewritten."
+}

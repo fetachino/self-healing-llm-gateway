@@ -61,29 +61,30 @@ showed shared state (80/80 requests, health sample delta 0), but that is not a
 multi-host or HA result. See `benchmarks/RESULTS-v1.5.md`,
 `docs/connection-ramp-v1.5.md` and `docs/performance-overhead-v1.5.md`.
 
-The separate staged service-capacity runs completed every request (100%) at
-concurrency 1, 4, 16, 32 and 64 and under 50% primary-server-error degradation.
-Throughput plateaued at about 41 rps at concurrency 16 on one CPU; at 32 and 64
-the backend was ~95% CPU and p95 rose to roughly 2.4-2.6 s. That is a local
-saturation curve, not production capacity. PostgreSQL connections rose to 25-31
-and no lock waits were observed, but SQLAlchemy pool checkout wait is not
-directly instrumented, so pool saturation is not claimed. See
-`docs/service-capacity-v1.5.md`.
+The run 4 staged service-capacity result completed every request (100%) at
+concurrency 1, 4, 16, 32 and 64 and at concurrency 16 with 50% primary-server
+errors. Throughput was only 2.69-21.18 rps because the Windows host was
+contended; it is not a production capacity claim. SQLAlchemy checkout wait is
+now instrumented directly: p95 rose from 2.49 ms at concurrency 1 to 55.28 ms at
+16, 442.00 ms at 32 and 626.19 ms at 64, where the pool reached 30 checked out
++ 20 overflow without a checkout timeout. A separate concurrency-32 degradation
+run failed at 55.68% success because the fallback providers' latency breakers
+also opened (attempt p95 437 ms over a 400 ms threshold); that failed run is
+retained rather than hidden. See `docs/service-capacity-v1.5.md`.
 
 ## Alert rules versus notification delivery
 
 Prometheus evaluates six alert rules and `promtool` validates the file. The
-repository provisions an Alertmanager and a local webhook receiver. Two
-different drills are retained: the direct Alertmanager v2 API drill proved all
-six alerts, critical/default routing, resolution, silence suppression and
-receiver-down failure counting, but bypassed Prometheus rule evaluation; the
-real lifecycle drill drove the production `SHGProviderCircuitOpen` warning
-through condition, pending, firing, Alertmanager delivery, recovery and a
-resolved notification. It waited 59.97 s from pending to firing, confirming the
-`for: 1m`, and delivered 0.03 s after firing. It covers one warning rule, not
-all six. Live paging/email integration and the other five rules' live
-conditions were not exercised; a production pager remains an operator
-integration.
+repository provisions an Alertmanager and a local webhook receiver. A real
+six-rule drill drove each production condition through condition, pending,
+`for:`, firing, Alertmanager delivery, clearing, inactive and resolved; the
+critical rule reached `/critical` and the others `/alerts`, and a four-alert
+circuit group exercised grouping. A separate direct Alertmanager v2 API drill
+proved silence expiry, receiver-down/recovery and a second delivery after a
+temporarily reduced 15 s repeat interval, then restored the 1 h config; it
+bypasses Prometheus evaluation and is labelled separately. Live paging/email
+integration and multi-host Alertmanager clustering remain operator
+integrations.
 
 ## Deferred delivery is at-least-once
 

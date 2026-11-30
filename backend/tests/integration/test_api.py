@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import uuid
 
 import pytest
 from app import security
@@ -509,6 +510,29 @@ async def test_metrics_token_can_protect_the_endpoint(client) -> None:
         assert both_alt.status_code == 200
     finally:
         settings.metrics_token = previous
+
+
+async def test_tenant_creation_initializes_budget_rejection_series(client) -> None:
+    name = f"budget-series-{uuid.uuid4().hex[:10]}"
+    response = await client.post(
+        "/api/admin/tenants",
+        json={"name": name, "daily_budget_usd": 0.000001, "monthly_budget_usd": 0.000001},
+        headers=ADMIN_HEADERS,
+    )
+    assert response.status_code == 201
+    token = get_settings().metrics_token
+    metrics = await client.get(
+        "/metrics",
+        headers={"Authorization": f"Bearer {token.get_secret_value()}"} if token else {},
+    )
+    assert metrics.status_code == 200
+    series = [
+        line
+        for line in metrics.text.splitlines()
+        if line.startswith("shg_budget_rejected_total{") and f'tenant="{name}"' in line
+    ]
+    assert len(series) == 2
+    assert all(line.endswith(" 0.0") for line in series)
 
 
 async def test_chaos_key_is_enforced(client) -> None:

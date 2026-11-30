@@ -155,6 +155,28 @@ BUDGET_REJECTED = Counter(
     ["tenant", "scope"],
     registry=REGISTRY,
 )
+DB_POOL_CHECKOUT_SECONDS = Histogram(
+    "shg_db_pool_checkout_seconds",
+    "Time to acquire a database connection, including pool wait and physical connect.",
+    buckets=(0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30),
+    registry=REGISTRY,
+)
+DB_POOL_CHECKOUT_TIMEOUTS = Counter(
+    "shg_db_pool_checkout_timeouts_total",
+    "Database pool acquisitions that exceeded the configured checkout timeout.",
+    registry=REGISTRY,
+)
+
+DB_POOL_CONNECTIONS_CREATED = Counter(
+    "shg_db_pool_connections_created_total",
+    "Physical database connections created by the pool.",
+    registry=REGISTRY,
+)
+DB_POOL_INVALIDATED = Counter(
+    "shg_db_pool_connections_invalidated_total",
+    "Pooled database connections invalidated after failure or pre-ping.",
+    registry=REGISTRY,
+)
 
 STATE_TO_VALUE = {"closed": 0, "half_open": 1, "open": 2}
 

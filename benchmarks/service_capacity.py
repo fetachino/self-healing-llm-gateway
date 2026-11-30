@@ -267,6 +267,72 @@ async def _prom_query(expression: str) -> float | None:
         return None
 
 
+async def _prom_series(expression: str) -> dict[str, float]:
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            response = await client.get(
+                f"{PROMETHEUS}/api/v1/query", params={"query": expression}
+            )
+            payload = response.json()
+            result = payload.get("data", {}).get("result", [])
+            series: dict[str, float] = {}
+            for item in result:
+                key = str(item.get("metric", {}).get("le", ""))
+                series[key] = float(item["value"][1])
+            return series
+    except (httpx.HTTPError, ValueError, TypeError, KeyError):
+        return {}
+
+
+def _histogram_quantile(buckets: dict[str, float], quantile: float) -> float | None:
+    """Interpolate a Prometheus histogram quantile from cumulative buckets."""
+    points = sorted(
+        (float(key), value) for key, value in buckets.items() if value is not None
+    )
+    if not points:
+        return None
+    total = points[-1][1]
+    if total <= 0:
+        return None
+    target = total * quantile
+    previous_bound = 0.0
+    previous_count = 0.0
+    for bound, count in points:
+        if count < target:
+            previous_bound, previous_count = bound, count
+            continue
+        if bound == float("inf"):
+            return None
+        if count <= previous_count:
+            return bound * 1000
+        ratio = (target - previous_count) / (count - previous_count)
+        return (previous_bound + (bound - previous_bound) * ratio) * 1000
+    return None
+
+
+def _pool_quantiles(
+    snapshot: dict[str, Any], baseline: dict[str, Any]
+) -> dict[str, float | None]:
+    current = snapshot.get("buckets") or {}
+    before = baseline.get("buckets") or {}
+    keys = set(current) | set(before)
+    delta = {
+        key: max(0.0, float(current.get(key, 0.0)) - float(before.get(key, 0.0)))
+        for key in keys
+    }
+    total = max(
+        0.0,
+        float(snapshot.get("checkouts_total") or 0.0)
+        - float(baseline.get("checkouts_total") or 0.0),
+    )
+    return {
+        "checkout_p50_ms": _histogram_quantile(delta, 0.50),
+        "checkout_p95_ms": _histogram_quantile(delta, 0.95),
+        "checkout_p99_ms": _histogram_quantile(delta, 0.99),
+        "checkouts_level": total,
+    }
+
+
 async def _provider_latency() -> dict[str, Any]:
     return {
         "phase_p50_ms": await _prom_query(
@@ -287,6 +353,27 @@ async def _provider_latency() -> dict[str, Any]:
             )
             for provider in ("mock-primary", "mock-secondary", "mock-tertiary")
         },
+    }
+
+
+async def _pool_snapshot() -> dict[str, Any]:
+    return {
+        "buckets": await _prom_series(
+            "sum by (le) (shg_db_pool_checkout_seconds_bucket)"
+        ),
+        "checkouts_total": await _prom_query("sum(shg_db_pool_checkout_seconds_count)"),
+        "checkout_timeouts_total": await _prom_query(
+            "sum(shg_db_pool_checkout_timeouts_total)"
+        ),
+        "checked_out": await _prom_query("sum(shg_db_pool_checked_out)"),
+        "size": await _prom_query("sum(shg_db_pool_size)"),
+        "overflow": await _prom_query("sum(shg_db_pool_overflow)"),
+        "connections_created_total": await _prom_query(
+            "sum(shg_db_pool_connections_created_total)"
+        ),
+        "connections_invalidated_total": await _prom_query(
+            "sum(shg_db_pool_connections_invalidated_total)"
+        ),
     }
 
 
@@ -377,6 +464,15 @@ async def _sample_containers(stop: asyncio.Event, samples: dict[str, Any]) -> No
             continue
 
 
+async def _sample_pool(stop: asyncio.Event, samples: dict[str, Any]) -> None:
+    while not stop.is_set():
+        samples["pool"].append(await _pool_snapshot())
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=0.5)
+        except TimeoutError:
+            continue
+
+
 async def _sample_queue(
     stop: asyncio.Event, samples: dict[str, Any], client: httpx.AsyncClient
 ) -> None:
@@ -412,6 +508,10 @@ def _aggregate(samples: dict[str, Any]) -> dict[str, Any]:
         }
     db_rows = samples["db"]
     redis_rows = samples["redis"]
+    pool_rows = samples.get("pool", [])
+    pool_baseline = samples.get("pool_baseline", {})
+    for row in pool_rows:
+        row.update(_pool_quantiles(row, pool_baseline))
     queue_rows = [
         row["depth"] for row in samples["queue"] if row.get("depth") is not None
     ]
@@ -436,6 +536,32 @@ def _aggregate(samples: dict[str, Any]) -> dict[str, Any]:
             "deadlocks": db_rows[-1]["deadlocks"] if db_rows else None,
         },
         "redis": redis_rows[-1] if redis_rows else None,
+        "db_pool": {
+            "samples": len(pool_rows),
+            "max_checked_out": max(
+                (row.get("checked_out") or 0 for row in pool_rows), default=0
+            ),
+            "max_overflow": max(
+                (row.get("overflow") or 0 for row in pool_rows), default=0
+            ),
+            "max_checkout_p95_ms": max(
+                (row.get("checkout_p95_ms") or 0 for row in pool_rows), default=0
+            ),
+            "checkouts_during_level": (
+                pool_rows[-1].get("checkouts_level") if pool_rows else None
+            ),
+            "checkout_timeouts_total": (
+                pool_rows[-1].get("checkout_timeouts_total") if pool_rows else None
+            ),
+            "connections_created_total": (
+                pool_rows[-1].get("connections_created_total") if pool_rows else None
+            ),
+            "connections_invalidated_total": (
+                pool_rows[-1].get("connections_invalidated_total")
+                if pool_rows
+                else None
+            ),
+        },
         "queue_depth_samples": len(queue_rows),
         "queue_depth_max_pending": max(
             (
@@ -513,7 +639,6 @@ async def _level(
     feature: str,
     timeout: float,
 ) -> dict[str, Any]:
-    stop_at = time.monotonic() + duration
     results: list[dict[str, Any]] = []
     lock = asyncio.Lock()
 
@@ -527,13 +652,23 @@ async def _level(
             async with lock:
                 results.append(row)
 
+    pool_baseline = await _pool_snapshot()
+    stop_at = time.monotonic() + duration
     stop_sampler = asyncio.Event()
-    samples: dict[str, Any] = {"containers": {}, "db": [], "redis": [], "queue": []}
+    samples: dict[str, Any] = {
+        "pool_baseline": pool_baseline,
+        "containers": {},
+        "db": [],
+        "redis": [],
+        "queue": [],
+        "pool": [],
+    }
     samplers = [
         asyncio.create_task(_sample_db(stop_sampler, samples)),
         asyncio.create_task(_sample_redis(stop_sampler, samples)),
         asyncio.create_task(_sample_containers(stop_sampler, samples)),
         asyncio.create_task(_sample_queue(stop_sampler, samples, client)),
+        asyncio.create_task(_sample_pool(stop_sampler, samples)),
     ]
     started = time.perf_counter()
     await asyncio.gather(*(worker(index) for index in range(concurrency)))
@@ -543,6 +678,9 @@ async def _level(
     successes = [row for row in results if row["ok"]]
     latencies = [float(row["ms"]) for row in results]
     success_latencies = [float(row["ms"]) for row in successes]
+    end_pool = await _pool_snapshot()
+    end_pool.update(_pool_quantiles(end_pool, pool_baseline))
+    end_pool.pop("buckets", None)
     return {
         "concurrency": concurrency,
         "target_duration_seconds": duration,
@@ -578,6 +716,7 @@ async def _level(
         "latency_ms_success": distribution(success_latencies),
         **_aggregate(samples),
         "provider_latency": await _provider_latency(),
+        "db_pool_end_of_level": end_pool,
         "queue_depth": await _queue_depth(client),
     }
 

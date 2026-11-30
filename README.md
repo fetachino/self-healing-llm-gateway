@@ -67,13 +67,14 @@ It is built as a real service rather than a routing demo: PostgreSQL stores tena
 
 **What is verified in this repository**
 
-- **247 backend tests pass** on SQLite with Redis DB 15; the same suite passes against PostgreSQL 16.
+- **250 backend tests pass** on SQLite with Redis DB 15; the same suite passes against PostgreSQL 16.
 - Ruff lint and formatting pass; MyPy reports no issues across the backend source scope.
 - 4 frontend unit tests pass; the React dashboard builds for production. The committed 6-test Playwright dashboard suite passes against a running stack. `npm audit` reports 0 vulnerabilities.
 - The **production profile** is built and started from a fresh Compose project and empty volumes in the v1.5 verification: migrations ran to head, the API became ready only after an enabled provider was registered, the nginx API path and request ledger worked, and services ran with `no-new-privileges` and memory/CPU limits. The backend and unprivileged frontend run non-root. See [Production deployment and verification](docs/production-deployment.md).
 - All 14 Grafana panels are queried through Grafana's API; the two cost/hour panels read PostgreSQL attribution rows.
 - The **24-entry v1.5 benchmark** in section 20 was run with one worker, PostgreSQL, Redis and the mock fleet; 23 entries executed and `multi_worker_consistency` was skipped for the single-worker run. It is a separate run from the retained v1.4.0 table. Raw JSON and methodology are committed under [`benchmarks/RESULTS-v1.5.md`](benchmarks/RESULTS-v1.5.md).
-- The connection ramp opened and completed **5,000 simultaneous TCP connections** with 5,000 HTTP 200 responses and peak active 5,001; see [connection ramp](docs/connection-ramp-v1.5.md). This is a connection-attainment result, not request throughput or a low-latency claim. The separate [service-capacity benchmark](docs/service-capacity-v1.5.md) measured complete requests at staged concurrency and saturated at about 41 rps on one CPU.
+- The connection ramp opened and completed **5,000 simultaneous TCP connections** with 5,000 HTTP 200 responses and peak active 5,001; see [connection ramp](docs/connection-ramp-v1.5.md). This is a connection-attainment result, not request throughput or a low-latency claim. The separate [service-capacity benchmark](docs/service-capacity-v1.5.md) run 4 measured 100% success at concurrency 1/4/16/32/64 and at c16 with 50% primary errors; SQLAlchemy checkout p95 reached 626.19 ms with 30 checked out + 20 overflow at c64 and no timeout. A c32 degradation variant failed at 55.68% because fallback latency breakers also opened; that failed run is retained. Throughput was host-contended, not a production capacity result.
+- All six Prometheus alert rules were driven through real condition, pending, `for:`, firing, delivery, clear, inactive and resolved states; grouping and a separate repeat/silence-expiry drill are recorded in [alerting](docs/alerting.md).
 - Tenant administration, hashed API-key issuance/revocation, six Prometheus alert rules, executable PostgreSQL/Redis restore drills and restart drills are included. See [API](docs/api.md), [production deployment](docs/production-deployment.md) and [v1.5.1 traceability](docs/v1.5.0-requirements-traceability.md).
 - Three real LiteLLM provider configurations (OpenAI, Anthropic, Gemini) are seeded disabled, with independent credential variables and structural validation. **Live commercial-provider verification was BLOCKED/NOT RUN** because no provider credentials were present; no live model response is claimed.
 
@@ -635,8 +636,8 @@ docker compose build
 
 Current verification results:
 
-- `247 passed in 106.64s` on SQLite with Redis DB 15 for shared gateway state.
-- `247 passed in 191.60s` against PostgreSQL 16 with the same suite and a dedicated test database.
+- `250 passed in 149.37s` on SQLite with Redis DB 15 for shared gateway state.
+- `250 passed in 230.92s` against PostgreSQL 16 with the same suite and a dedicated test database.
 - `ruff check app tests`: all checks passed; `ruff format --check app tests` passes.
 - `mypy app`: success, no issues in the CI scope.
 - 4 frontend unit tests pass (`vitest run`); the committed 6-test Playwright suite passes. The production build succeeds. `npm audit` reports 0 vulnerabilities.
@@ -714,19 +715,20 @@ full method and per-scenario caveats: [`benchmarks/RESULTS-v1.5.md`](benchmarks/
   direct PostgreSQL commit floor was 1.687 ms p50, while the gateway's durable
   commit remained ~20-40 ms. The sub-10 ms target is still **unmet**. See
   [`docs/performance-overhead-v1.5.md`](docs/performance-overhead-v1.5.md).
-- **A9 service capacity:** closed-loop staged runs at concurrency 1/4/16/32/64
-  completed 100% of requests; throughput plateaued at ~41 rps at concurrency 16
-  on one CPU, then p95 rose to ~2.4-2.6 s at 32/64. A 50% primary-server-error
-  level also completed 100%, with 306-312 responses served by the secondary and
-  no 5xx or timeouts. This is local mock-provider saturation, not production
-  capacity; SQLAlchemy pool waits are not directly instrumented. See
+- **A9 service capacity:** run 4 completed 100% of requests at concurrency
+  1/4/16/32/64 and at c16 with 50% primary errors. SQLAlchemy checkout p95 rose
+  from 2.49 ms at c1 to 55.28 ms at c16, 442.00 ms at c32 and 626.19 ms at c64,
+  where the pool reached 30 checked out + 20 overflow with no checkout timeout.
+  A separate c32 degradation level failed at 55.68% because fallback latency
+  breakers also opened; that failed run is retained. Throughput was host-
+  contended and is not production capacity. See
   [`docs/service-capacity-v1.5.md`](docs/service-capacity-v1.5.md).
-- **A14 alerting:** the real `SHGProviderCircuitOpen` warning was driven through
-  Prometheus pending/firing, Alertmanager delivery, recovery and resolution;
-  pending-to-firing was 60.06 s, confirming `for: 1m`. This covers one real
-  warning rule; the direct API drill still covers all six routes, silences and
-  receiver-down. Grouping and repeat behaviour are configured but were not
-  behaviourally exercised. See [`docs/alerting.md`](docs/alerting.md).
+- **A14 alerting:** all six real rules were driven through condition, pending,
+  `for:`, firing, delivery, clear, inactive and resolved; the critical rule used
+  `/critical`, the others `/alerts`, and a four-alert circuit group exercised
+  grouping. A separate direct API probe proved silence expiry and repeat, then
+  restored the 1 h config. Live paging/escalation remains external. See
+  [`docs/alerting.md`](docs/alerting.md).
 - **A13 HA:** the HA/TLS/restore evidence remains a **single-host simulation**.
   No automatic PostgreSQL promotion, Redis Sentinel/failover, fencing, internal
   mTLS or multi-host proof was added. See
