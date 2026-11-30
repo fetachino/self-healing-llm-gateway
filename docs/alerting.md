@@ -112,7 +112,7 @@ requires Alertmanager delivery, clearance, an inactive rule, and a resolved
 notification. It never posts an alert to the Alertmanager API; the evidence
 records direct_alertmanager_api_post: false.
 
-Final evidence: docs/evidence/alert-six-rules-20261130T160038Z.json
+Final evidence: docs/evidence/alert-six-rules-20261130T210039Z.json
 (passed: true, 21:00:39-21:49:33 UTC). The six-rule run's circuit entry began
 while a previous circuit condition was still firing, so its own
 condition-to-pending and condition-to-firing fields are not used. A separate
