@@ -95,17 +95,19 @@ async def test_client_request_id_is_echoed_when_valid(client) -> None:
 
 async def test_server_timing_is_opt_in_and_reports_phases(client) -> None:
     settings = get_settings()
-    normal = await client.post("/v1/chat/completions", json=PAYLOAD, headers=AUTH_HEADERS)
-    assert normal.status_code == 200
-    assert "Server-Timing" not in normal.headers
-
-    settings.request_timing_enabled = True
+    was_enabled = settings.request_timing_enabled
+    settings.request_timing_enabled = False
     try:
+        normal = await client.post("/v1/chat/completions", json=PAYLOAD, headers=AUTH_HEADERS)
+        assert normal.status_code == 200
+        assert "Server-Timing" not in normal.headers
+
+        settings.request_timing_enabled = True
         timed = await client.post(
             "/v1/chat/completions", json={**PAYLOAD, "cache": False}, headers=AUTH_HEADERS
         )
     finally:
-        settings.request_timing_enabled = False
+        settings.request_timing_enabled = was_enabled
 
     assert timed.status_code == 200
     timing = timed.headers["Server-Timing"]
