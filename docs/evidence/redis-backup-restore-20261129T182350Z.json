@@ -1,0 +1,26 @@
+{
+    "generated_at":  "2026-11-29T23:23:55.6398643Z",
+    "result":  "pass",
+    "failure":  null,
+    "scope":  "RDB snapshot restored into a disposable Redis container. Validates snapshot usability, not Redis replication, sentinel failover, AOF-tail durability, or host-level disaster recovery.",
+    "source":  {
+                   "container":  "self-healing-llm-gateway-redis-1",
+                   "ping":  "PONG",
+                   "key_count_at_snapshot":  "18"
+               },
+    "snapshot":  {
+                     "file":  "dump.rdb",
+                     "bytes":  6222,
+                     "sha256":  "2ecd0e355e560a2dec67b7be35f0bb3416c8b6fef14fa2d3e94da3a8a4e0a3b7",
+                     "format":  "Redis RDB"
+                 },
+    "restore":  {
+                    "container":  "shg-redis-restore-drill",
+                    "port":  56381,
+                    "sentinel_key":  "shg:drill:sentinel:c1ba015cd74b47af985ba6cd64cfc9eb",
+                    "sentinel_matched":  true,
+                    "key_count":  "18"
+                },
+    "cleanup":  "drill container removed; source sentinel key deleted",
+    "elapsed_seconds":  4.564
+}

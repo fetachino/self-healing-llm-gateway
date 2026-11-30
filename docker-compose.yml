@@ -106,7 +106,7 @@ services:
       context: .
       dockerfile: docker/frontend.Dockerfile
     ports:
-      - "${SHG_FRONTEND_PORT:-3000}:80"
+      - "${SHG_FRONTEND_PORT:-3000}:8080"
     depends_on:
       backend:
         condition: service_healthy
@@ -125,6 +125,7 @@ services:
       - --storage.tsdb.retention.time=15d
     volumes:
       - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./docker/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - ./docker/prometheus/entrypoint.sh:/etc/prometheus/entrypoint.sh:ro
       - promdata:/prometheus
     ports:

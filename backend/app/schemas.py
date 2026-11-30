@@ -232,6 +232,23 @@ class RequestClassUpdate(BaseModel):
     hedge_delay_ms: int = Field(default=250, ge=10, le=10000)
 
 
+class TenantCreate(BaseModel):
+    """Operator tenant provisioning request.
+
+    A tenant is an isolation and billing boundary. API keys are issued
+    separately so that a tenant can rotate credentials without changing its
+    budget or routing configuration.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=120, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._:@-]{0,119}$")
+    rate_limit_rpm: int | None = Field(default=None, ge=1, le=100000)
+    daily_budget_usd: float | None = Field(default=None, ge=0, le=1000000)
+    monthly_budget_usd: float | None = Field(default=None, ge=0, le=1000000)
+    cache_enabled: bool = True
+
+
 class TenantUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -240,6 +257,12 @@ class TenantUpdate(BaseModel):
     daily_budget_usd: float | None = Field(default=None, ge=0, le=1000000)
     monthly_budget_usd: float | None = Field(default=None, ge=0, le=1000000)
     cache_enabled: bool | None = None
+
+
+class ApiKeyCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(default="default", min_length=1, max_length=120)
 
 
 class FeatureBudgetUpdate(BaseModel):

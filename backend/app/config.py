@@ -21,7 +21,7 @@ class Settings(BaseSettings):
 
     # --- identity -------------------------------------------------------
     app_name: str = "Self-Healing LLM Gateway"
-    version: str = "1.3.0"
+    version: str = "1.4.0"
     environment: Literal["development", "test", "production"] = "development"
     log_level: str = "INFO"
     log_json: bool = True

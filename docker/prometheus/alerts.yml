@@ -1,0 +1,73 @@
+groups:
+  - name: self-healing-gateway
+    interval: 30s
+    rules:
+      - alert: SHGHighErrorRatio
+        expr: |
+          sum(rate(shg_requests_total{status!="success"}[5m]))
+          /
+          clamp_min(sum(rate(shg_requests_total[5m])), 1e-9) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          service: self-healing-llm-gateway
+        annotations:
+          summary: "Gateway client error ratio above 5%"
+          description: "The gateway has returned errors for more than 5% of requests over five minutes."
+
+      - alert: SHGProviderCircuitOpen
+        expr: max by (provider) (shg_circuit_breaker_state) >= 2
+        for: 1m
+        labels:
+          severity: warning
+          service: self-healing-llm-gateway
+        annotations:
+          summary: "Circuit breaker open for {{ $labels.provider }}"
+          description: "A provider breaker has remained open for at least one minute."
+
+      - alert: SHGHighP95Latency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(shg_request_duration_seconds_bucket[5m]))
+          ) > 5
+        for: 10m
+        labels:
+          severity: warning
+          service: self-healing-llm-gateway
+        annotations:
+          summary: "Gateway p95 latency above five seconds"
+          description: "p95 end-to-end latency has exceeded five seconds for ten minutes."
+
+      - alert: SHGBudgetRejections
+        expr: sum(rate(shg_budget_rejected_total[10m])) > 0
+        for: 5m
+        labels:
+          severity: info
+          service: self-healing-llm-gateway
+        annotations:
+          summary: "Budget admission rejections are occurring"
+          description: "At least one request per ten minutes is being rejected by a tenant or feature budget."
+
+      - alert: SHGQueueBacklog
+        expr: max(shg_queue_depth{state="pending"}) > 100
+        for: 10m
+        labels:
+          severity: warning
+          service: self-healing-llm-gateway
+        annotations:
+          summary: "Deferred queue backlog above 100 pending jobs"
+          description: "The pending deferred queue has exceeded 100 jobs for ten minutes."
+
+      - alert: SHGNoSuccessfulRequests
+        expr: |
+          sum(rate(shg_requests_total{status="success"}[10m])) == 0
+          and
+          sum(rate(shg_requests_total[10m])) > 0
+        for: 10m
+        labels:
+          severity: critical
+          service: self-healing-llm-gateway
+        annotations:
+          summary: "Gateway is serving traffic but no request succeeds"
+          description: "Requests are arriving, but none has succeeded for ten minutes."

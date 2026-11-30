@@ -114,6 +114,10 @@ jobs:
       SHG_SEED_DEMO_DATA: "true"
     steps:
       - uses: actions/checkout@v5
+      - name: Compile benchmark and resilience harnesses
+        run: python -m py_compile benchmarks/loadtest.py scripts/resilience_drills.py
+      - name: Validate Prometheus alert rules
+        run: docker run --rm -v "${{ github.workspace }}/docker/prometheus:/prometheus:ro" --entrypoint promtool prom/prometheus:v2.55.1 check rules /prometheus/alerts.yml
       - name: Validate Compose
         run: docker compose config --quiet
       - name: Build images

@@ -97,6 +97,20 @@ async def test_idempotent_replay(client) -> None:
     assert second.headers["Idempotency-Replayed"] == "true"
 
 
+async def test_idempotency_reused_with_different_payload_rejected(client) -> None:
+    headers = {**AUTH_HEADERS, "Idempotency-Key": "reused-idempotency-key"}
+    first = await client.post("/v1/chat/completions", json=PAYLOAD, headers=headers)
+    assert first.status_code == 200, first.text
+    changed = {
+        **PAYLOAD,
+        "messages": [{"role": "user", "content": "A different prompt for the same idempotency key."}],
+    }
+    conflict = await client.post("/v1/chat/completions", json=changed, headers=headers)
+    assert conflict.status_code == 422, conflict.text
+    assert conflict.json()["error"]["code"] == "idempotency_key_reused"
+    assert "Idempotency-Replayed" not in conflict.headers
+
+
 async def test_idempotency_header_and_body_key_share_fingerprint(client) -> None:
     first = await client.post(
         "/v1/chat/completions",
@@ -395,7 +409,11 @@ async def test_admin_endpoints_and_metric_exposure(client) -> None:
         "mock-secondary",
         "mock-tertiary",
     }
-    metrics = await client.get("/metrics")
+    token = get_settings().metrics_token
+    metrics = await client.get(
+        "/metrics",
+        headers={"Authorization": f"Bearer {token.get_secret_value()}"} if token else {},
+    )
     assert "shg_requests_total" in metrics.text
     assert "shg_circuit_breaker_state" in metrics.text
     assert "authorization" not in metrics.text.lower()

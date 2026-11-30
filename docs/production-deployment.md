@@ -130,37 +130,80 @@ source identifies `provider_reported`, `gateway_estimate`, or `unavailable`.
 
 ## 4. Verified reference run
 
-On 2026-11-29 the production profile was built from the readiness branch and started
-with a fresh Compose project and fresh PostgreSQL/Redis volumes, strong ephemeral
+On 2026-11-29 the v1.4.0 production profile was built and started with a
+fresh Compose project and fresh PostgreSQL/Redis volumes, strong ephemeral
 secrets, `SHG_SEED_DEMO_DATA=false`, and one registered mock provider for the
-deployment smoke only. No commercial credential was available, so this verifies the
-deployment and accounting path, not a live provider integration.
+deployment smoke only. No commercial credential was available, so this verifies
+the deployment and accounting path, not a live provider integration. Ports were
+`18001` (API), `13011` (frontend), `19091` (Prometheus) and `13002`
+(Grafana). Evidence: `docs/evidence/production-profile-20261129T234645Z.json`
+and `docs/evidence/grafana-production-20261129T234645Z.json`.
 
-| Check | Observed |
+| Check | Observed in the v1.4 run |
 | --- | --- |
-| `docker compose config --quiet` | valid |
-| Fresh PostgreSQL migrations | `fc76c38883bb` through `c2a4e6f8b901` applied at container start |
-| Startup schema guard | requires `providers`, `requests`, `provider_attempts`, `feature_budgets`, `budget_holds`; a missing core table fails closed with an `alembic upgrade head` instruction |
-| `/healthz` before provider registration | 200; version `1.3.0` |
-| `/readyz` before provider registration | 503; only `providers` false |
-| `/readyz` after provider registration | 200 |
-| API through nginx `/v1/models` and `/v1/chat/completions` | 200; served by the registered provider |
+| `/healthz` before provider registration | 200; version `1.4.0` |
+| `/readyz` before provider registration | 503 with only `providers` false |
+| `/readyz` after provider registration | 200; database, providers, redis and worker true |
+| API through nginx `/v1/models` and `/v1/chat/completions` | 200; `prod-mock` served `prod-mock-v1` |
 | Request ledger | 1 success attempt; `pricing_version=2026-12-01`; `gateway_estimate` |
 | `/metrics` without / with token | 401 / 200 |
 | nginx `/metrics` | 404 (not proxied) |
-| Prometheus target | `up` |
-| Grafana | healthy; all 14 panels returned data |
-| Fail-fast with a placeholder admin key | startup rejected with a non-placeholder validation error |
-| Fail-fast with a placeholder Grafana password | container entrypoint exits 1 before Grafana starts |
-| Backend container | non-root `gateway`, `no-new-privileges`, 1 GiB / 1 CPU, JSON log rotation 10 MiB x 3, `SIGTERM` |
-| All services | `no-new-privileges`; memory/CPU limits; restart `unless-stopped` |
-| `SIGTERM` shutdown | exit code 0 in 1.51 s; queue worker and application logged a clean stop |
+| Prometheus target | `up{job="gateway"}` = 1 |
+| Grafana | healthy; all 14 panels returned data after a scrape window |
+| Backend container | non-root `gateway`, `no-new-privileges`, 1 GiB / 1 CPU, restart `unless-stopped` |
+| Frontend container | unprivileged nginx image (UID 101), 128 MiB / 0.25 CPU, `no-new-privileges`, restart `unless-stopped` |
+| Database schema | `c2a4e6f8b901`, the migration chain's head |
 
-Ports in that isolated run were `18001` (API), `13011` (frontend), `19091`
-(Prometheus), and `13002` (Grafana). The final schema head was
-`c2a4e6f8b901`, which the migration chain reports as `head`.
+The v1.3 readiness run additionally recorded the startup guards (placeholder
+admin key and Grafana password rejected), the schema guard, non-root backend,
+JSON log rotation and clean `SIGTERM` shutdown. Those code paths were not changed
+by v1.4; the v1.4 evidence above is the fresh normal-path production run. The
+frontend was changed to `nginxinc/nginx-unprivileged` in v1.4 so the previous
+"all services non-root" claim is now true for the nginx process as well.
 
-## 5. Operational notes
+## 5. Backup and restore drills
+
+The repository includes executable drills that restore into a **disposable**
+database or container. They refuse to target a production-looking database and do
+not overwrite the source. Run them against a copy of the production data, never
+against the live database during traffic.
+
+PostgreSQL logical restore (PowerShell, from the repository root):
+
+```powershell
+$env:PGPASSWORD = $env:POSTGRES_PASSWORD
+./scripts/backup_restore_drill.ps1 -SourceDatabase gateway
+```
+
+The drill runs `pg_dump -Fc`, records the dump size and SHA-256, restores into a
+database whose name starts with `gateway_restore_drill_`, compares the Alembic
+revision and every table row count, then drops the drill database. It writes a JSON
+report under `docs/evidence/`.
+
+Redis RDB restore:
+
+```powershell
+./scripts/redis_backup_restore_drill.ps1
+```
+
+The drill writes a sentinel key, forces `BGSAVE`, copies `dump.rdb`, starts a
+disposable Redis container on a separate port, verifies the sentinel and key count,
+then removes the container and the source sentinel. This proves single-node RDB
+restore, not Redis replication or host-level disaster recovery.
+
+Recorded reference evidence:
+
+| Drill | Evidence | Result |
+| --- | --- | --- |
+| PostgreSQL dump/restore | `docs/evidence/backup-restore-20261129T182135Z.json` | pass; 6,385 request rows restored; Alembic `c2a4e6f8b901` |
+| Redis RDB restore | `docs/evidence/redis-backup-restore-20261129T182350Z.json` | pass; sentinel and 18 keys restored |
+| Backend/Redis/PostgreSQL interruption | `docs/evidence/resilience-drills-20261129T233137Z.json` | pass; readiness 503 during outage and 200 after recovery |
+
+These are same-host drills. For production, also test cross-host restore, encrypted
+off-host backup retention, PostgreSQL PITR, Redis replication/failover and a
+documented recovery time/point objective.
+
+## 6. Operational notes
 
 - Kubernetes/ECS users should expose `/healthz` as liveness and `/readyz` as
   readiness, and allow a deliberate provider-registration step before declaring the

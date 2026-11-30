@@ -1,0 +1,40 @@
+{
+  "generated_at": "2026-11-29T23:41:19.093015+00:00",
+  "gateway_version": "1.4.0",
+  "workers": [
+    "http://127.0.0.1:8000",
+    "http://127.0.0.1:8010"
+  ],
+  "health": [
+    {
+      "status": 200,
+      "body": {
+        "status": "ok",
+        "version": "1.4.0"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "status": "ok",
+        "version": "1.4.0"
+      }
+    }
+  ],
+  "result": {
+    "scenario": "multi_worker_consistency",
+    "workers": [
+      "http://127.0.0.1:8000",
+      "http://127.0.0.1:8010"
+    ],
+    "requests": 80,
+    "success_rate": 1.0,
+    "primary_sample_counts": [
+      135,
+      135
+    ],
+    "sample_count_delta": 0
+  },
+  "passed": true,
+  "caveat": "Single-host processes sharing one PostgreSQL and Redis; not a multi-host or HA result."
+}

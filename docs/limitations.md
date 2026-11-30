@@ -30,17 +30,33 @@ screen recording can generate traffic without hitting a demo-only throttle.
 Production tenants get `SHG_DEFAULT_RATE_LIMIT_RPM` unless explicitly changed.
 The elevated demo limit is not a production default.
 
-## Benchmark comparability
+## Benchmark comparability and coverage
 
-The current v1.3.0 run (38.91 req/s normal, p95 1026.62 ms) used two host
-Uvicorn workers, PostgreSQL 16, Redis rolling-health writes and the mock fleet.
-It is **not directly comparable** to the historical v1.0.1 baseline (65.88 req/s,
+The v1.4.0 full run (26.08 req/s normal, p95 1,133.55 ms) used **one** host
+Uvicorn worker, PostgreSQL 16, Redis rolling-health writes and the mock fleet.
+The v1.3.0 run (38.91 req/s normal, p95 1,026.62 ms) used two workers, so the
+throughput difference is a topology difference, not evidence that v1.4 is
+slower. Neither is directly comparable to the v1.0.1 baseline (65.88 req/s,
 single process, no rolling-health writes) or the v1.1.0 run (28.69 req/s,
-two workers through the Compose frontend). Only behavioral outcomes are
-compared across those runs. The v1.3.0 numbers are a single-workstation,
-mock-provider measurement, not commercial LLM latency or a cloud capacity
-claim. Any future run must state its worker count, datastores, hardware and
-client type.
+two workers through the Compose frontend). Only behavioral outcomes are compared
+across releases. All are single-workstation, mock-provider measurements, not
+commercial LLM latency or cloud capacity claims. Any future run must state its
+worker count, datastores, hardware and client type.
+
+The v1.4 sustained scenario completed 5,000 requests at concurrency 64 over
+215.852 s. That is a sustained-total measurement, not 5,000 simultaneous
+connections; no 5,000-simultaneous probe was run. The idle gateway-overhead probe
+measured p50 62.56 ms and p95 110.26 ms (client wall minus winning provider-attempt
+latency); the sub-10 ms target was not met. Two same-host workers showed shared
+state (80/80 requests, health sample delta 0), but that is not a multi-host or
+HA result. See `benchmarks/RESULTS-v2.md`.
+
+## Alert rules versus notification delivery
+
+Prometheus evaluates six alert rules and `promtool` validates the file. No
+Alertmanager receiver, pager or email route is provisioned, so rule evaluation is
+verified but notification delivery is not. Alert routing remains an operator
+integration.
 
 ## Deferred delivery is at-least-once
 
@@ -71,8 +87,11 @@ not invoice-level hard stops. Set provider-side budgets and alerts as well.
 
 Hedging is opt-in per class. A slow primary can cause a second billable provider
 call. Both calls are accounted for, including the cancelled loser, but the
-gateway cannot recover a charge the provider already made. Streaming and
-per-request overrides are intentionally unsupported.
+gateway cannot recover a charge the provider already made. The cost direction is
+not fixed: in the v1.4 run the cheaper secondary won and the cancelled primary
+was charged input-only, so combined cost was below the slow primary's full cost.
+At equal prices and full output on both legs, the billable total approaches two
+calls. Streaming and per-request overrides are intentionally unsupported.
 
 ## Class cache visibility
 
@@ -97,3 +116,11 @@ available control plane. Production deployments must supply TLS termination,
 managed PostgreSQL/Redis, external secret management, backups/restore drills,
 network policy, alert routing and independent monitoring. A fresh production
 database is intentionally not ready until a provider is registered.
+
+## Backup and interruption drills are same-host
+
+The committed PostgreSQL restore, Redis RDB restore and process/datastore
+interruption drills run against disposable targets on the same Windows host.
+They prove the scripts, schema/row counts, restart behavior and bounded readiness,
+not cross-host disaster recovery, PostgreSQL PITR, Redis replication/failover,
+off-host encrypted retention or a tested RTO/RPO.

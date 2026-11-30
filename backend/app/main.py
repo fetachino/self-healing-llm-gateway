@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import logging
 import re
@@ -9,6 +10,7 @@ import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from fastapi import FastAPI, Header, Request
@@ -268,10 +270,17 @@ def create_app() -> FastAPI:
     @app.get("/readyz", tags=["operations"])
     async def readyz() -> JSONResponse:
         checks: dict[str, bool] = {}
-        try:
+
+        # Readiness must fail fast. Without a deadline, a dead PostgreSQL host
+        # leaves the probe blocked in the connection pool and the orchestrator
+        # cannot distinguish "slow" from "unavailable".
+        async def _database_check() -> list[dict[str, Any]]:
             async with get_session_factory()() as session:
                 await session.execute(select(1))
-                reports = await provider_configuration(session)
+                return await provider_configuration(session)
+
+        try:
+            reports = await asyncio.wait_for(_database_check(), timeout=2.0)
             checks["database"] = True
             enabled = [report for report in reports if report["enabled"]]
             checks["providers"] = bool(enabled) and all(report["configured"] for report in enabled)
@@ -279,7 +288,7 @@ def create_app() -> FastAPI:
             checks["database"] = False
             checks["providers"] = False
         try:
-            checks["redis"] = await get_store().ping()
+            checks["redis"] = bool(await asyncio.wait_for(get_store().ping(), timeout=2.0))
         except Exception:
             checks["redis"] = False
         checks["worker"] = get_worker().running or not settings.queue_enabled

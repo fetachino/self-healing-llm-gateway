@@ -274,7 +274,11 @@ All admin routes require `X-Admin-Key`. They are read-only except breaker reset,
 | PUT | `/api/admin/request-classes/{name}` | Validate and replace a class policy, including `hedge_enabled` and `hedge_delay_ms`; audit-logged |
 | DELETE | `/api/admin/request-classes/{name}` | Delete a class and invalidate the local cache; audit-logged |
 | GET | `/api/admin/tenants` | Tenant list for the dashboard cost/volume filter |
-| PATCH | `/api/admin/tenants/{tenant_id}` | Update tenant rate limit or daily/monthly budget |
+| POST | `/api/admin/tenants` | Create a tenant (`name`, `rate_limit_rpm`, optional daily/monthly budget); duplicate names return `400`; audit-logged; `201` |
+| PATCH | `/api/admin/tenants/{tenant_id}` | Update tenant rate limit, budget or active state; audit-logged |
+| GET | `/api/admin/tenants/{tenant_id}/keys` | List API-key metadata (prefix, label, timestamps); never returns the secret or hash |
+| POST | `/api/admin/tenants/{tenant_id}/keys` | Issue a tenant key; the plaintext `api_key` is returned once; a second key shares the tenant RPM bucket; `201` |
+| DELETE | `/api/admin/tenants/{tenant_id}/keys/{key_id}` | Revoke a key by setting `revoked_at`; audit-logged |
 | GET | `/api/admin/tenants/{tenant_id}/budgets` | Tenant plus per-feature spend, reserved, limit and available values |
 | PUT | `/api/admin/tenants/{tenant_id}/features/{feature}` | Create/replace a feature budget (daily/monthly limits) |
 | DELETE | `/api/admin/tenants/{tenant_id}/features/{feature}` | Remove a feature budget; the tenant budget applies again |
@@ -287,6 +291,14 @@ All admin routes require `X-Admin-Key`. They are read-only except breaker reset,
 | GET | `/api/admin/audit` | Operator action history |
 | GET | `/api/admin/health` | Database, Redis, worker, provider readiness |
 | GET | `/api/admin/metrics-preview` | Parsed metric families for the dashboard |
+
+A tenant key is shown in plaintext only in the `POST /api/admin/tenants/{id}/keys` response; only a
+keyed hash and its prefix are stored. Clients send it as `X-API-Key` or
+`Authorization: Bearer`. Revocation takes effect on the next request. The tenant's
+`rate_limit_rpm` is one bucket shared by every active key, so issuing a second key
+does not multiply the allowance. Deactivating a tenant with
+`PATCH /api/admin/tenants/{id} {"is_active": false}` blocks all of its keys without
+deleting the ledger.
 
 Example:
 
