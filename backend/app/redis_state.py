@@ -94,10 +94,44 @@ return tostring(ewma)
 
 _HEALTH_SAMPLE_LUA = """
 local key = KEYS[1]
+local limit = tonumber(ARGV[2])
 redis.call("LPUSH", key, ARGV[1])
-redis.call("LTRIM", key, 0, tonumber(ARGV[2]) - 1)
+redis.call("LTRIM", key, 0, limit - 1)
 redis.call("EXPIRE", key, tonumber(ARGV[3]))
-return redis.call("LLEN", key)
+-- Aggregate the window in Redis so the hot request path does not decode
+-- hundreds of JSON samples in Python after every provider attempt.
+local cutoff = tonumber(ARGV[4]) - tonumber(ARGV[5])
+local raw = redis.call("LRANGE", key, 0, limit - 1)
+local latencies = {}
+local failures = 0
+for _, item in ipairs(raw) do
+  local ok, sample = pcall(cjson.decode, item)
+  if ok and type(sample) == "table" then
+    local ts = tonumber(sample["ts"] or 0)
+    if ts >= cutoff then
+      local latency = tonumber(sample["latency_ms"] or 0)
+      latencies[#latencies + 1] = latency
+      if not sample["ok"] then failures = failures + 1 end
+    end
+  end
+end
+local count = #latencies
+local p95 = 0
+if count > 0 then
+  table.sort(latencies)
+  if count == 1 then
+    p95 = latencies[1]
+  else
+    local position = (count - 1) * 0.95
+    local low = math.floor(position) + 1
+    local high = math.ceil(position) + 1
+    p95 = latencies[low]
+    if low ~= high then
+      p95 = latencies[low] + (latencies[high] - latencies[low]) * (position - math.floor(position))
+    end
+  end
+end
+return {count, failures, tostring(p95)}
 """
 
 _IDEMPOTENCY_LUA = """
@@ -322,11 +356,29 @@ class StateStore:
         }
         ttl = max(60, int(window * 2))
         try:
-            await self._health_sample_script(
+            count, failures, p95 = await self._health_sample_script(
                 keys=[f"shg:health:samples:{provider}"],
-                args=[json.dumps(sample, separators=(",", ":")), max(1, maximum), ttl],
+                args=[
+                    json.dumps(sample, separators=(",", ":")),
+                    max(1, maximum),
+                    ttl,
+                    now_ms,
+                    int(window * 1000),
+                ],
             )
-            return await self.health_snapshot(provider, window_seconds=window, max_samples=maximum)
+            count = int(count)
+            failures = int(failures)
+            return {
+                "provider": provider,
+                "sample_count": count,
+                "successes": count - failures,
+                "failures": failures,
+                "success_rate": 1.0 if count == 0 else (count - failures) / count,
+                "error_rate": 0.0 if count == 0 else failures / count,
+                "p95_ms": float(p95),
+                "window_seconds": window,
+                "max_samples": maximum,
+            }
         except Exception:
             log.exception("provider health write failed; continuing without health statistics")
             return None

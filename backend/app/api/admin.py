@@ -993,6 +993,20 @@ async def breakers(session: AsyncSession = Depends(get_session)) -> dict[str, An
     }
 
 
+@router.post("/providers/{provider_name}/health/reset")
+async def reset_health(provider_name: str, session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
+    exists = (
+        await session.execute(select(Provider).where(Provider.name == provider_name))
+    ).scalar_one_or_none()
+    if exists is None:
+        raise NotFoundError(f"Provider {provider_name!r} does not exist")
+    store = get_store()
+    await store.clear_health(provider_name)
+    await CircuitBreaker(store).reset(provider_name)
+    await _audit(session, "health.reset", provider_name)
+    return {"provider": provider_name, "health": "cleared", "state": "closed"}
+
+
 @router.post("/breakers/{provider_name}/reset")
 async def reset_breaker(provider_name: str, session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
     exists = (
