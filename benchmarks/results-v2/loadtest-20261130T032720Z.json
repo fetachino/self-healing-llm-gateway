@@ -1,0 +1,2160 @@
+{
+  "generated_at": "2026-11-30T03:27:20.479201+00:00",
+  "label": "workstation-v1.5.0-full-final",
+  "environment": {
+    "base_url": "http://127.0.0.1:8000",
+    "gateway_version": "1.5.0",
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "cpu_count": 24,
+    "git_commit": "2b2df66-dirty",
+    "providers": [
+      {
+        "name": "mock-fast",
+        "kind": "mock",
+        "enabled": null,
+        "priority": 10,
+        "model": "mock-fast-v1"
+      },
+      {
+        "name": "mock-primary",
+        "kind": "mock",
+        "enabled": null,
+        "priority": 10,
+        "model": "mock-primary-v1"
+      },
+      {
+        "name": "mock-secondary",
+        "kind": "mock",
+        "enabled": null,
+        "priority": 20,
+        "model": "mock-secondary-v1"
+      },
+      {
+        "name": "mock-tertiary",
+        "kind": "mock",
+        "enabled": null,
+        "priority": 30,
+        "model": "mock-tertiary-v1"
+      }
+    ],
+    "enabled_live_providers": [],
+    "live_provider_note": "No enabled non-mock provider was observed.",
+    "rate_limit": "demo tenant remains at its configured production-like limit",
+    "storage": "PostgreSQL + Redis",
+    "worker_count": 1,
+    "config": {
+      "app": {
+        "name": "Self-Healing LLM Gateway",
+        "version": "1.5.0",
+        "environment": "development",
+        "default_public_model": "smart-chat",
+        "database": "postgresql",
+        "redis_configured": true
+      },
+      "routing": {
+        "max_attempts_per_request": 4,
+        "retry_base_delay_seconds": 0.15,
+        "retry_max_delay_seconds": 3.0,
+        "request_timeout_seconds": 30.0
+      },
+      "breaker": {
+        "failure_threshold": 3,
+        "window_seconds": 60.0,
+        "cooldown_seconds": 8.0,
+        "max_cooldown_seconds": 300.0,
+        "cooldown_multiplier": 2.0,
+        "half_open_probes": 2
+      },
+      "cache": {
+        "enabled": true,
+        "ttl_seconds": 300,
+        "max_payload_bytes": 65536
+      },
+      "queue": {
+        "enabled": true,
+        "max_depth": 1000,
+        "max_attempts": 5,
+        "poll_interval_seconds": 1.0,
+        "worker_concurrency": 2
+      },
+      "features": {
+        "chaos_enabled": true,
+        "otel_enabled": false,
+        "langfuse_enabled": false,
+        "streaming": true,
+        "deferred_queue": true
+      },
+      "models": [
+        "fast-chat",
+        "smart-chat"
+      ],
+      "providers": [
+        {
+          "id": "d7e6f298-8fd2-4d7e-abed-3b34134c892a",
+          "name": "mock-fast",
+          "kind": "mock",
+          "public_model": "fast-chat",
+          "model": "mock-fast-v1",
+          "litellm_model": null,
+          "api_base": null,
+          "api_key_env": null,
+          "priority": 10,
+          "weight": 1.0,
+          "timeout_seconds": null,
+          "input_price_per_mtok": 0.02,
+          "output_price_per_mtok": 0.08,
+          "context_window": 8192,
+          "supports_streaming": true,
+          "supports_tools": false,
+          "base_latency_ms": 35,
+          "provider_family": "mock",
+          "health_window_seconds": null,
+          "breaker_error_rate_threshold": null,
+          "breaker_p95_latency_ms": null,
+          "breaker_min_observations": null,
+          "breaker_cooldown_seconds": null
+        },
+        {
+          "id": "d0cd5a6d-f5cb-4216-a39d-75ffbf88c1a5",
+          "name": "mock-primary",
+          "kind": "mock",
+          "public_model": "smart-chat",
+          "model": "mock-primary-v1",
+          "litellm_model": null,
+          "api_base": null,
+          "api_key_env": null,
+          "priority": 10,
+          "weight": 1.0,
+          "timeout_seconds": null,
+          "input_price_per_mtok": 0.15,
+          "output_price_per_mtok": 0.6,
+          "context_window": 32768,
+          "supports_streaming": true,
+          "supports_tools": true,
+          "base_latency_ms": 90,
+          "provider_family": "mock",
+          "health_window_seconds": null,
+          "breaker_error_rate_threshold": null,
+          "breaker_p95_latency_ms": null,
+          "breaker_min_observations": null,
+          "breaker_cooldown_seconds": null
+        },
+        {
+          "id": "a0dca18b-8658-4196-92ad-2fca04ba1ca9",
+          "name": "mock-secondary",
+          "kind": "mock",
+          "public_model": "smart-chat",
+          "model": "mock-secondary-v1",
+          "litellm_model": null,
+          "api_base": null,
+          "api_key_env": null,
+          "priority": 20,
+          "weight": 1.0,
+          "timeout_seconds": null,
+          "input_price_per_mtok": 0.1,
+          "output_price_per_mtok": 0.4,
+          "context_window": 32768,
+          "supports_streaming": true,
+          "supports_tools": true,
+          "base_latency_ms": 140,
+          "provider_family": "mock",
+          "health_window_seconds": null,
+          "breaker_error_rate_threshold": null,
+          "breaker_p95_latency_ms": null,
+          "breaker_min_observations": null,
+          "breaker_cooldown_seconds": null
+        },
+        {
+          "id": "147e6540-952a-4898-9de6-fdfa04128983",
+          "name": "mock-tertiary",
+          "kind": "mock",
+          "public_model": "smart-chat",
+          "model": "mock-tertiary-v1",
+          "litellm_model": null,
+          "api_base": null,
+          "api_key_env": null,
+          "priority": 30,
+          "weight": 1.0,
+          "timeout_seconds": null,
+          "input_price_per_mtok": 0.05,
+          "output_price_per_mtok": 0.2,
+          "context_window": 16384,
+          "supports_streaming": true,
+          "supports_tools": false,
+          "base_latency_ms": 210,
+          "provider_family": "mock",
+          "health_window_seconds": null,
+          "breaker_error_rate_threshold": null,
+          "breaker_p95_latency_ms": null,
+          "breaker_min_observations": null,
+          "breaker_cooldown_seconds": null
+        }
+      ]
+    }
+  },
+  "methodology": {
+    "client": "httpx AsyncClient with keep-alive and a 128-connection ceiling",
+    "latency": "client wall time including HTTP, queue, database, and scheduler overhead",
+    "percentiles": "nearest-rank over observed client latencies",
+    "success": "2xx response with a gateway metadata block (or 202 for deferred acceptance)",
+    "mocks": "Deterministic in-process mock providers unless enabled_live_providers is non-empty",
+    "cost": "Gateway estimate from configured list prices; not a provider invoice",
+    "warmup": "Handled per scenario; the sustained scenario warms at its tested concurrency so cold pool setup is not reported as steady state",
+    "scenario_isolation": "Breakers and rolling health windows are cleared before every fault scenario; a scenario does not inherit the previous scenario's failures",
+    "connection_ceiling": "The HTTPX client is capped at 128 connections; this harness measures request concurrency, not raw connection concurrency. See benchmarks/connection_ramp.py for A9."
+  },
+  "resource_samples": {
+    "containers": [
+      "self-healing-llm-gateway-backend-1",
+      "self-healing-llm-gateway-postgres-1",
+      "self-healing-llm-gateway-redis-1"
+    ],
+    "backend_cpu_percent": {
+      "count": 180,
+      "min": 0.28,
+      "mean": 41.29,
+      "p50": 52.57,
+      "p90": 78.96,
+      "p95": 82.33,
+      "p99": 94.24,
+      "max": 99.07
+    },
+    "raw": [
+      {
+        "at": "2026-11-30T03:20:17.818944+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "48.97%",
+        "memory": "213.4MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:20:19.824900+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "78.66%",
+        "memory": "214.2MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:20:21.831514+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "3.84%",
+        "memory": "8.449MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:20:24.915693+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "61.52%",
+        "memory": "213.8MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:20:26.921672+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "54.83%",
+        "memory": "195.7MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:20:28.929182+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "3.68%",
+        "memory": "8.371MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:20:31.996617+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "89.62%",
+        "memory": "213.8MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:20:34.001581+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "75.03%",
+        "memory": "225.3MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:20:36.008960+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "11.16%",
+        "memory": "8.367MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:20:39.086142+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "67.02%",
+        "memory": "213.4MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:20:41.094415+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "78.96%",
+        "memory": "216.6MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:20:43.100848+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "3.32%",
+        "memory": "8.746MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:20:46.157326+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "72.48%",
+        "memory": "212.8MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:20:48.161732+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "24.93%",
+        "memory": "196.7MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:20:50.173395+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "2.23%",
+        "memory": "8.309MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:20:53.256236+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "72.83%",
+        "memory": "224.3MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:20:55.265944+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "50.07%",
+        "memory": "200.4MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:20:57.273260+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "7.66%",
+        "memory": "8.855MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:21:00.347198+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "14.72%",
+        "memory": "212.5MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:21:02.354168+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "16.47%",
+        "memory": "200.8MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:21:04.361220+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "1.54%",
+        "memory": "8.684MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:21:07.477575+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "4.43%",
+        "memory": "212MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:21:09.483325+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "11.26%",
+        "memory": "200.5MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:21:11.487103+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "1.22%",
+        "memory": "7.973MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:21:14.589011+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "59.56%",
+        "memory": "224.6MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:21:16.596354+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "13.82%",
+        "memory": "201.5MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:21:18.600144+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "1.51%",
+        "memory": "8.023MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:21:21.681403+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "1.13%",
+        "memory": "211.7MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:21:23.685740+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "0.28%",
+        "memory": "200MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:21:25.690217+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "1.00%",
+        "memory": "7.957MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:21:28.793161+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "4.31%",
+        "memory": "211.2MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:21:30.799033+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "3.94%",
+        "memory": "200.8MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:21:32.804324+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "7.22%",
+        "memory": "8.504MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:21:35.885024+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "49.55%",
+        "memory": "212.4MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:21:37.888920+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "12.85%",
+        "memory": "202MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:21:39.892362+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "1.29%",
+        "memory": "9.18MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:21:42.971926+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "12.79%",
+        "memory": "212.4MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:21:44.985873+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "25.90%",
+        "memory": "202MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:21:46.991943+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "1.84%",
+        "memory": "7.703MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:21:50.060787+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "70.30%",
+        "memory": "213MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:21:52.064496+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "35.98%",
+        "memory": "205.7MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:21:54.071763+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "1.75%",
+        "memory": "8.215MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:21:57.149168+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "81.47%",
+        "memory": "224.1MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:21:59.152987+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "30.39%",
+        "memory": "205.3MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:22:01.165386+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "5.00%",
+        "memory": "8.73MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:22:04.233764+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "19.42%",
+        "memory": "212MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:22:06.238093+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "20.52%",
+        "memory": "199.3MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:22:08.247055+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "7.62%",
+        "memory": "8.504MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:22:11.337766+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "60.99%",
+        "memory": "213.3MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:22:13.341923+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "25.19%",
+        "memory": "231.3MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:22:15.349396+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "3.35%",
+        "memory": "8.984MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:22:18.419631+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "59.83%",
+        "memory": "214.5MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:22:20.426697+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "68.44%",
+        "memory": "194.4MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:22:22.432046+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "3.69%",
+        "memory": "8.512MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:22:25.496641+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "38.77%",
+        "memory": "214.5MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:22:27.502234+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "77.55%",
+        "memory": "254.1MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:22:29.511752+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "5.72%",
+        "memory": "8.109MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:22:32.601556+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "53.69%",
+        "memory": "214.5MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:22:34.609700+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "85.96%",
+        "memory": "222.5MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:22:36.618375+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "1.93%",
+        "memory": "8.691MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:22:39.684240+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "19.98%",
+        "memory": "212.2MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:22:41.695377+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "20.26%",
+        "memory": "194.7MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:22:43.697954+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "7.49%",
+        "memory": "8.551MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:22:46.747651+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "19.23%",
+        "memory": "211.4MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:22:48.759036+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "69.12%",
+        "memory": "236.2MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:22:50.762469+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "2.93%",
+        "memory": "8.457MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:22:53.837420+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "53.65%",
+        "memory": "214.8MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:22:55.845874+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "84.31%",
+        "memory": "255.5MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:22:57.849351+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "4.79%",
+        "memory": "8.215MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:23:00.927862+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "62.28%",
+        "memory": "215.2MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:23:02.934856+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "61.76%",
+        "memory": "259.8MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:23:04.939718+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "5.68%",
+        "memory": "8.59MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:23:08.016116+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "68.40%",
+        "memory": "214MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:23:10.024624+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "76.75%",
+        "memory": "260.9MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:23:12.032045+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "7.31%",
+        "memory": "8.398MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:23:15.102381+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "97.87%",
+        "memory": "225.6MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:23:17.109805+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "67.70%",
+        "memory": "260.9MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:23:19.115657+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "11.84%",
+        "memory": "13.54MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:23:22.188223+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "53.70%",
+        "memory": "213.5MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:23:24.196892+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "75.06%",
+        "memory": "261MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:23:26.204037+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "6.84%",
+        "memory": "8.25MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:23:29.313521+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "58.79%",
+        "memory": "213.8MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:23:31.318383+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "81.50%",
+        "memory": "260.9MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:23:33.325764+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "7.32%",
+        "memory": "8.406MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:23:36.399625+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "62.19%",
+        "memory": "214.1MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:23:38.405151+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "59.38%",
+        "memory": "259.9MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:23:40.411544+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "12.49%",
+        "memory": "8.656MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:23:43.476982+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "59.22%",
+        "memory": "213.2MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:23:45.483727+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "76.44%",
+        "memory": "261MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:23:47.491680+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "6.08%",
+        "memory": "8.965MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:23:50.563173+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "57.64%",
+        "memory": "214.2MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:23:52.570329+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "77.08%",
+        "memory": "264.2MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:23:54.576173+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "7.63%",
+        "memory": "8.352MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:23:57.670412+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "52.57%",
+        "memory": "214.3MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:23:59.677526+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "77.52%",
+        "memory": "262.7MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:24:01.687327+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "6.62%",
+        "memory": "8.934MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:24:04.767935+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "50.02%",
+        "memory": "213.6MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:24:06.774772+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "76.92%",
+        "memory": "265.9MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:24:08.781389+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "7.60%",
+        "memory": "8.48MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:24:11.872390+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "71.14%",
+        "memory": "224.1MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:24:13.879703+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "76.60%",
+        "memory": "262.3MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:24:15.885287+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "12.15%",
+        "memory": "9.375MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:24:18.961501+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "54.74%",
+        "memory": "213.2MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:24:20.970456+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "76.32%",
+        "memory": "262.2MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:24:22.979414+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "7.04%",
+        "memory": "8.199MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:24:26.053594+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "59.79%",
+        "memory": "214.6MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:24:28.060367+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "82.33%",
+        "memory": "262.6MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:24:30.068592+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "6.12%",
+        "memory": "8.445MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:24:33.146249+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "54.61%",
+        "memory": "214.3MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:24:35.152500+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "61.19%",
+        "memory": "263.6MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:24:37.159444+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "7.17%",
+        "memory": "8.328MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:24:40.228352+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "55.23%",
+        "memory": "213.7MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:24:42.233911+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "78.67%",
+        "memory": "261.8MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:24:44.239586+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "6.96%",
+        "memory": "8.523MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:24:47.315881+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "68.44%",
+        "memory": "215.1MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:24:49.321601+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "77.47%",
+        "memory": "262.9MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:24:51.327605+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "12.71%",
+        "memory": "8.367MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:24:54.413826+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "54.36%",
+        "memory": "214.1MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:24:56.421813+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "78.54%",
+        "memory": "262.2MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:24:58.428665+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "6.23%",
+        "memory": "7.977MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:25:01.493324+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "59.67%",
+        "memory": "213.4MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:25:03.499167+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "82.18%",
+        "memory": "262.6MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:25:05.509972+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "5.76%",
+        "memory": "8.652MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:25:08.572443+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "55.76%",
+        "memory": "213.6MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:25:10.579798+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "79.29%",
+        "memory": "263.5MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:25:12.585347+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "6.80%",
+        "memory": "7.891MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:25:15.665624+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "62.58%",
+        "memory": "213.1MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:25:17.674736+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "80.74%",
+        "memory": "262.3MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:25:19.684586+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "7.08%",
+        "memory": "9.219MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:25:22.776132+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "58.42%",
+        "memory": "214.2MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:25:24.784099+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "77.15%",
+        "memory": "262.8MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:25:26.794346+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "12.93%",
+        "memory": "8.297MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:25:29.902693+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "58.58%",
+        "memory": "214.6MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:25:31.910981+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "66.84%",
+        "memory": "262.8MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:25:33.913655+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "7.06%",
+        "memory": "8.754MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:25:37.028648+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "55.14%",
+        "memory": "213.3MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:25:39.036667+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "84.72%",
+        "memory": "263.1MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:25:41.038074+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "6.19%",
+        "memory": "8.371MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:25:44.133396+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "91.63%",
+        "memory": "228.3MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:25:46.141705+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "79.82%",
+        "memory": "262.3MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:25:48.150224+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "6.54%",
+        "memory": "8.918MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:25:51.268934+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "58.64%",
+        "memory": "213.6MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:25:53.274982+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "99.07%",
+        "memory": "279.7MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:25:55.279961+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "5.00%",
+        "memory": "7.832MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:25:58.388794+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "56.68%",
+        "memory": "215.1MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:00.394644+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "74.37%",
+        "memory": "262.8MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:02.409224+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "12.95%",
+        "memory": "9.426MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:26:05.497679+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "59.78%",
+        "memory": "215.6MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:07.494168+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "74.20%",
+        "memory": "264.2MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:09.500472+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "6.81%",
+        "memory": "9.32MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:26:12.581629+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "55.76%",
+        "memory": "214.1MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:14.586228+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "82.11%",
+        "memory": "263.8MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:16.594729+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "6.63%",
+        "memory": "8.09MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:26:19.681249+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "52.13%",
+        "memory": "213.7MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:21.688102+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "78.80%",
+        "memory": "263.6MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:23.697486+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "6.70%",
+        "memory": "8.293MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:26:26.790693+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "53.61%",
+        "memory": "214.2MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:28.792977+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "72.79%",
+        "memory": "264.1MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:30.801956+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "6.92%",
+        "memory": "8.266MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:26:33.890124+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "50.45%",
+        "memory": "215.2MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:35.896628+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "77.81%",
+        "memory": "264.9MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:37.904657+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "11.66%",
+        "memory": "13.34MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:26:40.986147+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "94.24%",
+        "memory": "227.9MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:42.994706+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "78.32%",
+        "memory": "264.4MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:44.997838+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "7.12%",
+        "memory": "8.113MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:26:48.064172+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "67.72%",
+        "memory": "214.8MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:50.072245+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "84.49%",
+        "memory": "264MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:52.083228+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "6.05%",
+        "memory": "8.82MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:26:55.170786+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "60.53%",
+        "memory": "214.4MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:57.177962+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "79.21%",
+        "memory": "263.6MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:26:59.186006+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "12.54%",
+        "memory": "8.324MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:27:02.282834+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "60.19%",
+        "memory": "213.7MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:27:04.290310+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "64.78%",
+        "memory": "264.1MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:27:06.297483+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "6.69%",
+        "memory": "8.609MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:27:09.379193+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "48.71%",
+        "memory": "213.3MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:27:11.386172+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "75.22%",
+        "memory": "264.5MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:27:13.391860+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "6.74%",
+        "memory": "8.141MiB / 512MiB"
+      },
+      {
+        "at": "2026-11-30T03:27:16.444932+00:00",
+        "container": "self-healing-llm-gateway-backend-1",
+        "cpu_percent": "37.18%",
+        "memory": "212.9MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:27:18.455154+00:00",
+        "container": "self-healing-llm-gateway-postgres-1",
+        "cpu_percent": "59.86%",
+        "memory": "197.6MiB / 1GiB"
+      },
+      {
+        "at": "2026-11-30T03:27:20.478598+00:00",
+        "container": "self-healing-llm-gateway-redis-1",
+        "cpu_percent": "2.83%",
+        "memory": "8.5MiB / 512MiB"
+      }
+    ]
+  },
+  "scenarios": [
+    {
+      "scenario": "normal",
+      "requests": 180,
+      "concurrency": 16,
+      "wall_seconds": 9.005,
+      "throughput_rps": 19.99,
+      "successful_requests": 180,
+      "successful_rps": 19.99,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 180
+      },
+      "error_classes": {},
+      "providers": {
+        "mock-primary": 180
+      },
+      "failovers": 0,
+      "attempts": 180,
+      "billable_cost_usd": 0.0054,
+      "cache_hits": 0,
+      "latency_ms_all": {
+        "count": 180,
+        "min": 624.92,
+        "mean": 773.05,
+        "p50": 719.95,
+        "p90": 977.51,
+        "p95": 1050.59,
+        "p99": 1323.8,
+        "max": 1437.92
+      },
+      "latency_ms_success": {
+        "count": 180,
+        "min": 624.92,
+        "mean": 773.05,
+        "p50": 719.95,
+        "p90": 977.51,
+        "p95": 1050.59,
+        "p99": 1323.8,
+        "max": 1437.92
+      },
+      "feature": "normal-84903c47"
+    },
+    {
+      "scenario": "degraded_50pct",
+      "requests": 180,
+      "concurrency": 16,
+      "wall_seconds": 9.505,
+      "throughput_rps": 18.94,
+      "successful_requests": 180,
+      "successful_rps": 18.94,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 180
+      },
+      "error_classes": {},
+      "providers": {
+        "mock-primary": 102,
+        "mock-secondary": 78
+      },
+      "failovers": 78,
+      "attempts": 258,
+      "billable_cost_usd": 0.0049812,
+      "cache_hits": 0,
+      "latency_ms_all": {
+        "count": 180,
+        "min": 569.11,
+        "mean": 816.46,
+        "p50": 767.61,
+        "p90": 1082.04,
+        "p95": 1181.52,
+        "p99": 1439.5,
+        "max": 1487.38
+      },
+      "latency_ms_success": {
+        "count": 180,
+        "min": 569.11,
+        "mean": 816.46,
+        "p50": 767.61,
+        "p90": 1082.04,
+        "p95": 1181.52,
+        "p99": 1439.5,
+        "max": 1487.38
+      },
+      "feature": "degraded-8bd7a014"
+    },
+    {
+      "scenario": "complete_primary_failure",
+      "requests": 100,
+      "concurrency": 16,
+      "wall_seconds": 5.632,
+      "throughput_rps": 17.76,
+      "successful_requests": 100,
+      "successful_rps": 17.76,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 100
+      },
+      "error_classes": {},
+      "providers": {
+        "mock-secondary": 100
+      },
+      "failovers": 7,
+      "attempts": 107,
+      "billable_cost_usd": 0.0022526,
+      "cache_hits": 0,
+      "latency_ms_all": {
+        "count": 100,
+        "min": 642.89,
+        "mean": 840.1,
+        "p50": 807.88,
+        "p90": 991.15,
+        "p95": 1053.86,
+        "p99": 1290.49,
+        "max": 1353.27
+      },
+      "latency_ms_success": {
+        "count": 100,
+        "min": 642.89,
+        "mean": 840.1,
+        "p50": 807.88,
+        "p90": 991.15,
+        "p95": 1053.86,
+        "p99": 1290.49,
+        "max": 1353.27
+      },
+      "feature": "failure-096bc956"
+    },
+    {
+      "scenario": "upstream_rate_limit_failover",
+      "requests": 60,
+      "concurrency": 8,
+      "wall_seconds": 3.021,
+      "throughput_rps": 19.86,
+      "successful_requests": 60,
+      "successful_rps": 19.86,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 60
+      },
+      "error_classes": {},
+      "providers": {
+        "mock-secondary": 60
+      },
+      "failovers": 7,
+      "attempts": 67,
+      "billable_cost_usd": 0.00138765,
+      "cache_hits": 0,
+      "latency_ms_all": {
+        "count": 60,
+        "min": 272.24,
+        "mean": 383.04,
+        "p50": 350.57,
+        "p90": 486.6,
+        "p95": 544.13,
+        "p99": 603.32,
+        "max": 693.51
+      },
+      "latency_ms_success": {
+        "count": 60,
+        "min": 272.24,
+        "mean": 383.04,
+        "p50": 350.57,
+        "p90": 486.6,
+        "p95": 544.13,
+        "p99": 603.32,
+        "max": 693.51
+      },
+      "feature": "ratelimit-d0af8938"
+    },
+    {
+      "scenario": "timeout_failover",
+      "requests": 40,
+      "concurrency": 4,
+      "wall_seconds": 3.187,
+      "throughput_rps": 12.55,
+      "successful_requests": 40,
+      "successful_rps": 12.55,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 40
+      },
+      "error_classes": {},
+      "providers": {
+        "mock-secondary": 40
+      },
+      "failovers": 8,
+      "attempts": 48,
+      "billable_cost_usd": 0.000868,
+      "cache_hits": 0,
+      "latency_ms_all": {
+        "count": 40,
+        "min": 213.19,
+        "mean": 309.9,
+        "p50": 232.96,
+        "p90": 582.1,
+        "p95": 593.31,
+        "p99": 806.03,
+        "max": 806.03
+      },
+      "latency_ms_success": {
+        "count": 40,
+        "min": 213.19,
+        "mean": 309.9,
+        "p50": 232.96,
+        "p90": 582.1,
+        "p95": 593.31,
+        "p99": 806.03,
+        "max": 806.03
+      },
+      "feature": "timeout-f44960e8"
+    },
+    {
+      "scenario": "all_providers_down",
+      "requests": 20,
+      "concurrency": 4,
+      "wall_seconds": 1.475,
+      "throughput_rps": 13.56,
+      "successful_requests": 0,
+      "successful_rps": 0.0,
+      "success_rate": 0.0,
+      "status_counts": {
+        "500": 8,
+        "503": 12
+      },
+      "error_classes": {
+        "upstream_server_error": 8,
+        "all_providers_unavailable": 12
+      },
+      "providers": {},
+      "failovers": 0,
+      "attempts": 0,
+      "billable_cost_usd": 0.0,
+      "cache_hits": 0,
+      "latency_ms_all": {
+        "count": 20,
+        "min": 88.44,
+        "mean": 282.51,
+        "p50": 166.52,
+        "p90": 674.83,
+        "p95": 676.83,
+        "p99": 727.1,
+        "max": 727.1
+      },
+      "latency_ms_success": {
+        "count": 0,
+        "min": 0.0,
+        "mean": 0.0,
+        "p50": 0.0,
+        "p90": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "feature": "down-266f0ca0"
+    },
+    {
+      "scenario": "streaming_sse",
+      "requests": 40,
+      "concurrency": 8,
+      "wall_seconds": 2.287,
+      "throughput_rps": 17.49,
+      "success_rate": 1.0,
+      "chunks": 1120,
+      "ttft_ms": {
+        "count": 40,
+        "min": 79.45,
+        "mean": 138.58,
+        "p50": 120.82,
+        "p90": 216.08,
+        "p95": 299.56,
+        "p99": 392.64,
+        "max": 392.64
+      },
+      "latency_ms": {
+        "count": 40,
+        "min": 305.74,
+        "mean": 431.73,
+        "p50": 418.32,
+        "p90": 510.35,
+        "p95": 599.61,
+        "p99": 697.31,
+        "max": 697.31
+      },
+      "providers": {
+        "mock-primary": 40
+      },
+      "feature": "stream-e847118d"
+    },
+    {
+      "scenario": "error_rate_breaker",
+      "requests": 20,
+      "all_client_requests_succeeded": true,
+      "providers": {
+        "mock-secondary": 20
+      },
+      "breaker_opened": true,
+      "breaker": {
+        "provider": "mock-primary",
+        "state": "open",
+        "failures_in_window": 10,
+        "cooldown_ms": 8000,
+        "cooldown_remaining_ms": 5548,
+        "escalations": 1,
+        "probes": 0,
+        "open_reason": "error_rate_threshold",
+        "probe_successes": 0,
+        "required_probes": 2,
+        "last_probe_result": null,
+        "error_rate_threshold": 0.5,
+        "latency_p95_threshold_ms": 400.0,
+        "min_observations": 10,
+        "opened_error_rate": 1.0,
+        "opened_p95_ms": 0.2784,
+        "opened_samples": 10,
+        "healthy": false
+      },
+      "health": {
+        "successes": 0,
+        "failures": 10,
+        "timeouts": 0,
+        "rate_limits": 0,
+        "consecutive_failures": 10,
+        "success_rate": 0.0,
+        "error_rate": 1.0,
+        "ewma_latency_ms": 0.26,
+        "p50_ms": 0.26,
+        "p95_ms": 0.28,
+        "p99_ms": 0.28,
+        "sample_count": 10,
+        "sufficient_samples": true,
+        "min_samples": 10,
+        "window_seconds": 300.0,
+        "max_samples": 512,
+        "error_classes": {
+          "server_error": 10
+        },
+        "last_success_at": null,
+        "last_failure_at": "2026-11-30T03:21:00.659000+00:00",
+        "last_error_class": "server_error",
+        "redis_available": true,
+        "provider": "mock-primary"
+      }
+    },
+    {
+      "scenario": "p95_latency_breaker",
+      "requests": 20,
+      "success_rate": 1.0,
+      "client_latency_ms": {
+        "count": 20,
+        "min": 211.87,
+        "mean": 550.31,
+        "p50": 862.86,
+        "p90": 895.25,
+        "p95": 901.33,
+        "p99": 910.81,
+        "max": 910.81
+      },
+      "breaker_opened": true,
+      "breaker": {
+        "provider": "mock-primary",
+        "state": "open",
+        "failures_in_window": 0,
+        "cooldown_ms": 8000,
+        "cooldown_remaining_ms": 5679,
+        "escalations": 1,
+        "probes": 0,
+        "open_reason": "latency_p95_threshold",
+        "probe_successes": 0,
+        "required_probes": 2,
+        "last_probe_result": null,
+        "error_rate_threshold": 0.5,
+        "latency_p95_threshold_ms": 400.0,
+        "min_observations": 10,
+        "opened_error_rate": 0.0,
+        "opened_p95_ms": 794.33985,
+        "opened_samples": 10,
+        "healthy": false
+      },
+      "health": {
+        "successes": 10,
+        "failures": 0,
+        "timeouts": 0,
+        "rate_limits": 0,
+        "consecutive_failures": 0,
+        "success_rate": 1.0,
+        "error_rate": 0.0,
+        "ewma_latency_ms": 792.01,
+        "p50_ms": 790.88,
+        "p95_ms": 794.34,
+        "p99_ms": 795.39,
+        "sample_count": 10,
+        "sufficient_samples": true,
+        "min_samples": 10,
+        "window_seconds": 300.0,
+        "max_samples": 512,
+        "error_classes": {},
+        "last_success_at": "2026-11-30T03:21:12.196000+00:00",
+        "last_failure_at": null,
+        "last_error_class": null,
+        "redis_available": true,
+        "provider": "mock-primary"
+      }
+    },
+    {
+      "scenario": "half_open_recovery",
+      "opened": true,
+      "cooldown_seconds": 5.877,
+      "probe_one_ok": true,
+      "state_after_probe_one": "half_open",
+      "probe_successes_after_one": 1,
+      "required_probes": 2,
+      "probe_two_ok": true,
+      "state_after_probe_two": "closed",
+      "probe_successes_after_two": 0
+    },
+    {
+      "scenario": "hedged_vs_sequential",
+      "requests_each": 8,
+      "primary_latency_ms": 900,
+      "hedge_delay_ms": 100,
+      "sequential": {
+        "latency_ms": {
+          "count": 8,
+          "min": 1066.88,
+          "mean": 1072.29,
+          "p50": 1071.09,
+          "p90": 1076.66,
+          "p95": 1080.73,
+          "p99": 1080.73,
+          "max": 1080.73
+        },
+        "providers": {
+          "mock-primary": 8
+        },
+        "billable_cost_usd": 0.00021
+      },
+      "hedged": {
+        "latency_ms": {
+          "count": 8,
+          "min": 314.59,
+          "mean": 328.79,
+          "p50": 323.71,
+          "p90": 343.88,
+          "p95": 349.26,
+          "p99": 349.26,
+          "max": 349.26
+        },
+        "providers": {
+          "mock-secondary": 8
+        },
+        "billable_cost_usd": 0.0001468,
+        "responses_with_hedge": 8,
+        "cancelled_losers": 8
+      },
+      "p50_reduction_ms": 747.38,
+      "cost_delta_usd": -6.32e-05,
+      "cost_multiple": 0.699,
+      "cost_note": "Hedging is not guaranteed to cost more or less in every price/cancellation case. Here the cheaper secondary won and the cancelled primary was charged input-only, so the combined cost was below the slow primary's full cost. At equal prices and when both legs produce full output, the billable total approaches two calls."
+    },
+    {
+      "scenario": "request_class_routing",
+      "classes": {
+        "interactive": {
+          "success_rate": 1.0,
+          "providers": {
+            "mock-primary": 6
+          },
+          "sample_reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1"
+        },
+        "high_reliability": {
+          "success_rate": 1.0,
+          "providers": {
+            "mock-secondary": 6
+          },
+          "sample_reason": "class=high_reliability; selected=mock-secondary; preference=1/3; candidate_rank=1"
+        },
+        "batch": {
+          "success_rate": 1.0,
+          "providers": {
+            "mock-tertiary": 6
+          },
+          "sample_reason": "class=batch; selected=mock-tertiary; preference=1/3; candidate_rank=1"
+        },
+        "cost_sensitive": {
+          "success_rate": 1.0,
+          "providers": {
+            "mock-tertiary": 6
+          },
+          "sample_reason": "class=cost_sensitive; selected=mock-tertiary; preference=1/3; candidate_rank=1"
+        },
+        "standard": {
+          "success_rate": 1.0,
+          "providers": {
+            "mock-primary": 6
+          },
+          "sample_reason": "class=standard; selected=mock-primary; base-priority=10; candidate_rank=1"
+        }
+      }
+    },
+    {
+      "scenario": "attribution",
+      "requests": 5,
+      "response_attribution_accuracy": 1.0,
+      "filtered_attribution_accuracy": 1.0,
+      "filtered_features": {
+        "checkout": {
+          "feature": "checkout-d49b3ff6",
+          "expected": 2,
+          "usage_requests": 2,
+          "cost_requests": 2,
+          "exact": true
+        },
+        "search": {
+          "feature": "search-d49b3ff6",
+          "expected": 2,
+          "usage_requests": 2,
+          "cost_requests": 2,
+          "exact": true
+        },
+        "support": {
+          "feature": "support-d49b3ff6",
+          "expected": 1,
+          "usage_requests": 1,
+          "cost_requests": 1,
+          "exact": true
+        }
+      }
+    },
+    {
+      "scenario": "cache",
+      "requests": 40,
+      "wall_seconds": 1.004,
+      "throughput_rps": 39.84,
+      "cache_hits": 39,
+      "cache_hit_rate": 0.975,
+      "cache_savings_usd": 0.000275,
+      "billable_cost_usd": 7e-06,
+      "latency_ms": {
+        "count": 40,
+        "min": 17.72,
+        "mean": 25.05,
+        "p50": 20.18,
+        "p90": 21.73,
+        "p95": 23.19,
+        "p99": 199.73,
+        "max": 199.73
+      }
+    },
+    {
+      "scenario": "deferred_queue",
+      "requests": 30,
+      "accepted": 30,
+      "accept_wall_seconds": 0.759,
+      "accept_rps": 39.5,
+      "drain_seconds": 3.03,
+      "succeeded": 30,
+      "dead": 0,
+      "still_pending": 0,
+      "max_pending_or_running": 23,
+      "providers": {
+        "mock-primary": 30
+      },
+      "queue_depth_after": {
+        "succeeded": 139
+      },
+      "worker_running": true
+    },
+    {
+      "scenario": "deferred_queue_recovery",
+      "requests": 12,
+      "accepted": 12,
+      "depth_while_failing": {
+        "succeeded": 139,
+        "pending": 10,
+        "running": 2
+      },
+      "jobs_with_retries_at_sample": 8,
+      "drain_seconds": 1.711,
+      "succeeded": 12,
+      "dead": 0,
+      "still_pending": 0,
+      "max_pending_or_running": 11,
+      "providers": {
+        "mock-primary": 11,
+        "mock-tertiary": 1
+      }
+    },
+    {
+      "scenario": "idempotency",
+      "concurrent_statuses": [
+        200,
+        409
+      ],
+      "concurrent_replayed": [
+        false,
+        false
+      ],
+      "replay_status": 200,
+      "replay_replayed": true,
+      "mismatch_status": 422,
+      "mismatch_error_code": "idempotency_key_reused",
+      "usage_requests": 1
+    },
+    {
+      "scenario": "tenant_rate_limit",
+      "tenant_id": "41096569-9b74-4e75-9994-f7e66d2edfd8",
+      "limit_rpm": 5,
+      "requests": 20,
+      "status_counts": {
+        "200": 5,
+        "429": 15
+      },
+      "allowed": 5,
+      "rejected_429": 15,
+      "retry_after_seconds": [
+        "60"
+      ]
+    },
+    {
+      "scenario": "concurrent_tenant_budget",
+      "tenant_id": "0f2331be-af92-41ac-ad45-4a86517f8e60",
+      "daily_budget_usd": 0.001,
+      "requests": 20,
+      "status_counts": {
+        "200": 3,
+        "402": 17
+      },
+      "allowed": 3,
+      "rejected_402": 17,
+      "billable_cost_usd": 8.3e-05,
+      "day_budget": {
+        "limit_usd": 0.001,
+        "spent_usd": 8.3e-05,
+        "reserved_usd": 0.0,
+        "available_usd": 0.000917,
+        "window_start": "2026-11-30T00:00:00+00:00"
+      },
+      "budget_error_codes": [
+        "budget_exceeded"
+      ]
+    },
+    {
+      "scenario": "multi_tenant_concurrency",
+      "tenants": [
+        {
+          "name": "Demo Workspace",
+          "id": "014c72aa-3664-4f89-95f2-0238ece6c33a",
+          "feature": "mt-a-13cd7bee",
+          "requests": 40,
+          "success_rate": 1.0,
+          "rps": 12.02,
+          "billable_cost_usd": 0.0012
+        },
+        {
+          "name": "bench-mt-413e35da",
+          "id": "4e389658-7e08-4f06-9106-94f2c4bb9a1c",
+          "feature": "mt-b-13cd7bee",
+          "requests": 40,
+          "success_rate": 1.0,
+          "rps": 19.86,
+          "billable_cost_usd": 0.0012
+        }
+      ],
+      "cross_tenant_leak": false
+    },
+    {
+      "scenario": "multi_worker_consistency",
+      "skipped": "set SHG_WORKER_BASE_URLS to two workers"
+    },
+    {
+      "scenario": "concurrency_ramp",
+      "levels": [
+        {
+          "concurrency": 1,
+          "requests": 20,
+          "rps": 5.94,
+          "success_rps": 5.94,
+          "success_rate": 1.0,
+          "p50_ms": 164.05,
+          "p95_ms": 193.01,
+          "p99_ms": 219.42,
+          "max_ms": 219.42
+        },
+        {
+          "concurrency": 4,
+          "requests": 20,
+          "rps": 17.99,
+          "success_rps": 17.99,
+          "success_rate": 1.0,
+          "p50_ms": 203.03,
+          "p95_ms": 266.94,
+          "p99_ms": 306.63,
+          "max_ms": 306.63
+        },
+        {
+          "concurrency": 16,
+          "requests": 64,
+          "rps": 16.52,
+          "success_rps": 16.52,
+          "success_rate": 1.0,
+          "p50_ms": 755.33,
+          "p95_ms": 1502.76,
+          "p99_ms": 1619.73,
+          "max_ms": 1700.42
+        },
+        {
+          "concurrency": 32,
+          "requests": 128,
+          "rps": 15.93,
+          "success_rps": 15.93,
+          "success_rate": 1.0,
+          "p50_ms": 1658.29,
+          "p95_ms": 2906.23,
+          "p99_ms": 3188.77,
+          "max_ms": 3232.57
+        },
+        {
+          "concurrency": 64,
+          "requests": 256,
+          "rps": 17.65,
+          "success_rps": 17.65,
+          "success_rate": 1.0,
+          "p50_ms": 3327.66,
+          "p95_ms": 5096.63,
+          "p99_ms": 5276.54,
+          "max_ms": 5324.09
+        }
+      ]
+    },
+    {
+      "scenario": "sustained",
+      "requests": 5000,
+      "concurrency": 64,
+      "wall_seconds": 270.165,
+      "throughput_rps": 18.51,
+      "successful_requests": 5000,
+      "successful_rps": 18.51,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 5000
+      },
+      "error_classes": {},
+      "providers": {
+        "mock-primary": 5000
+      },
+      "failovers": 0,
+      "attempts": 5000,
+      "billable_cost_usd": 0.1537425,
+      "cache_hits": 0,
+      "latency_ms_all": {
+        "count": 5000,
+        "min": 1406.35,
+        "mean": 3438.44,
+        "p50": 3420.65,
+        "p90": 3764.84,
+        "p95": 3887.52,
+        "p99": 4412.75,
+        "max": 5939.19
+      },
+      "latency_ms_success": {
+        "count": 5000,
+        "min": 1406.35,
+        "mean": 3438.44,
+        "p50": 3420.65,
+        "p90": 3764.84,
+        "p95": 3887.52,
+        "p99": 4412.75,
+        "max": 5939.19
+      },
+      "feature": "sustained-e33d4e4e",
+      "planned_total": 5000,
+      "note": "Single mock deployment; not a universal capacity claim."
+    },
+    {
+      "scenario": "healthy_recovery",
+      "requests": 40,
+      "concurrency": 8,
+      "wall_seconds": 2.582,
+      "throughput_rps": 15.49,
+      "successful_requests": 40,
+      "successful_rps": 15.49,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 40
+      },
+      "error_classes": {},
+      "providers": {
+        "mock-primary": 40
+      },
+      "failovers": 0,
+      "attempts": 40,
+      "billable_cost_usd": 0.00126,
+      "cache_hits": 0,
+      "latency_ms_all": {
+        "count": 40,
+        "min": 299.62,
+        "mean": 477.04,
+        "p50": 442.88,
+        "p90": 607.63,
+        "p95": 612.39,
+        "p99": 649.1,
+        "max": 649.1
+      },
+      "latency_ms_success": {
+        "count": 40,
+        "min": 299.62,
+        "mean": 477.04,
+        "p50": 442.88,
+        "p90": 607.63,
+        "p95": 612.39,
+        "p99": 649.1,
+        "max": 649.1
+      },
+      "feature": "recovery-3454e9bc"
+    }
+  ],
+  "metrics": {
+    "before_bytes": 65631,
+    "after_bytes": 67827,
+    "before_has_requests": true,
+    "after_has_requests": true
+  },
+  "health_after": {
+    "status": "ok",
+    "checks": [
+      {
+        "name": "database",
+        "ok": true,
+        "detail": "SELECT 1 succeeded"
+      },
+      {
+        "name": "redis",
+        "ok": true,
+        "detail": "PING succeeded"
+      },
+      {
+        "name": "queue_worker",
+        "ok": true,
+        "detail": "running"
+      }
+    ],
+    "tenants": 46,
+    "providers": 7,
+    "version": "1.5.0",
+    "generated_at": "2026-11-30T03:27:20.275156+00:00"
+  },
+  "caveats": [
+    "Mock-provider latency is synthetic; live provider behavior and prices differ.",
+    "A single workstation run is not a capacity guarantee or a production SLA.",
+    "Deferred delivery is at-least-once; consumers must deduplicate by job id.",
+    "Budget admission is a gateway guard, not a provider-side financial cap."
+  ]
+}

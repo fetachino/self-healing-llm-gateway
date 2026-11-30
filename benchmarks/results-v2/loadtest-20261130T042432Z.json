@@ -1,0 +1,1074 @@
+{
+  "generated_at": "2026-11-30T04:24:31.842050+00:00",
+  "label": "workstation-v1.5.0-final",
+  "environment": {
+    "base_url": "http://127.0.0.1:8000",
+    "gateway_version": "1.5.0",
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "cpu_count": 24,
+    "git_commit": "2b2df66-dirty",
+    "providers": [
+      {
+        "name": "mock-fast",
+        "kind": "mock",
+        "enabled": null,
+        "priority": 10,
+        "model": "mock-fast-v1"
+      },
+      {
+        "name": "mock-primary",
+        "kind": "mock",
+        "enabled": null,
+        "priority": 10,
+        "model": "mock-primary-v1"
+      },
+      {
+        "name": "mock-secondary",
+        "kind": "mock",
+        "enabled": null,
+        "priority": 20,
+        "model": "mock-secondary-v1"
+      },
+      {
+        "name": "mock-tertiary",
+        "kind": "mock",
+        "enabled": null,
+        "priority": 30,
+        "model": "mock-tertiary-v1"
+      }
+    ],
+    "enabled_live_providers": [],
+    "live_provider_note": "No enabled non-mock provider was observed.",
+    "rate_limit": "demo tenant remains at its configured production-like limit",
+    "storage": "PostgreSQL + Redis",
+    "worker_count": 1,
+    "config": {
+      "app": {
+        "name": "Self-Healing LLM Gateway",
+        "version": "1.5.0",
+        "environment": "development",
+        "default_public_model": "smart-chat",
+        "database": "postgresql",
+        "redis_configured": true
+      },
+      "routing": {
+        "max_attempts_per_request": 4,
+        "retry_base_delay_seconds": 0.15,
+        "retry_max_delay_seconds": 3.0,
+        "request_timeout_seconds": 30.0
+      },
+      "breaker": {
+        "failure_threshold": 3,
+        "window_seconds": 60.0,
+        "cooldown_seconds": 8.0,
+        "max_cooldown_seconds": 300.0,
+        "cooldown_multiplier": 2.0,
+        "half_open_probes": 2
+      },
+      "cache": {
+        "enabled": true,
+        "ttl_seconds": 300,
+        "max_payload_bytes": 65536
+      },
+      "queue": {
+        "enabled": true,
+        "max_depth": 1000,
+        "max_attempts": 5,
+        "poll_interval_seconds": 1.0,
+        "worker_concurrency": 2
+      },
+      "features": {
+        "chaos_enabled": true,
+        "otel_enabled": false,
+        "langfuse_enabled": false,
+        "streaming": true,
+        "deferred_queue": true
+      },
+      "models": [
+        "fast-chat",
+        "smart-chat"
+      ],
+      "providers": [
+        {
+          "id": "d7e6f298-8fd2-4d7e-abed-3b34134c892a",
+          "name": "mock-fast",
+          "kind": "mock",
+          "public_model": "fast-chat",
+          "model": "mock-fast-v1",
+          "litellm_model": null,
+          "api_base": null,
+          "api_key_env": null,
+          "priority": 10,
+          "weight": 1.0,
+          "timeout_seconds": null,
+          "input_price_per_mtok": 0.02,
+          "output_price_per_mtok": 0.08,
+          "context_window": 8192,
+          "supports_streaming": true,
+          "supports_tools": false,
+          "base_latency_ms": 35,
+          "provider_family": "mock",
+          "health_window_seconds": null,
+          "breaker_error_rate_threshold": null,
+          "breaker_p95_latency_ms": null,
+          "breaker_min_observations": null,
+          "breaker_cooldown_seconds": null
+        },
+        {
+          "id": "d0cd5a6d-f5cb-4216-a39d-75ffbf88c1a5",
+          "name": "mock-primary",
+          "kind": "mock",
+          "public_model": "smart-chat",
+          "model": "mock-primary-v1",
+          "litellm_model": null,
+          "api_base": null,
+          "api_key_env": null,
+          "priority": 10,
+          "weight": 1.0,
+          "timeout_seconds": null,
+          "input_price_per_mtok": 0.15,
+          "output_price_per_mtok": 0.6,
+          "context_window": 32768,
+          "supports_streaming": true,
+          "supports_tools": true,
+          "base_latency_ms": 90,
+          "provider_family": "mock",
+          "health_window_seconds": null,
+          "breaker_error_rate_threshold": null,
+          "breaker_p95_latency_ms": null,
+          "breaker_min_observations": null,
+          "breaker_cooldown_seconds": null
+        },
+        {
+          "id": "a0dca18b-8658-4196-92ad-2fca04ba1ca9",
+          "name": "mock-secondary",
+          "kind": "mock",
+          "public_model": "smart-chat",
+          "model": "mock-secondary-v1",
+          "litellm_model": null,
+          "api_base": null,
+          "api_key_env": null,
+          "priority": 20,
+          "weight": 1.0,
+          "timeout_seconds": null,
+          "input_price_per_mtok": 0.1,
+          "output_price_per_mtok": 0.4,
+          "context_window": 32768,
+          "supports_streaming": true,
+          "supports_tools": true,
+          "base_latency_ms": 140,
+          "provider_family": "mock",
+          "health_window_seconds": null,
+          "breaker_error_rate_threshold": null,
+          "breaker_p95_latency_ms": null,
+          "breaker_min_observations": null,
+          "breaker_cooldown_seconds": null
+        },
+        {
+          "id": "147e6540-952a-4898-9de6-fdfa04128983",
+          "name": "mock-tertiary",
+          "kind": "mock",
+          "public_model": "smart-chat",
+          "model": "mock-tertiary-v1",
+          "litellm_model": null,
+          "api_base": null,
+          "api_key_env": null,
+          "priority": 30,
+          "weight": 1.0,
+          "timeout_seconds": null,
+          "input_price_per_mtok": 0.05,
+          "output_price_per_mtok": 0.2,
+          "context_window": 16384,
+          "supports_streaming": true,
+          "supports_tools": false,
+          "base_latency_ms": 210,
+          "provider_family": "mock",
+          "health_window_seconds": null,
+          "breaker_error_rate_threshold": null,
+          "breaker_p95_latency_ms": null,
+          "breaker_min_observations": null,
+          "breaker_cooldown_seconds": null
+        }
+      ]
+    }
+  },
+  "methodology": {
+    "client": "httpx AsyncClient with keep-alive and a 128-connection ceiling",
+    "latency": "client wall time including HTTP, queue, database, and scheduler overhead",
+    "percentiles": "nearest-rank over observed client latencies",
+    "success": "2xx response with a gateway metadata block (or 202 for deferred acceptance)",
+    "mocks": "Deterministic in-process mock providers unless enabled_live_providers is non-empty",
+    "cost": "Gateway estimate from configured list prices; not a provider invoice",
+    "warmup": "Handled per scenario; the sustained scenario warms at its tested concurrency so cold pool setup is not reported as steady state",
+    "scenario_isolation": "Breakers and rolling health windows are cleared before every fault scenario; a scenario does not inherit the previous scenario's failures",
+    "connection_ceiling": "The HTTPX client is capped at 128 connections; this harness measures request concurrency, not raw connection concurrency. See benchmarks/connection_ramp.py for A9."
+  },
+  "resource_samples": {
+    "containers": [],
+    "backend_cpu_percent": {
+      "count": 0,
+      "min": 0.0,
+      "mean": 0.0,
+      "p50": 0.0,
+      "p90": 0.0,
+      "p95": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "raw": []
+  },
+  "scenarios": [
+    {
+      "scenario": "normal",
+      "requests": 180,
+      "concurrency": 16,
+      "wall_seconds": 13.682,
+      "throughput_rps": 13.16,
+      "successful_requests": 180,
+      "successful_rps": 13.16,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 180
+      },
+      "error_classes": {},
+      "providers": {
+        "mock-primary": 180
+      },
+      "failovers": 0,
+      "attempts": 180,
+      "billable_cost_usd": 0.0054,
+      "cache_hits": 0,
+      "latency_ms_all": {
+        "count": 180,
+        "min": 982.95,
+        "mean": 1170.46,
+        "p50": 1115.07,
+        "p90": 1286.33,
+        "p95": 1566.08,
+        "p99": 2139.82,
+        "max": 2301.34
+      },
+      "latency_ms_success": {
+        "count": 180,
+        "min": 982.95,
+        "mean": 1170.46,
+        "p50": 1115.07,
+        "p90": 1286.33,
+        "p95": 1566.08,
+        "p99": 2139.82,
+        "max": 2301.34
+      },
+      "feature": "normal-df6e0807"
+    },
+    {
+      "scenario": "degraded_50pct",
+      "requests": 180,
+      "concurrency": 16,
+      "wall_seconds": 13.259,
+      "throughput_rps": 13.58,
+      "successful_requests": 180,
+      "successful_rps": 13.58,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 180
+      },
+      "error_classes": {},
+      "providers": {
+        "mock-primary": 12,
+        "mock-secondary": 168
+      },
+      "failovers": 15,
+      "attempts": 195,
+      "billable_cost_usd": 0.0039601,
+      "cache_hits": 0,
+      "latency_ms_all": {
+        "count": 180,
+        "min": 512.86,
+        "mean": 1129.67,
+        "p50": 1089.05,
+        "p90": 1400.19,
+        "p95": 1485.1,
+        "p99": 1561.0,
+        "max": 1769.54
+      },
+      "latency_ms_success": {
+        "count": 180,
+        "min": 512.86,
+        "mean": 1129.67,
+        "p50": 1089.05,
+        "p90": 1400.19,
+        "p95": 1485.1,
+        "p99": 1561.0,
+        "max": 1769.54
+      },
+      "feature": "degraded-9e61f4e0"
+    },
+    {
+      "scenario": "complete_primary_failure",
+      "requests": 100,
+      "concurrency": 16,
+      "wall_seconds": 7.86,
+      "throughput_rps": 12.72,
+      "successful_requests": 100,
+      "successful_rps": 12.72,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 100
+      },
+      "error_classes": {},
+      "providers": {
+        "mock-secondary": 100
+      },
+      "failovers": 7,
+      "attempts": 107,
+      "billable_cost_usd": 0.0022526,
+      "cache_hits": 0,
+      "latency_ms_all": {
+        "count": 100,
+        "min": 734.19,
+        "mean": 1176.08,
+        "p50": 1143.83,
+        "p90": 1305.07,
+        "p95": 1424.03,
+        "p99": 1743.25,
+        "max": 1805.77
+      },
+      "latency_ms_success": {
+        "count": 100,
+        "min": 734.19,
+        "mean": 1176.08,
+        "p50": 1143.83,
+        "p90": 1305.07,
+        "p95": 1424.03,
+        "p99": 1743.25,
+        "max": 1805.77
+      },
+      "feature": "failure-57b67dbb"
+    },
+    {
+      "scenario": "upstream_rate_limit_failover",
+      "requests": 60,
+      "concurrency": 8,
+      "wall_seconds": 4.379,
+      "throughput_rps": 13.7,
+      "successful_requests": 60,
+      "successful_rps": 13.7,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 60
+      },
+      "error_classes": {},
+      "providers": {
+        "mock-secondary": 60
+      },
+      "failovers": 7,
+      "attempts": 67,
+      "billable_cost_usd": 0.00138765,
+      "cache_hits": 0,
+      "latency_ms_all": {
+        "count": 60,
+        "min": 381.96,
+        "mean": 551.01,
+        "p50": 533.98,
+        "p90": 624.13,
+        "p95": 709.71,
+        "p99": 794.48,
+        "max": 809.24
+      },
+      "latency_ms_success": {
+        "count": 60,
+        "min": 381.96,
+        "mean": 551.01,
+        "p50": 533.98,
+        "p90": 624.13,
+        "p95": 709.71,
+        "p99": 794.48,
+        "max": 809.24
+      },
+      "feature": "ratelimit-0ab32df8"
+    },
+    {
+      "scenario": "timeout_failover",
+      "requests": 40,
+      "concurrency": 4,
+      "wall_seconds": 3.607,
+      "throughput_rps": 11.09,
+      "successful_requests": 40,
+      "successful_rps": 11.09,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 40
+      },
+      "error_classes": {},
+      "providers": {
+        "mock-secondary": 40
+      },
+      "failovers": 8,
+      "attempts": 48,
+      "billable_cost_usd": 0.000868,
+      "cache_hits": 0,
+      "latency_ms_all": {
+        "count": 40,
+        "min": 228.0,
+        "mean": 350.33,
+        "p50": 269.57,
+        "p90": 642.87,
+        "p95": 709.72,
+        "p99": 829.41,
+        "max": 829.41
+      },
+      "latency_ms_success": {
+        "count": 40,
+        "min": 228.0,
+        "mean": 350.33,
+        "p50": 269.57,
+        "p90": 642.87,
+        "p95": 709.72,
+        "p99": 829.41,
+        "max": 829.41
+      },
+      "feature": "timeout-426b0ba8"
+    },
+    {
+      "scenario": "all_providers_down",
+      "requests": 20,
+      "concurrency": 4,
+      "wall_seconds": 1.968,
+      "throughput_rps": 10.16,
+      "successful_requests": 0,
+      "successful_rps": 0.0,
+      "success_rate": 0.0,
+      "status_counts": {
+        "500": 7,
+        "503": 13
+      },
+      "error_classes": {
+        "upstream_server_error": 7,
+        "all_providers_unavailable": 13
+      },
+      "providers": {},
+      "failovers": 0,
+      "attempts": 0,
+      "billable_cost_usd": 0.0,
+      "cache_hits": 0,
+      "latency_ms_all": {
+        "count": 20,
+        "min": 102.6,
+        "mean": 373.72,
+        "p50": 279.48,
+        "p90": 803.3,
+        "p95": 875.56,
+        "p99": 955.6,
+        "max": 955.6
+      },
+      "latency_ms_success": {
+        "count": 0,
+        "min": 0.0,
+        "mean": 0.0,
+        "p50": 0.0,
+        "p90": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "feature": "down-175ce162"
+    },
+    {
+      "scenario": "streaming_sse",
+      "requests": 40,
+      "concurrency": 8,
+      "wall_seconds": 3.315,
+      "throughput_rps": 12.07,
+      "success_rate": 1.0,
+      "chunks": 1120,
+      "ttft_ms": {
+        "count": 40,
+        "min": 101.73,
+        "mean": 372.3,
+        "p50": 345.38,
+        "p90": 527.55,
+        "p95": 553.82,
+        "p99": 782.88,
+        "max": 782.88
+      },
+      "latency_ms": {
+        "count": 40,
+        "min": 307.03,
+        "mean": 603.58,
+        "p50": 556.81,
+        "p90": 785.28,
+        "p95": 815.25,
+        "p99": 997.22,
+        "max": 997.22
+      },
+      "providers": {
+        "mock-primary": 40
+      },
+      "feature": "stream-5547a84b"
+    },
+    {
+      "scenario": "error_rate_breaker",
+      "requests": 20,
+      "all_client_requests_succeeded": true,
+      "providers": {
+        "mock-secondary": 20
+      },
+      "breaker_opened": true,
+      "breaker": {
+        "provider": "mock-primary",
+        "state": "open",
+        "failures_in_window": 10,
+        "cooldown_ms": 8000,
+        "cooldown_remaining_ms": 5036,
+        "escalations": 1,
+        "probes": 0,
+        "open_reason": "error_rate_threshold",
+        "probe_successes": 0,
+        "required_probes": 2,
+        "last_probe_result": null,
+        "error_rate_threshold": 0.5,
+        "latency_p95_threshold_ms": 0.0,
+        "min_observations": 10,
+        "opened_error_rate": 1.0,
+        "opened_p95_ms": 0.3272,
+        "opened_samples": 10,
+        "healthy": false
+      },
+      "health": {
+        "successes": 0,
+        "failures": 10,
+        "timeouts": 0,
+        "rate_limits": 0,
+        "consecutive_failures": 10,
+        "success_rate": 0.0,
+        "error_rate": 1.0,
+        "ewma_latency_ms": 0.28,
+        "p50_ms": 0.26,
+        "p95_ms": 0.33,
+        "p99_ms": 0.34,
+        "sample_count": 10,
+        "sufficient_samples": true,
+        "min_samples": 10,
+        "window_seconds": 300.0,
+        "max_samples": 512,
+        "error_classes": {
+          "server_error": 10
+        },
+        "last_success_at": null,
+        "last_failure_at": "2026-11-30T04:15:40.039000+00:00",
+        "last_error_class": "server_error",
+        "redis_available": true,
+        "provider": "mock-primary"
+      }
+    },
+    {
+      "scenario": "p95_latency_breaker",
+      "requests": 20,
+      "success_rate": 1.0,
+      "client_latency_ms": {
+        "count": 20,
+        "min": 886.83,
+        "mean": 907.78,
+        "p50": 904.77,
+        "p90": 929.27,
+        "p95": 930.69,
+        "p99": 934.76,
+        "max": 934.76
+      },
+      "breaker_opened": false,
+      "breaker": {
+        "provider": "mock-primary",
+        "state": "closed",
+        "failures_in_window": 0,
+        "cooldown_ms": 0,
+        "cooldown_remaining_ms": 0,
+        "escalations": 0,
+        "probes": 0,
+        "open_reason": null,
+        "probe_successes": 0,
+        "required_probes": 2,
+        "last_probe_result": null,
+        "error_rate_threshold": 0.5,
+        "latency_p95_threshold_ms": 0.0,
+        "min_observations": 10,
+        "opened_error_rate": null,
+        "opened_p95_ms": null,
+        "opened_samples": null,
+        "healthy": true
+      },
+      "health": {
+        "successes": 20,
+        "failures": 0,
+        "timeouts": 0,
+        "rate_limits": 0,
+        "consecutive_failures": 0,
+        "success_rate": 1.0,
+        "error_rate": 0.0,
+        "ewma_latency_ms": 790.53,
+        "p50_ms": 791.17,
+        "p95_ms": 791.82,
+        "p99_ms": 792.12,
+        "sample_count": 20,
+        "sufficient_samples": true,
+        "min_samples": 10,
+        "window_seconds": 300.0,
+        "max_samples": 512,
+        "error_classes": {},
+        "last_success_at": "2026-11-30T04:16:01.459000+00:00",
+        "last_failure_at": null,
+        "last_error_class": null,
+        "redis_available": true,
+        "provider": "mock-primary"
+      }
+    },
+    {
+      "scenario": "half_open_recovery",
+      "opened": true,
+      "cooldown_seconds": 5.53,
+      "probe_one_ok": true,
+      "state_after_probe_one": "half_open",
+      "probe_successes_after_one": 1,
+      "required_probes": 2,
+      "probe_two_ok": true,
+      "state_after_probe_two": "closed",
+      "probe_successes_after_two": 0
+    },
+    {
+      "scenario": "hedged_vs_sequential",
+      "requests_each": 8,
+      "primary_latency_ms": 900,
+      "hedge_delay_ms": 100,
+      "sequential": {
+        "latency_ms": {
+          "count": 8,
+          "min": 1088.26,
+          "mean": 1111.61,
+          "p50": 1105.93,
+          "p90": 1123.61,
+          "p95": 1155.05,
+          "p99": 1155.05,
+          "max": 1155.05
+        },
+        "providers": {
+          "mock-primary": 8
+        },
+        "billable_cost_usd": 0.00021
+      },
+      "hedged": {
+        "latency_ms": {
+          "count": 8,
+          "min": 339.89,
+          "mean": 354.85,
+          "p50": 351.66,
+          "p90": 375.93,
+          "p95": 375.98,
+          "p99": 375.98,
+          "max": 375.98
+        },
+        "providers": {
+          "mock-secondary": 8
+        },
+        "billable_cost_usd": 0.0001468,
+        "responses_with_hedge": 8,
+        "cancelled_losers": 8
+      },
+      "p50_reduction_ms": 754.27,
+      "cost_delta_usd": -6.32e-05,
+      "cost_multiple": 0.699,
+      "cost_note": "Hedging is not guaranteed to cost more or less in every price/cancellation case. Here the cheaper secondary won and the cancelled primary was charged input-only, so the combined cost was below the slow primary's full cost. At equal prices and when both legs produce full output, the billable total approaches two calls."
+    },
+    {
+      "scenario": "request_class_routing",
+      "classes": {
+        "interactive": {
+          "success_rate": 1.0,
+          "providers": {
+            "mock-primary": 6
+          },
+          "sample_reason": "class=interactive; selected=mock-primary; preference=1/3; candidate_rank=1"
+        },
+        "high_reliability": {
+          "success_rate": 1.0,
+          "providers": {
+            "mock-secondary": 6
+          },
+          "sample_reason": "class=high_reliability; selected=mock-secondary; preference=1/3; candidate_rank=1"
+        },
+        "batch": {
+          "success_rate": 1.0,
+          "providers": {
+            "mock-tertiary": 6
+          },
+          "sample_reason": "class=batch; selected=mock-tertiary; preference=1/3; candidate_rank=1"
+        },
+        "cost_sensitive": {
+          "success_rate": 1.0,
+          "providers": {
+            "mock-tertiary": 6
+          },
+          "sample_reason": "class=cost_sensitive; selected=mock-tertiary; preference=1/3; candidate_rank=1"
+        },
+        "standard": {
+          "success_rate": 1.0,
+          "providers": {
+            "mock-primary": 6
+          },
+          "sample_reason": "class=standard; selected=mock-primary; base-priority=10; candidate_rank=1"
+        }
+      }
+    },
+    {
+      "scenario": "attribution",
+      "requests": 5,
+      "response_attribution_accuracy": 1.0,
+      "filtered_attribution_accuracy": 1.0,
+      "filtered_features": {
+        "checkout": {
+          "feature": "checkout-3085c89e",
+          "expected": 2,
+          "usage_requests": 2,
+          "cost_requests": 2,
+          "exact": true
+        },
+        "search": {
+          "feature": "search-3085c89e",
+          "expected": 2,
+          "usage_requests": 2,
+          "cost_requests": 2,
+          "exact": true
+        },
+        "support": {
+          "feature": "support-3085c89e",
+          "expected": 1,
+          "usage_requests": 1,
+          "cost_requests": 1,
+          "exact": true
+        }
+      }
+    },
+    {
+      "scenario": "cache",
+      "requests": 40,
+      "wall_seconds": 0.961,
+      "throughput_rps": 41.63,
+      "cache_hits": 39,
+      "cache_hit_rate": 0.975,
+      "cache_savings_usd": 0.000275,
+      "billable_cost_usd": 7e-06,
+      "latency_ms": {
+        "count": 40,
+        "min": 8.91,
+        "mean": 23.92,
+        "p50": 20.38,
+        "p90": 23.6,
+        "p95": 25.77,
+        "p99": 189.15,
+        "max": 189.15
+      }
+    },
+    {
+      "scenario": "deferred_queue",
+      "requests": 30,
+      "accepted": 30,
+      "accept_wall_seconds": 0.991,
+      "accept_rps": 30.29,
+      "drain_seconds": 3.317,
+      "succeeded": 30,
+      "dead": 0,
+      "still_pending": 0,
+      "max_pending_or_running": 22,
+      "providers": {
+        "mock-primary": 30
+      },
+      "queue_depth_after": {
+        "succeeded": 223
+      },
+      "worker_running": true
+    },
+    {
+      "scenario": "deferred_queue_recovery",
+      "requests": 12,
+      "accepted": 12,
+      "depth_while_failing": {
+        "pending": 10,
+        "running": 2,
+        "succeeded": 223
+      },
+      "jobs_with_retries_at_sample": 7,
+      "drain_seconds": 1.685,
+      "succeeded": 12,
+      "dead": 0,
+      "still_pending": 0,
+      "max_pending_or_running": 11,
+      "providers": {
+        "mock-primary": 12
+      }
+    },
+    {
+      "scenario": "idempotency",
+      "concurrent_statuses": [
+        200,
+        409
+      ],
+      "concurrent_replayed": [
+        false,
+        false
+      ],
+      "replay_status": 200,
+      "replay_replayed": true,
+      "mismatch_status": 422,
+      "mismatch_error_code": "idempotency_key_reused",
+      "usage_requests": 1
+    },
+    {
+      "scenario": "tenant_rate_limit",
+      "tenant_id": "6241f69b-8cc2-4d27-bd5a-31fd1ad9f994",
+      "limit_rpm": 5,
+      "requests": 20,
+      "status_counts": {
+        "200": 5,
+        "429": 15
+      },
+      "allowed": 5,
+      "rejected_429": 15,
+      "retry_after_seconds": [
+        "60"
+      ]
+    },
+    {
+      "scenario": "concurrent_tenant_budget",
+      "tenant_id": "461a1854-0c12-4441-913d-0470e641cdf6",
+      "daily_budget_usd": 0.001,
+      "requests": 20,
+      "status_counts": {
+        "402": 18,
+        "200": 2
+      },
+      "allowed": 2,
+      "rejected_402": 18,
+      "billable_cost_usd": 5.5e-05,
+      "day_budget": {
+        "limit_usd": 0.001,
+        "spent_usd": 5.5e-05,
+        "reserved_usd": 0.0,
+        "available_usd": 0.000945,
+        "window_start": "2026-11-30T00:00:00+00:00"
+      },
+      "budget_error_codes": [
+        "budget_exceeded"
+      ]
+    },
+    {
+      "scenario": "multi_tenant_concurrency",
+      "tenants": [
+        {
+          "name": "Demo Workspace",
+          "id": "014c72aa-3664-4f89-95f2-0238ece6c33a",
+          "feature": "mt-a-a8500ab5",
+          "requests": 40,
+          "success_rate": 1.0,
+          "rps": 10.32,
+          "billable_cost_usd": 0.0012
+        },
+        {
+          "name": "bench-mt-d8a24e57",
+          "id": "4e419f4a-23b3-4d3c-be58-7fe398099f2d",
+          "feature": "mt-b-a8500ab5",
+          "requests": 40,
+          "success_rate": 1.0,
+          "rps": 25.75,
+          "billable_cost_usd": 0.0012
+        }
+      ],
+      "cross_tenant_leak": false
+    },
+    {
+      "scenario": "multi_worker_consistency",
+      "skipped": "set SHG_WORKER_BASE_URLS to two workers"
+    },
+    {
+      "scenario": "concurrency_ramp",
+      "levels": [
+        {
+          "concurrency": 1,
+          "requests": 20,
+          "rps": 4.82,
+          "success_rps": 4.82,
+          "success_rate": 1.0,
+          "p50_ms": 201.77,
+          "p95_ms": 250.57,
+          "p99_ms": 261.09,
+          "max_ms": 261.09
+        },
+        {
+          "concurrency": 4,
+          "requests": 20,
+          "rps": 11.34,
+          "success_rps": 11.34,
+          "success_rate": 1.0,
+          "p50_ms": 309.01,
+          "p95_ms": 430.25,
+          "p99_ms": 497.97,
+          "max_ms": 497.97
+        },
+        {
+          "concurrency": 16,
+          "requests": 64,
+          "rps": 11.91,
+          "success_rps": 11.91,
+          "success_rate": 1.0,
+          "p50_ms": 1181.52,
+          "p95_ms": 1522.96,
+          "p99_ms": 1839.62,
+          "max_ms": 1951.8
+        },
+        {
+          "concurrency": 32,
+          "requests": 128,
+          "rps": 11.58,
+          "success_rps": 11.58,
+          "success_rate": 1.0,
+          "p50_ms": 2469.61,
+          "p95_ms": 3335.4,
+          "p99_ms": 3783.1,
+          "max_ms": 3935.27
+        },
+        {
+          "concurrency": 64,
+          "requests": 256,
+          "rps": 12.36,
+          "success_rps": 12.36,
+          "success_rate": 1.0,
+          "p50_ms": 4682.76,
+          "p95_ms": 6705.91,
+          "p99_ms": 6987.42,
+          "max_ms": 7228.67
+        }
+      ]
+    },
+    {
+      "scenario": "sustained",
+      "requests": 5000,
+      "concurrency": 64,
+      "wall_seconds": 392.776,
+      "throughput_rps": 12.73,
+      "successful_requests": 5000,
+      "successful_rps": 12.73,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 5000
+      },
+      "error_classes": {},
+      "providers": {
+        "mock-primary": 5000
+      },
+      "failovers": 0,
+      "attempts": 5000,
+      "billable_cost_usd": 0.1537425,
+      "cache_hits": 0,
+      "latency_ms_all": {
+        "count": 5000,
+        "min": 1725.46,
+        "mean": 4999.37,
+        "p50": 5005.45,
+        "p90": 5384.08,
+        "p95": 5510.69,
+        "p99": 6016.31,
+        "max": 7467.93
+      },
+      "latency_ms_success": {
+        "count": 5000,
+        "min": 1725.46,
+        "mean": 4999.37,
+        "p50": 5005.45,
+        "p90": 5384.08,
+        "p95": 5510.69,
+        "p99": 6016.31,
+        "max": 7467.93
+      },
+      "feature": "sustained-d165ff74",
+      "planned_total": 5000,
+      "note": "Single mock deployment; not a universal capacity claim."
+    },
+    {
+      "scenario": "healthy_recovery",
+      "requests": 40,
+      "concurrency": 8,
+      "wall_seconds": 3.282,
+      "throughput_rps": 12.19,
+      "successful_requests": 40,
+      "successful_rps": 12.19,
+      "success_rate": 1.0,
+      "status_counts": {
+        "200": 40
+      },
+      "error_classes": {},
+      "providers": {
+        "mock-primary": 40
+      },
+      "failovers": 0,
+      "attempts": 40,
+      "billable_cost_usd": 0.00126,
+      "cache_hits": 0,
+      "latency_ms_all": {
+        "count": 40,
+        "min": 225.35,
+        "mean": 602.11,
+        "p50": 626.5,
+        "p90": 659.22,
+        "p95": 664.36,
+        "p99": 769.86,
+        "max": 769.86
+      },
+      "latency_ms_success": {
+        "count": 40,
+        "min": 225.35,
+        "mean": 602.11,
+        "p50": 626.5,
+        "p90": 659.22,
+        "p95": 664.36,
+        "p99": 769.86,
+        "max": 769.86
+      },
+      "feature": "recovery-098e9c18"
+    }
+  ],
+  "metrics": {
+    "before_bytes": 0,
+    "after_bytes": 0,
+    "before_has_requests": false,
+    "after_has_requests": false
+  },
+  "health_after": {
+    "status": "ok",
+    "checks": [
+      {
+        "name": "database",
+        "ok": true,
+        "detail": "SELECT 1 succeeded"
+      },
+      {
+        "name": "redis",
+        "ok": true,
+        "detail": "PING succeeded"
+      },
+      {
+        "name": "queue_worker",
+        "ok": true,
+        "detail": "running"
+      }
+    ],
+    "tenants": 55,
+    "providers": 7,
+    "version": "1.5.0",
+    "generated_at": "2026-11-30T04:24:31.837019+00:00"
+  },
+  "caveats": [
+    "Mock-provider latency is synthetic; live provider behavior and prices differ.",
+    "A single workstation run is not a capacity guarantee or a production SLA.",
+    "Deferred delivery is at-least-once; consumers must deduplicate by job id.",
+    "Budget admission is a gateway guard, not a provider-side financial cap."
+  ]
+}
