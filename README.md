@@ -67,14 +67,14 @@ It is built as a real service rather than a routing demo: PostgreSQL stores tena
 
 **What is verified in this repository**
 
-- **243 backend tests pass** on SQLite with Redis DB 15; the same suite passes against PostgreSQL 16.
+- **247 backend tests pass** on SQLite with Redis DB 15; the same suite passes against PostgreSQL 16.
 - Ruff lint and formatting pass; MyPy reports no issues across the backend source scope.
 - 4 frontend unit tests pass; the React dashboard builds for production. The committed 6-test Playwright dashboard suite passes against a running stack. `npm audit` reports 0 vulnerabilities.
 - The **production profile** is built and started from a fresh Compose project and empty volumes in the v1.5 verification: migrations ran to head, the API became ready only after an enabled provider was registered, the nginx API path and request ledger worked, and services ran with `no-new-privileges` and memory/CPU limits. The backend and unprivileged frontend run non-root. See [Production deployment and verification](docs/production-deployment.md).
 - All 14 Grafana panels are queried through Grafana's API; the two cost/hour panels read PostgreSQL attribution rows.
 - The **24-entry v1.5 benchmark** in section 20 was run with one worker, PostgreSQL, Redis and the mock fleet; 23 entries executed and `multi_worker_consistency` was skipped for the single-worker run. It is a separate run from the retained v1.4.0 table. Raw JSON and methodology are committed under [`benchmarks/RESULTS-v1.5.md`](benchmarks/RESULTS-v1.5.md).
-- The connection ramp opened and completed **5,000 simultaneous TCP connections** with 5,000 HTTP 200 responses and peak active 5,001; see [connection ramp](docs/connection-ramp-v1.5.md). This is a capacity result, not a low-latency claim.
-- Tenant administration, hashed API-key issuance/revocation, six Prometheus alert rules, executable PostgreSQL/Redis restore drills and restart drills are included. See [API](docs/api.md), [production deployment](docs/production-deployment.md) and [v1.5.0 traceability](docs/v1.5.0-requirements-traceability.md).
+- The connection ramp opened and completed **5,000 simultaneous TCP connections** with 5,000 HTTP 200 responses and peak active 5,001; see [connection ramp](docs/connection-ramp-v1.5.md). This is a connection-attainment result, not request throughput or a low-latency claim. The separate [service-capacity benchmark](docs/service-capacity-v1.5.md) measured complete requests at staged concurrency and saturated at about 41 rps on one CPU.
+- Tenant administration, hashed API-key issuance/revocation, six Prometheus alert rules, executable PostgreSQL/Redis restore drills and restart drills are included. See [API](docs/api.md), [production deployment](docs/production-deployment.md) and [v1.5.1 traceability](docs/v1.5.0-requirements-traceability.md).
 - Three real LiteLLM provider configurations (OpenAI, Anthropic, Gemini) are seeded disabled, with independent credential variables and structural validation. **Live commercial-provider verification was BLOCKED/NOT RUN** because no provider credentials were present; no live model response is claimed.
 
 ## 2. The problem
@@ -635,8 +635,8 @@ docker compose build
 
 Current verification results:
 
-- `243 passed in 144.77s` on SQLite with Redis DB 15 for shared gateway state.
-- `243 passed in 224.54s` against PostgreSQL 16 with the same suite and a dedicated test database.
+- `247 passed in 106.64s` on SQLite with Redis DB 15 for shared gateway state.
+- `247 passed in 191.60s` against PostgreSQL 16 with the same suite and a dedicated test database.
 - `ruff check app tests`: all checks passed; `ruff format --check app tests` passes.
 - `mypy app`: success, no issues in the CI scope.
 - 4 frontend unit tests pass (`vitest run`); the committed 6-test Playwright suite passes. The production build succeeds. `npm audit` reports 0 vulnerabilities.
@@ -703,6 +703,39 @@ PostgreSQL commit p50 **31.91 ms** wall / 2.56 ms CPU. The sub-10 ms target is
 
 Raw 24-entry output: [`loadtest-20261130T033606Z.json`](benchmarks/results-v2/loadtest-20261130T033606Z.json);
 full method and per-scenario caveats: [`benchmarks/RESULTS-v1.5.md`](benchmarks/RESULTS-v1.5.md).
+
+### v1.5.1 reliability measurements
+
+- **A10 overhead investigation:** the v1.5.1 baseline was p50 54.49/54.48 ms and
+  p95 71.54/68.25 ms, only a few milliseconds below the v1.5.0 canonical 58.99/77.58
+  ms under different host contention; the final post-revert runs were p50
+  51.88-55.21 ms. A UUID/index experiment produced one 35.61 ms run but did not
+  reproduce over six runs and was reverted; disabling the queue did not help. The
+  direct PostgreSQL commit floor was 1.687 ms p50, while the gateway's durable
+  commit remained ~20-40 ms. The sub-10 ms target is still **unmet**. See
+  [`docs/performance-overhead-v1.5.md`](docs/performance-overhead-v1.5.md).
+- **A9 service capacity:** closed-loop staged runs at concurrency 1/4/16/32/64
+  completed 100% of requests; throughput plateaued at ~41 rps at concurrency 16
+  on one CPU, then p95 rose to ~2.4-2.6 s at 32/64. A 50% primary-server-error
+  level also completed 100%, with 306-312 responses served by the secondary and
+  no 5xx or timeouts. This is local mock-provider saturation, not production
+  capacity; SQLAlchemy pool waits are not directly instrumented. See
+  [`docs/service-capacity-v1.5.md`](docs/service-capacity-v1.5.md).
+- **A14 alerting:** the real `SHGProviderCircuitOpen` warning was driven through
+  Prometheus pending/firing, Alertmanager delivery, recovery and resolution;
+  pending-to-firing was 59.97 s, confirming `for: 1m`. This covers one real
+  warning rule; the direct API drill still covers all six routes, silences and
+  receiver-down. Grouping and repeat behaviour are configured but were not
+  behaviourally exercised. See [`docs/alerting.md`](docs/alerting.md).
+- **A13 HA:** the HA/TLS/restore evidence remains a **single-host simulation**.
+  No automatic PostgreSQL promotion, Redis Sentinel/failover, fencing, internal
+  mTLS or multi-host proof was added. See
+  [`docs/ha-tls-recovery.md`](docs/ha-tls-recovery.md).
+- **A12 live providers:** still **BLOCKED BY EXTERNAL PREREQUISITE**; no funded
+  OpenAI/Anthropic/Gemini credential is present. Mocked adapter tests cover auth,
+  timeout, rate limit, server error, malformed output and usage provenance, but
+  they are not a live pass. See
+  [`docs/live-provider-smoke.md`](docs/live-provider-smoke.md).
 
 ### v1.4.0 measurements (historical)
 
@@ -772,4 +805,4 @@ Raw 24-entry output: [`loadtest-20261129T233820Z.json`](benchmarks/results-v2/lo
 
 Apache License 2.0. See [LICENSE](LICENSE).
 
-Additional documentation: [production deployment](docs/production-deployment.md), [architecture](docs/architecture.md), [API reference](docs/api.md), [request classes and hedging](docs/request-classes-and-hedging.md), [deferred queue](docs/deferred-queue.md), [Grafana](docs/grafana.md), [testing](docs/testing.md), [limitations](docs/limitations.md), [live provider smoke](docs/live-provider-smoke.md), [connection ramp](docs/connection-ramp-v1.5.md), [gateway overhead](docs/performance-overhead-v1.5.md), [HA/TLS/recovery](docs/ha-tls-recovery.md), [alerting](docs/alerting.md), [v1.3.0 requirements audit](docs/v1.3.0-requirements-audit.md), [v1.5.0 traceability](docs/v1.5.0-requirements-traceability.md), [historical v1.4.0 traceability](docs/v1.4.0-requirements-traceability.md), [security policy](SECURITY.md), [contributing](CONTRIBUTING.md), and [changelog](CHANGELOG.md).
+Additional documentation: [production deployment](docs/production-deployment.md), [architecture](docs/architecture.md), [API reference](docs/api.md), [request classes and hedging](docs/request-classes-and-hedging.md), [deferred queue](docs/deferred-queue.md), [Grafana](docs/grafana.md), [testing](docs/testing.md), [limitations](docs/limitations.md), [live provider smoke](docs/live-provider-smoke.md), [connection ramp](docs/connection-ramp-v1.5.md), [gateway overhead](docs/performance-overhead-v1.5.md), [HA/TLS/recovery](docs/ha-tls-recovery.md), [alerting](docs/alerting.md), [v1.3.0 requirements audit](docs/v1.3.0-requirements-audit.md), [v1.5.1 traceability](docs/v1.5.0-requirements-traceability.md), [v1.5.1 evidence provenance](docs/evidence/v1.5.1-provenance.md), [historical v1.4.0 traceability](docs/v1.4.0-requirements-traceability.md), [security policy](SECURITY.md), [contributing](CONTRIBUTING.md), and [changelog](CHANGELOG.md).

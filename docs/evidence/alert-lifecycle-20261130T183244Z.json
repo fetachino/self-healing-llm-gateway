@@ -1,0 +1,12 @@
+{
+  "direct_alertmanager_api_post": false,
+  "error": "RuntimeError: failure probe unexpectedly returned 200",
+  "finished_at": "2026-11-30T18:32:46.971853+00:00",
+  "for_seconds": 60.0,
+  "method": "real gateway condition -> Prometheus rule evaluation -> Alertmanager webhook -> receiver -> recovery",
+  "passed": false,
+  "provider": "mock-primary",
+  "rule": "SHGProviderCircuitOpen",
+  "scenario": "prometheus_rule_lifecycle",
+  "started_at": "2026-11-30T18:32:44.520795+00:00"
+}

@@ -118,6 +118,31 @@ Do not use these numbers as a production sizing guarantee. Use them to identify
 the bottleneck (authoritative ledger persistence), then benchmark on the target
 host with the target PostgreSQL durability settings.
 
+## v1.5.1 follow-up measurements
+
+Two focused harnesses were added after the v1.5.0 report. They do not replace
+the 24-entry suite or its raw runs.
+
+- **Service capacity** (`benchmarks/service_capacity.py`): closed-loop levels at
+  concurrency 1, 4, 16, 32 and 64 for 10 s each. Both runs completed 100% of
+  requests, with zero timeouts and zero transport failures. Throughput rose from
+  ~6.9 rps at c1 to ~41 rps at c16, then fell to ~27-36 rps at c32/c64 as the
+  backend reached ~95% CPU and p95 rose to ~2.4-2.6 s. A 50% primary-server-error
+  level completed 100% via 306-312 secondary responses. Evidence:
+  `docs/evidence/service-capacity-20261130T184740Z.json` and
+  `...184941Z.json`; method and limits in `docs/service-capacity-v1.5.md`.
+- **Overhead investigation**: p50 was 54.49/54.48 ms in the baseline and
+  51.88-55.21 ms after a schema experiment was reverted; the sub-10 ms target is
+  still unmet. Direct PostgreSQL COMMIT floor was 1.687 ms p50, while the
+  gateway's durable commit remained ~20-40 ms. WAL attribution measured 21,055
+  bytes/request, 2.83 full-page images/request and approximately one sync per
+  request. Evidence and the full run table are in
+  `docs/performance-overhead-v1.5.md`.
+
+The ~41 rps staged result and the 13-16 rps 24-entry result are not directly
+comparable: they use different loop structures, warmup and host windows. Both
+are single-host mock-provider observations, and neither is a production SLO.
+
 ## Reproduce
 
 From the repository root, with the Compose stack running and the demo keys

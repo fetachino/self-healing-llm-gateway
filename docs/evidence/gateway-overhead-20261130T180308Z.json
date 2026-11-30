@@ -1,0 +1,564 @@
+{
+  "generated_at": "2026-11-30T18:03:07.785615+00:00",
+  "gateway_version": "1.5.0",
+  "base_url": "http://127.0.0.1:8000",
+  "method": "sequential requests; client wall time minus winning provider-attempt latency",
+  "tenant_scope": "unbudgeted",
+  "tenant_name": "bench-overhead-0de8d898",
+  "summary": {
+    "phase_wall_ms": {},
+    "phase_cpu_ms": {},
+    "requests": 60,
+    "min_ms": 25.74,
+    "mean_ms": 51.77,
+    "p50_ms": 54.62,
+    "p90_ms": 73.75,
+    "p95_ms": 75.69,
+    "p99_ms": 87.56,
+    "max_ms": 92.19
+  },
+  "under_10ms_p95": false,
+  "caveat": "Includes loopback HTTP, gateway admission/accounting/persistence and JSON serialization; not a CPU profile.",
+  "rows": [
+    {
+      "index": 0,
+      "wall_ms": 177.41,
+      "upstream_ms": 89.85,
+      "overhead_ms": 87.56,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 1,
+      "wall_ms": 156.43,
+      "upstream_ms": 92.11,
+      "overhead_ms": 64.32,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 2,
+      "wall_ms": 141.8,
+      "upstream_ms": 90.67,
+      "overhead_ms": 51.13,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 3,
+      "wall_ms": 182.96,
+      "upstream_ms": 90.77,
+      "overhead_ms": 92.19,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 4,
+      "wall_ms": 170.49,
+      "upstream_ms": 90.79,
+      "overhead_ms": 79.7,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 5,
+      "wall_ms": 144.2,
+      "upstream_ms": 90.67,
+      "overhead_ms": 53.53,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 6,
+      "wall_ms": 120.17,
+      "upstream_ms": 90.9,
+      "overhead_ms": 29.27,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 7,
+      "wall_ms": 120.35,
+      "upstream_ms": 90.1,
+      "overhead_ms": 30.25,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 8,
+      "wall_ms": 121.26,
+      "upstream_ms": 90.72,
+      "overhead_ms": 30.54,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 9,
+      "wall_ms": 122.49,
+      "upstream_ms": 90.65,
+      "overhead_ms": 31.84,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 10,
+      "wall_ms": 121.58,
+      "upstream_ms": 90.54,
+      "overhead_ms": 31.04,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 11,
+      "wall_ms": 122.78,
+      "upstream_ms": 90.93,
+      "overhead_ms": 31.85,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 12,
+      "wall_ms": 158.51,
+      "upstream_ms": 89.69,
+      "overhead_ms": 68.82,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 13,
+      "wall_ms": 146.52,
+      "upstream_ms": 89.92,
+      "overhead_ms": 56.6,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 14,
+      "wall_ms": 122.15,
+      "upstream_ms": 90.58,
+      "overhead_ms": 31.57,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 15,
+      "wall_ms": 126.62,
+      "upstream_ms": 90.62,
+      "overhead_ms": 36.0,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 16,
+      "wall_ms": 156.56,
+      "upstream_ms": 89.71,
+      "overhead_ms": 66.85,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 17,
+      "wall_ms": 151.94,
+      "upstream_ms": 90.66,
+      "overhead_ms": 61.28,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 18,
+      "wall_ms": 141.31,
+      "upstream_ms": 90.41,
+      "overhead_ms": 50.9,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 19,
+      "wall_ms": 120.45,
+      "upstream_ms": 90.63,
+      "overhead_ms": 29.82,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 20,
+      "wall_ms": 118.6,
+      "upstream_ms": 90.15,
+      "overhead_ms": 28.45,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 21,
+      "wall_ms": 118.98,
+      "upstream_ms": 89.79,
+      "overhead_ms": 29.19,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 22,
+      "wall_ms": 144.32,
+      "upstream_ms": 89.65,
+      "overhead_ms": 54.67,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 23,
+      "wall_ms": 138.84,
+      "upstream_ms": 90.55,
+      "overhead_ms": 48.29,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 24,
+      "wall_ms": 122.33,
+      "upstream_ms": 90.59,
+      "overhead_ms": 31.74,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 25,
+      "wall_ms": 152.06,
+      "upstream_ms": 90.6,
+      "overhead_ms": 61.46,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 26,
+      "wall_ms": 148.63,
+      "upstream_ms": 89.59,
+      "overhead_ms": 59.04,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 27,
+      "wall_ms": 132.7,
+      "upstream_ms": 90.04,
+      "overhead_ms": 42.66,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 28,
+      "wall_ms": 124.7,
+      "upstream_ms": 90.35,
+      "overhead_ms": 34.35,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 29,
+      "wall_ms": 116.32,
+      "upstream_ms": 90.58,
+      "overhead_ms": 25.74,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 30,
+      "wall_ms": 165.37,
+      "upstream_ms": 90.64,
+      "overhead_ms": 74.73,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 31,
+      "wall_ms": 133.78,
+      "upstream_ms": 90.32,
+      "overhead_ms": 43.46,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 32,
+      "wall_ms": 139.48,
+      "upstream_ms": 90.77,
+      "overhead_ms": 48.71,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 33,
+      "wall_ms": 160.19,
+      "upstream_ms": 90.43,
+      "overhead_ms": 69.76,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 34,
+      "wall_ms": 124.66,
+      "upstream_ms": 89.51,
+      "overhead_ms": 35.15,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 35,
+      "wall_ms": 117.96,
+      "upstream_ms": 90.5,
+      "overhead_ms": 27.46,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 36,
+      "wall_ms": 164.33,
+      "upstream_ms": 90.89,
+      "overhead_ms": 73.44,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 37,
+      "wall_ms": 156.49,
+      "upstream_ms": 89.75,
+      "overhead_ms": 66.74,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 38,
+      "wall_ms": 125.34,
+      "upstream_ms": 90.68,
+      "overhead_ms": 34.66,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 39,
+      "wall_ms": 152.61,
+      "upstream_ms": 90.72,
+      "overhead_ms": 61.89,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 40,
+      "wall_ms": 150.94,
+      "upstream_ms": 90.86,
+      "overhead_ms": 60.08,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 41,
+      "wall_ms": 120.48,
+      "upstream_ms": 90.74,
+      "overhead_ms": 29.74,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 42,
+      "wall_ms": 152.2,
+      "upstream_ms": 89.75,
+      "overhead_ms": 62.45,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 43,
+      "wall_ms": 159.85,
+      "upstream_ms": 90.42,
+      "overhead_ms": 69.43,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 44,
+      "wall_ms": 147.81,
+      "upstream_ms": 90.31,
+      "overhead_ms": 57.5,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 45,
+      "wall_ms": 152.72,
+      "upstream_ms": 89.58,
+      "overhead_ms": 63.14,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 46,
+      "wall_ms": 140.1,
+      "upstream_ms": 90.48,
+      "overhead_ms": 49.62,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 47,
+      "wall_ms": 118.7,
+      "upstream_ms": 89.92,
+      "overhead_ms": 28.78,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 48,
+      "wall_ms": 153.57,
+      "upstream_ms": 89.88,
+      "overhead_ms": 63.69,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 49,
+      "wall_ms": 165.03,
+      "upstream_ms": 89.82,
+      "overhead_ms": 75.21,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 50,
+      "wall_ms": 152.35,
+      "upstream_ms": 90.56,
+      "overhead_ms": 61.79,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 51,
+      "wall_ms": 119.94,
+      "upstream_ms": 90.4,
+      "overhead_ms": 29.54,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 52,
+      "wall_ms": 144.2,
+      "upstream_ms": 89.73,
+      "overhead_ms": 54.47,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 53,
+      "wall_ms": 159.85,
+      "upstream_ms": 90.12,
+      "overhead_ms": 69.73,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 54,
+      "wall_ms": 164.31,
+      "upstream_ms": 90.56,
+      "overhead_ms": 73.75,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 55,
+      "wall_ms": 146.55,
+      "upstream_ms": 90.61,
+      "overhead_ms": 55.94,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 56,
+      "wall_ms": 163.74,
+      "upstream_ms": 90.43,
+      "overhead_ms": 73.31,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 57,
+      "wall_ms": 144.51,
+      "upstream_ms": 89.89,
+      "overhead_ms": 54.62,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 58,
+      "wall_ms": 166.27,
+      "upstream_ms": 90.58,
+      "overhead_ms": 75.69,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    },
+    {
+      "index": 59,
+      "wall_ms": 121.63,
+      "upstream_ms": 90.8,
+      "overhead_ms": 30.83,
+      "provider": "mock-primary",
+      "phases_ms": {},
+      "phases_cpu_ms": {}
+    }
+  ]
+}

@@ -35,6 +35,14 @@ class LiveCase:
     key_env: str
 
 
+# One request only, with a fixed prompt. These deliberately conservative prices
+# are an upper bound for the three supported small models, so the preflight
+# estimate cannot silently understate spend if a list price rises.
+MAX_PROMPT_TOKENS = 512
+CONSERVATIVE_INPUT_USD_PER_MTOK = 10.0
+CONSERVATIVE_OUTPUT_USD_PER_MTOK = 30.0
+MAX_LIVE_BUDGET_USD = 0.10
+
 CASES = {
     "openai": LiveCase("openai", "litellm-openai", "openai/gpt-4o-mini", "OPENAI_API_KEY"),
     "anthropic": LiveCase(
@@ -69,6 +77,31 @@ def _error_text(response: httpx.Response) -> str:
 def _check(condition: bool, message: str) -> None:
     if not condition:
         raise SmokeFailure(message)
+
+
+def preflight_budget(budget: float, max_tokens: int) -> float:
+    """Reject a live run whose worst-case estimate exceeds the stated budget.
+
+    The smoke sends exactly one request with a short fixed prompt, so this bound
+    is conservative rather than a forecast. It is checked before any network
+    call, unlike the observed-cost assertion after the call.
+    """
+    if budget <= 0:
+        raise SmokeFailure("SHG_LIVE_COST_BUDGET_USD must be positive")
+    if budget > MAX_LIVE_BUDGET_USD:
+        raise SmokeFailure(
+            f"SHG_LIVE_COST_BUDGET_USD must not exceed ${MAX_LIVE_BUDGET_USD:.2f} for one smoke request"
+        )
+    worst_case = (
+        MAX_PROMPT_TOKENS * CONSERVATIVE_INPUT_USD_PER_MTOK
+        + max_tokens * CONSERVATIVE_OUTPUT_USD_PER_MTOK
+    ) / 1_000_000
+    if worst_case > budget:
+        raise SmokeFailure(
+            f"worst-case estimate ${worst_case:.6f} exceeds budget ${budget:.6f}; "
+            "raise the budget or lower SHG_LIVE_MAX_TOKENS"
+        )
+    return worst_case
 
 
 def _select_case() -> LiveCase | None:
@@ -332,10 +365,16 @@ def main() -> int:
         return 0
     base_url = os.environ.get("SHG_GATEWAY_URL", "http://localhost:8000").rstrip("/")
     budget = float(os.environ.get("SHG_LIVE_COST_BUDGET_USD", "0.05"))
-    if budget <= 0:
-        print("skipped: SHG_LIVE_COST_BUDGET_USD must be positive")
-        return 0
     max_tokens = max(1, min(int(os.environ.get("SHG_LIVE_MAX_TOKENS", "16")), 64))
+    try:
+        worst_case = preflight_budget(budget, max_tokens)
+    except SmokeFailure as exc:
+        print(f"skipped: {exc}")
+        return 0
+    print(
+        f"preflight: one request, max_tokens={max_tokens}, observed-cost cap=${budget:.2f}, "
+        f"conservative worst-case=${worst_case:.6f}"
+    )
     stream = os.environ.get("SHG_LIVE_STREAM") == "1"
     admin = {"X-Admin-Key": admin_key}
     class_name = ""

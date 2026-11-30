@@ -6,12 +6,13 @@ import json
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from app.errors import ErrorClass, GatewayError
 from app.providers.base import Deployment, ProviderRequest
-from app.providers.litellm_provider import LiteLLMProvider
+from app.providers.litellm_provider import LiteLLMProvider, _to_result, _usage_from
 
 
 class _Upstream:
@@ -222,3 +223,55 @@ async def test_litellm_missing_credentials_fail_before_network(upstream, monkeyp
     assert caught.value.error_class is ErrorClass.AUTH
     assert caught.value.status_code == 503
     assert upstream.requests == []
+
+
+def test_usage_extracts_openai_cached_tokens_and_reported_cost() -> None:
+    usage = SimpleNamespace(
+        prompt_tokens=100,
+        completion_tokens=20,
+        total_tokens=120,
+        prompt_tokens_details={"cached_tokens": 32},
+        cost=0.0042,
+    )
+    parsed = _usage_from(usage)
+    assert parsed.input_tokens == 100
+    assert parsed.output_tokens == 20
+    assert parsed.total_tokens == 120
+    assert parsed.cached_input_tokens == 32
+    assert parsed.provider_cost_usd == pytest.approx(0.0042)
+    assert parsed.estimated is False
+
+
+def test_usage_falls_back_to_anthropic_cache_read_counter() -> None:
+    usage = SimpleNamespace(
+        prompt_tokens=80,
+        completion_tokens=10,
+        total_tokens=90,
+        cache_read_input_tokens=17,
+    )
+    parsed = _usage_from(usage)
+    assert parsed.cached_input_tokens == 17
+    assert parsed.provider_cost_usd is None
+
+
+def test_to_result_prefers_litellm_hidden_response_cost() -> None:
+    response = SimpleNamespace(
+        id="chatcmpl-cost",
+        model="claude-3-5-haiku-latest",
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(content="OK", tool_calls=None),
+                finish_reason="stop",
+            )
+        ],
+        usage=SimpleNamespace(prompt_tokens=12, completion_tokens=2, total_tokens=14),
+        _hidden_params={"response_cost": 0.00031},
+    )
+    result = _to_result(
+        _deployment(SimpleNamespace(base_url="http://127.0.0.1:1/v1")),  # type: ignore[arg-type]
+        _request(),
+        response,
+    )
+    assert result.usage.provider_cost_usd == pytest.approx(0.00031)
+    assert result.usage.estimated is False
+    assert result.model == "claude-3-5-haiku-latest"

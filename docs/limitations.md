@@ -48,20 +48,41 @@ connections. A separate raw-socket ramp did open 5,000 simultaneous connections
 and completed 5,000/5,000 HTTP 200 with peak active 5,001, but TTFB p50 was
 64.90 s and the run used a raised limit (6,000), a 60/20 pool and the latency
 breaker disabled. It is a capacity/acceptance result, not a low-latency claim.
-The idle gateway-overhead probe measured p50 58.99 ms and p95 77.58 ms (client
-wall minus winning provider-attempt latency); the sub-10 ms target was not met
-and PostgreSQL commit dominates. Two same-host workers showed shared state
-(80/80 requests, health sample delta 0), but that is not a multi-host or HA
-result. See `benchmarks/RESULTS-v1.5.md` and `docs/connection-ramp-v1.5.md`.
+The idle gateway-overhead probe measured p50 58.99 ms and p95 77.58 ms in the
+v1.5 canonical run (client wall minus winning provider-attempt latency); the
+v1.5.1 baseline was 54.49/54.48 ms p50 and the final post-experiment range was
+51.88-55.21 ms p50. The sub-10 ms target was not met and PostgreSQL durable
+commit dominates. The direct commit floor was 1.687 ms p50; the committed
+request path adds multiple writes and WAL syncs (measured 21,055 WAL
+bytes/request and ~1 sync/request), so sub-10 ms is not reachable without a
+durability/product tradeoff. The schema/index experiment that briefly looked
+faster did not reproduce across six runs and was reverted. Two same-host workers
+showed shared state (80/80 requests, health sample delta 0), but that is not a
+multi-host or HA result. See `benchmarks/RESULTS-v1.5.md`,
+`docs/connection-ramp-v1.5.md` and `docs/performance-overhead-v1.5.md`.
+
+The separate staged service-capacity runs completed every request (100%) at
+concurrency 1, 4, 16, 32 and 64 and under 50% primary-server-error degradation.
+Throughput plateaued at about 41 rps at concurrency 16 on one CPU; at 32 and 64
+the backend was ~95% CPU and p95 rose to roughly 2.4-2.6 s. That is a local
+saturation curve, not production capacity. PostgreSQL connections rose to 25-31
+and no lock waits were observed, but SQLAlchemy pool checkout wait is not
+directly instrumented, so pool saturation is not claimed. See
+`docs/service-capacity-v1.5.md`.
 
 ## Alert rules versus notification delivery
 
 Prometheus evaluates six alert rules and `promtool` validates the file. The
-repository now provisions an Alertmanager and a local webhook receiver, and the
-delivery drill proved all six alerts, critical/default routing, resolution,
-silence suppression and receiver-down failure counting. The drill posts directly
-to the Alertmanager v2 API, so Prometheus `for:` durations and live paging/email
-integration were not exercised. A production pager remains an operator
+repository provisions an Alertmanager and a local webhook receiver. Two
+different drills are retained: the direct Alertmanager v2 API drill proved all
+six alerts, critical/default routing, resolution, silence suppression and
+receiver-down failure counting, but bypassed Prometheus rule evaluation; the
+real lifecycle drill drove the production `SHGProviderCircuitOpen` warning
+through condition, pending, firing, Alertmanager delivery, recovery and a
+resolved notification. It waited 59.97 s from pending to firing, confirming the
+`for: 1m`, and delivered 0.03 s after firing. It covers one warning rule, not
+all six. Live paging/email integration and the other five rules' live
+conditions were not exercised; a production pager remains an operator
 integration.
 
 ## Deferred delivery is at-least-once
@@ -122,6 +143,16 @@ available control plane. Production deployments must supply TLS termination,
 managed PostgreSQL/Redis, external secret management, backups/restore drills,
 network policy, alert routing and independent monitoring. A fresh production
 database is intentionally not ready until a provider is registered.
+
+The HA reference stack is a **single-host multi-container simulation**, not
+multi-host HA. HAProxy health removal, TLS termination, PostgreSQL logical
+restore and Redis RDB restore are tested. There is no automatic PostgreSQL
+promotion, PITR, Redis Sentinel/failover, fencing/split-brain prevention,
+cross-host queue duplicate proof, secret-manager integration or internal mTLS
+between gateway and PostgreSQL/Redis. Historical queue recovery tests cover
+process restart and fenced leases, not a split-brain primary. Do not describe
+the local stack as highly available. See `docs/ha-tls-recovery.md` for the
+explicit A13 disposition.
 
 ## Backup and interruption drills are same-host
 
