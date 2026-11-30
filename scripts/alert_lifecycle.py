@@ -322,7 +322,10 @@ def main() -> int:
             for alert in fired
         ]
         # Clear the condition and require both the rule and the notification to
-        # recover.
+        # recover. Time resolution from the clear, not from the later inactive
+        # observation, otherwise clear_to_resolved_s silently measures
+        # inactive_to_resolved_s.
+        clear_started = time.perf_counter()
         _request("DELETE", f"{GATEWAY}/internal/chaos/{args.provider}", headers=chaos)
         _request(
             "POST", f"{GATEWAY}/api/admin/breakers/{args.provider}/reset", {}, admin
@@ -345,7 +348,8 @@ def main() -> int:
         if not ok:
             raise RuntimeError("receiver never got the resolved notification")
         timeline["resolved_delivered_at"] = _iso()
-        delays["clear_to_resolved_s"] = round(resolved_elapsed, 2)
+        delays["inactive_to_resolved_s"] = round(resolved_elapsed, 2)
+        delays["clear_to_resolved_s"] = round(time.perf_counter() - clear_started, 2)
         resolved = [
             alert
             for alert in _receiver_alerts()

@@ -1,0 +1,87 @@
+{
+  "breaker_states": [
+    "closed",
+    "closed",
+    "closed",
+    "closed",
+    "closed",
+    "closed",
+    "closed",
+    "closed",
+    "closed",
+    "open"
+  ],
+  "delays": {
+    "clear_to_inactive_s": 60.12,
+    "clear_to_resolved_s": 60.22,
+    "condition_to_pending_s": 46.81,
+    "failures_to_condition_s": 8.16,
+    "firing_to_delivery_s": 0.02,
+    "inactive_to_resolved_s": 0.03,
+    "pending_to_firing_s": 60.06
+  },
+  "delivered": [
+    {
+      "annotations": {
+        "description": "A provider breaker has remained open for at least one minute.",
+        "summary": "Circuit breaker open for mock-primary"
+      },
+      "labels": {
+        "alertname": "SHGProviderCircuitOpen",
+        "provider": "mock-primary",
+        "service": "self-healing-llm-gateway",
+        "severity": "warning"
+      },
+      "path": "/alerts",
+      "status": "firing"
+    }
+  ],
+  "direct_alertmanager_api_post": false,
+  "finished_at": "2026-11-30T19:46:58.456200+00:00",
+  "for_seconds": 60.0,
+  "method": "real gateway condition -> Prometheus rule evaluation -> Alertmanager webhook -> receiver -> recovery",
+  "passed": true,
+  "probe_statuses": [
+    500,
+    500,
+    500,
+    500,
+    500,
+    500,
+    500,
+    500,
+    500,
+    500
+  ],
+  "provider": "mock-primary",
+  "resolved": [
+    {
+      "labels": {
+        "alertname": "SHGProviderCircuitOpen",
+        "provider": "mock-primary",
+        "service": "self-healing-llm-gateway",
+        "severity": "warning"
+      },
+      "path": "/alerts",
+      "status": "resolved"
+    }
+  ],
+  "rule": "SHGProviderCircuitOpen",
+  "scenario": "prometheus_rule_lifecycle",
+  "severity_routing": {
+    "expected_path": "/alerts",
+    "observed_paths": [
+      "/alerts"
+    ]
+  },
+  "started_at": "2026-11-30T19:44:00.617297+00:00",
+  "timeline": {
+    "condition_cleared_at": "2026-11-30T19:45:58.234647+00:00",
+    "condition_true_at": "2026-11-30T19:44:11.236835+00:00",
+    "delivered_at": "2026-11-30T19:45:58.128229+00:00",
+    "resolved_delivered_at": "2026-11-30T19:46:58.386775+00:00",
+    "rule_firing_at": "2026-11-30T19:45:58.107340+00:00",
+    "rule_inactive_at": "2026-11-30T19:46:58.356398+00:00",
+    "rule_pending_at": "2026-11-30T19:44:58.038460+00:00"
+  }
+}

@@ -15,6 +15,7 @@ All notable changes to this project are documented here. The format follows Keep
 
 - Documentation now distinguishes real rule lifecycle from direct Alertmanager v2 API posting, connection attainment from service capacity, and single-host HA simulation from multi-host failover. The real lifecycle covers one warning rule; grouping/repeat behaviour is configured but not behaviourally tested. No automatic PostgreSQL/Redis promotion, Sentinel, fencing or internal mTLS is claimed.
 - The `Server-Timing` integration test now explicitly disables timing and restores the original setting, so a developer `.env` that enables timing cannot make the opt-in test order-dependent. This is test isolation, not a runtime behavior change.
+- The alert lifecycle probe now measures resolved delivery from the condition-clear point, not from the later inactive observation. The earlier `183608Z` file is retained, and `194400Z` records separate `inactive_to_resolved_s` (0.03 s) and `clear_to_resolved_s` (60.22 s) fields.
 
 ### Not changed
 

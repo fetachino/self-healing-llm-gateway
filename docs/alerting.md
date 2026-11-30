@@ -75,24 +75,28 @@ and waits for the production rule, not a hand-posted alert. It:
 The drill sets `direct_alertmanager_api_post: false`. A pass means the alert
 was created by Prometheus rule evaluation and delivered by Alertmanager.
 
-Final passing evidence: `docs/evidence/alert-lifecycle-20261130T183608Z.json`.
+Final passing evidence: `docs/evidence/alert-lifecycle-20261130T194400Z.json`.
+The earlier `alert-lifecycle-20261130T183608Z.json` is retained, but its
+`clear_to_resolved_s` field was measured from the inactive wait. The corrected
+run records both `inactive_to_resolved_s` and `clear_to_resolved_s`.
 
 | Stage | Observed | Delay |
 | --- | --- | ---: |
-| First failed probe to condition true | 18:36:21.288 | 10.2 s from failures |
-| Condition true to rule pending | 18:36:58.875 | 37.58 s |
-| Pending to firing | 18:37:58.834 | **59.97 s** |
-| Firing to receiver delivery | 18:37:58.865 | 0.03 s |
-| Condition cleared to inactive | 18:38:58.942 | 60.0 s |
-| Clear to resolved delivery | 18:38:59.123 | 0.17 s |
+| First failed probe to condition true | 19:44:11.236 | 8.16 s from failures |
+| Condition true to rule pending | 19:44:58.038 | 46.81 s |
+| Pending to firing | 19:45:58.107 | **60.06 s** |
+| Firing to receiver delivery | 19:45:58.128 | 0.02 s |
+| Condition cleared to inactive | 19:46:58.356 | 60.12 s |
+| Inactive to resolved delivery | 19:46:58.386 | 0.03 s |
+| Condition cleared to resolved delivery | 19:46:58.386 | 60.22 s |
 
 Observed labels were `alertname=SHGProviderCircuitOpen`,
 `provider=mock-primary`, `service=self-healing-llm-gateway` and
 `severity=warning`; the notification arrived on `/alerts`. Ten probe requests
 returned 500; the breaker was closed for nine and open on the tenth. The
-`for: 1m` duration was actually waited out: pending-to-firing was 59.97 s. The
-condition-to-pending delay is explained by the Prometheus rule group interval
-of 30 s plus scrape/evaluation timing, not by an Alertmanager delay.
+`for: 1m` duration was actually waited out: pending-to-firing was 60.06 s. The
+condition-to-pending delay (46.81 s) is explained by the Prometheus rule group
+interval of 30 s plus scrape/evaluation timing, not by an Alertmanager delay.
 
 Three earlier attempts are retained as failed evidence
 (`alert-lifecycle-20261130T183229Z.json`, `...183244Z.json`, `...183350Z.json`).
