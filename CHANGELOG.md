@@ -10,7 +10,7 @@ All notable changes to this project are documented here. The format follows Keep
 - Prometheus alert rules for client error ratio, open provider breakers, p95 gateway latency, budget rejections, deferred-queue backlog and a traffic-with-no-success condition. Compose mounts and Prometheus loads `docker/prometheus/alerts.yml`; `promtool` validates all six rules.
 - Executable PostgreSQL and Redis backup/restore drills under `scripts/`, with timestamped JSON evidence. The PostgreSQL drill restores into a disposable database and verifies every table row count and the Alembic head; the Redis drill restores an RDB snapshot and verifies a sentinel key.
 - Single-host resilience drill harness (`scripts/resilience_drills.py`) covering backend restart, Redis interruption and PostgreSQL interruption, with bounded readiness checks and recorded recovery times.
-- v1.4 benchmark harness (`benchmarks/loadtest.py`) with 21 scenario families: normal/degraded/failure/failover, streaming, error-rate and p95 breakers, half-open recovery, hedging, class routing, attribution, cache, deferred queue and recovery, idempotency, tenant rate limits, concurrent budgets, multi-tenant isolation, multi-worker consistency, concurrency ramp, sustained traffic and healthy recovery.
+- v1.4 benchmark harness (`benchmarks/loadtest.py`) with 24 scenario entries: normal/degraded/failure/failover, streaming, error-rate and p95 breakers, half-open recovery, hedging, class routing, attribution, cache, deferred queue and recovery, idempotency, tenant rate limits, concurrent budgets, multi-tenant isolation, multi-worker consistency, concurrency ramp, sustained traffic and healthy recovery.
 
 ### Changed
 

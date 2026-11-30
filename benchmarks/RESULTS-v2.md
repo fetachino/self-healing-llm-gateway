@@ -115,8 +115,8 @@ p95 373.42 ms, primary selected again.
 
 ## Multi-worker consistency
 
-The full 21-scenario run is single-worker, so its `multi_worker_consistency`
-scenario is marked skipped. A separate two-process probe was run against the same
+The full 24-entry run is single-worker, so its `multi_worker_consistency`
+scenario is marked skipped; the other 23 scenarios were measured. A separate two-process probe was run against the same
 PostgreSQL and Redis:
 
 - Workers: `http://127.0.0.1:8000`, `http://127.0.0.1:8010`

@@ -72,7 +72,7 @@ It is built as a real service rather than a routing demo: PostgreSQL stores tena
 - 4 frontend unit tests pass; the React dashboard builds for production. The committed 6-test Playwright dashboard suite remains available for a running stack. `npm audit` reports 0 vulnerabilities.
 - The **production profile** is built and started from a fresh Compose project and empty volumes in the v1.4 verification: migrations ran to head, the API became ready only after an enabled provider was registered, the nginx API path and metrics authentication worked, and services ran with `no-new-privileges` and memory/CPU limits. The backend and unprivileged frontend run non-root; the v1.3 readiness run separately records the placeholder-secret and schema startup guards. See [Production deployment and verification](docs/production-deployment.md).
 - All 14 Grafana panels are queried through Grafana's API; the two cost/hour panels read PostgreSQL attribution rows.
-- The **21-scenario v1.4 benchmark** in section 20 was run with one worker, PostgreSQL, Redis and the mock fleet. Raw JSON and methodology are committed under [`benchmarks/RESULTS-v2.md`](benchmarks/RESULTS-v2.md); the 12-scenario v1.3 evidence is retained separately.
+- The **24-entry v1.4 benchmark** in section 20 was run with one worker, PostgreSQL, Redis and the mock fleet; 23 entries executed and `multi_worker_consistency` was skipped for the single-worker run. Raw JSON and methodology are committed under [`benchmarks/RESULTS-v2.md`](benchmarks/RESULTS-v2.md); the 12-scenario v1.3 evidence is retained separately.
 - Tenant administration, hashed API-key issuance/revocation, six Prometheus alert rules, executable PostgreSQL/Redis restore drills and restart drills are included. See [API](docs/api.md), [production deployment](docs/production-deployment.md) and [traceability](docs/v1.4.0-requirements-traceability.md).
 - Three real LiteLLM provider configurations (OpenAI, Anthropic, Gemini) are seeded disabled, with independent credential variables and structural validation. **Live commercial-provider verification was BLOCKED/NOT RUN** because no provider credentials were present; no live model response is claimed.
 
@@ -678,7 +678,7 @@ Sustained: **5,000/5,000** succeeded at concurrency 64 over 215.852 s (23.16 rps
 
 The hedge run cut p50 by 741.45 ms but cost **less** than the slow primary in that pricing/cancellation case because the cheaper secondary won and the cancelled primary was charged input-only; the harness records this rather than claiming a fixed cost multiple.
 
-Raw 21-scenario output: [`loadtest-20261129T233820Z.json`](benchmarks/results-v2/loadtest-20261129T233820Z.json); full method, per-scenario caveats and reproduction: [`benchmarks/RESULTS-v2.md`](benchmarks/RESULTS-v2.md). Historical v1.0.1, v1.1.0, v1.2.0 and v1.3.0 results remain under `benchmarks/results/` and `benchmarks/RESULTS.md` for behavioral comparison only.
+Raw 24-entry output: [`loadtest-20261129T233820Z.json`](benchmarks/results-v2/loadtest-20261129T233820Z.json); full method, per-scenario caveats and reproduction: [`benchmarks/RESULTS-v2.md`](benchmarks/RESULTS-v2.md). Historical v1.0.1, v1.1.0, v1.2.0 and v1.3.0 results remain under `benchmarks/results/` and `benchmarks/RESULTS.md` for behavioral comparison only.
 
 ## 21. Operations, limitations, and license
 
