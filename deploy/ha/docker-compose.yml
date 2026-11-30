@@ -1,0 +1,141 @@
+name: shg-ha
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-gateway-env: &gateway-env
+  # Local reference stack uses deterministic mock providers. Production
+  # deployments set production and must not seed demo data or mock providers.
+  SHG_ENVIRONMENT: development
+  SHG_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-gateway}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-gateway}
+  SHG_REDIS_URL: redis://redis:6379/0
+  SHG_ADMIN_API_KEY: ${SHG_ADMIN_API_KEY:?set SHG_ADMIN_API_KEY}
+  SHG_METRICS_TOKEN: ${SHG_METRICS_TOKEN:?set SHG_METRICS_TOKEN}
+  SHG_BOOTSTRAP_API_KEY: ${SHG_BOOTSTRAP_API_KEY:?set SHG_BOOTSTRAP_API_KEY}
+  SHG_BOOTSTRAP_TENANT_NAME: ${SHG_BOOTSTRAP_TENANT_NAME:-Demo Workspace}
+  SHG_SEED_DEMO_DATA: "true"
+  SHG_CHAOS_ENABLED: "false"
+  SHG_LOG_JSON: "true"
+  SHG_LOG_LEVEL: INFO
+  SHG_TRUST_PROXY_HEADERS: "true"
+  SHG_WEB_WORKERS: "1"
+  SHG_WEB_LIMIT_CONCURRENCY: "2000"
+  SHG_WEB_BACKLOG: "4096"
+  SHG_DB_POOL_SIZE: "20"
+  SHG_DB_MAX_OVERFLOW: "20"
+  SHG_DB_POOL_TIMEOUT: "30"
+  SHG_REQUEST_TIMING_ENABLED: "true"
+  SHG_QUEUE_WORKER_CONCURRENCY: "1"
+  SHG_BREAKER_P95_LATENCY_MS: ${SHG_BREAKER_P95_LATENCY_MS:-0}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+
+x-gateway: &gateway
+  build:
+    context: ../..
+    dockerfile: docker/backend.Dockerfile
+  restart: unless-stopped
+  stop_grace_period: 40s
+  mem_limit: 1g
+  cpus: 1.0
+  logging: *default-logging
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gateway}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-gateway}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1.0
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+
+  gateway-a:
+    <<: *gateway
+    environment:
+      <<: *gateway-env
+      SHG_NODE_NAME: gateway-a
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3).status == 200 else 1)"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 12
+
+  gateway-b:
+    <<: *gateway
+    environment:
+      <<: *gateway-env
+      SHG_NODE_NAME: gateway-b
+    depends_on:
+      gateway-a:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3).status == 200 else 1)"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 12
+
+  load-balancer:
+    image: haproxy:2.9-alpine
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - ./certs:/usr/local/etc/haproxy/certs:ro
+    ports:
+      - "127.0.0.1:${SHG_HA_TLS_PORT:-8443}:8443"
+      - "127.0.0.1:${SHG_HA_STATS_PORT:-8404}:8404"
+    depends_on:
+      gateway-a:
+        condition: service_healthy
+      gateway-b:
+        condition: service_healthy
+    restart: unless-stopped
+    mem_limit: 64m
+    cpus: 0.25
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  pgdata:
+  redisdata:

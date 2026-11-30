@@ -69,3 +69,46 @@ def test_compose_has_no_weak_default_secrets_or_resource_bypass() -> None:
     assert 'exec /run.sh "$@"' in grafana_guard
     for service in ("postgres", "redis", "backend", "frontend", "prometheus", "grafana"):
         assert f"  {service}:" in compose
+
+
+def test_local_ha_reference_stack_is_private_and_health_checked() -> None:
+    compose = (ROOT / "deploy" / "ha" / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "name: shg-ha" in compose
+    assert "127.0.0.1:${SHG_HA_TLS_PORT:-8443}:8443" in compose
+    assert "127.0.0.1:${SHG_HA_STATS_PORT:-8404}:8404" in compose
+    assert '"8443:8443"' not in compose
+    for node in ("gateway-a", "gateway-b"):
+        assert f"SHG_NODE_NAME: {node}" in compose
+    assert compose.count("http://127.0.0.1:8000/readyz") == 2
+    assert "condition: service_healthy" in compose
+
+    haproxy = (ROOT / "deploy" / "ha" / "haproxy.cfg").read_text(encoding="utf-8")
+    assert "bind *:8443 ssl crt /usr/local/etc/haproxy/certs/server.pem" in haproxy
+    assert "option httpchk GET /readyz" in haproxy
+    assert "http-check expect status 200" in haproxy
+    assert "server gateway-a gateway-a:8000 check" in haproxy
+    assert "server gateway-b gateway-b:8000 check" in haproxy
+
+
+def test_local_certificate_script_creates_ignored_pem() -> None:
+    script = (ROOT / "deploy" / "ha" / "generate-certs.ps1").read_text(encoding="utf-8")
+    ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+    assert "alpine/openssl" in script
+    assert "server.pem" in script
+    assert "-days 30" in script
+    assert "deploy/ha/certs/" in ignore
+
+
+def test_alertmanager_routes_critical_separately_and_suppression_is_explicit() -> None:
+    config = (ROOT / "docker" / "alertmanager" / "alertmanager.yml").read_text(encoding="utf-8")
+    assert 'severity="critical"' in config
+    assert "receiver: critical" in config
+    assert "receiver: default" in config
+    assert "url: http://alert-receiver:8080/alerts" in config
+    assert "send_resolved: true" in config
+    # Local drill needs every warning delivered; indiscriminate inhibition would
+    # hide five of the six rules, so suppression is exercised with a silence.
+    assert "inhibit_rules:" not in config
+    receiver = (ROOT / "docker" / "alert-receiver" / "receiver.py").read_text(encoding="utf-8")
+    for route in ('"/critical"', '"/alerts"', '"/healthz"', '"/reset"'):
+        assert route in receiver
