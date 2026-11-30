@@ -76,6 +76,17 @@ def test_live_stream_validation_reads_final_chunk(smoke: ModuleType) -> None:
     assert summary["provider"] == "litellm-openai"
 
 
+def test_live_preflight_bounds_one_request_before_network(smoke: ModuleType) -> None:
+    estimate = smoke.preflight_budget(0.05, 16)
+    assert 0 < estimate < 0.05
+    with pytest.raises(smoke.SmokeFailure, match="worst-case estimate"):
+        smoke.preflight_budget(0.001, 64)
+    with pytest.raises(smoke.SmokeFailure, match="must not exceed"):
+        smoke.preflight_budget(1.0, 16)
+    with pytest.raises(smoke.SmokeFailure, match="must be positive"):
+        smoke.preflight_budget(0.0, 16)
+
+
 def test_live_validation_requires_a_cost_source(smoke: ModuleType) -> None:
     case = smoke.CASES["openai"]
     gateway = {
