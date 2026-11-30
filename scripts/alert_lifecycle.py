@@ -377,6 +377,8 @@ def main() -> int:
             and any(alert.get("status") == "resolved" for alert in resolved)
             and delays["pending_to_firing_s"] >= max(0.0, for_seconds - 15.0)
             and delays["condition_to_pending_s"] >= 0
+            and delays["inactive_to_resolved_s"] >= 0
+            and delays["clear_to_resolved_s"] >= delays["clear_to_inactive_s"]
         )
     except Exception as exc:
         result["error"] = f"{type(exc).__name__}: {exc}"
