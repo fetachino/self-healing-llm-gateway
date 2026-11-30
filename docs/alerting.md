@@ -106,13 +106,13 @@ Those failures drove the corrected probe stop condition; they are not hidden.
 
 ## Six-rule real lifecycle
 
-scripts/alert_six_rules.py drives the production conditions for all six rules,
-waits for Prometheus to evaluate the rule and its for: duration, and only then
+`scripts/alert_six_rules.py` drives the production conditions for all six rules,
+waits for Prometheus to evaluate the rule and its `for:` duration, and only then
 requires Alertmanager delivery, clearance, an inactive rule, and a resolved
 notification. It never posts an alert to the Alertmanager API; the evidence
-records direct_alertmanager_api_post: false.
+records `direct_alertmanager_api_post: false`.
 
-Final evidence: docs/evidence/alert-six-rules-20261130T210039Z.json
+Final evidence: `docs/evidence/alert-six-rules-20261130T210039Z.json`
 (passed: true, 21:00:39-21:49:33 UTC). The six-rule run's circuit entry began
 while a previous circuit condition was still firing, so its own
 condition-to-pending and condition-to-firing fields are not used. A separate
@@ -160,10 +160,10 @@ The receiver recorded one grouped circuit webhook containing four distinct
 provider alert instances; Alertmanager grouped by alertname and service
 (max_alerts_in_group: 4). The receiver also recorded the same four-alert group
 twice, 30 s apart (21:13:27 and 21:13:57), and later identical updates. The
-receiver stores every raw delivery instead of deduplicating, so duplicates are
-visible in the evidence and do not create extra incident counts. This is
-duplicate handling evidence, not proof of the 1 h repeat_interval: no
-notification was observed at the repeat interval.
+receiver stores every raw delivery instead of deduplicating, so duplicate group
+deliveries remain visible; this shows delivery behaviour, not incident
+deduplication. It is not proof of the 1 h repeat_interval: no notification was
+observed at the repeat interval.
 
 The direct Alertmanager API drill
 (docs/evidence/alert-delivery-20261130T035106Z.json) remains a separate,

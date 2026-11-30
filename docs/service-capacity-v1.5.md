@@ -156,12 +156,14 @@ kept the requests successful. The primary was effectively removed after the
 breaker crossed its threshold, so failing fast and routing to the secondary was
 cheaper than retrying the failing primary.
 
-At 16 concurrent requests the gateway completed about 41 requests/second on one
-CPU. Above that point backend CPU was pinned at roughly 95%, latency grew
-several-fold, and completed throughput did not rise. The 32 and 64 levels
-should be read as saturation/queueing points, not as extra capacity. The 64
-level's throughput being higher than the 32 level is run-to-run variance under
-host contention, not evidence that 64 is faster.
+In runs 1-2, at 16 concurrent requests the gateway completed about 41
+requests/second; above that point backend CPU was pinned at roughly 95%, latency
+grew several-fold, and completed throughput did not rise. Run 4 did not reproduce
+that CPU ceiling: c16 averaged 21.79%, c32 46.76% and c64 40.02% (98.34% maximum),
+while throughput stayed at 18-21 rps and latency rose. Run 4 is therefore a
+host-contended latency and pool-queue observation, not a stable saturation curve,
+and its 64 level being faster than its 32 level is run-to-run variance rather
+than evidence that 64 is faster.
 
 Redis showed no rejected connections. Queue depth remained zero (no deferred
 jobs). PostgreSQL reported no lock waits at any level; it opened up to 25-31
@@ -183,15 +185,16 @@ Established:
   latency breakers as well (attempt p95 437 ms against a 400 ms threshold), so
   55.68% of requests returned 503 all_providers_unavailable. This is a
   cascading-failure limit, not proof that failover is absent.
-- CPU saturation is the visible bottleneck above roughly 16 concurrent
-  requests on this one-CPU local backend; the client timeout was not reached.
+- CPU saturation was the visible bottleneck above roughly 16 concurrent
+  requests in runs 1-2; run 4 did not reproduce it under host contention. The
+  client timeout was not reached in any level.
 - PostgreSQL connection growth and absence of lock waits under this load.
 
 Not established:
 
 - A production capacity figure. The run is one host, one worker, mock
   providers and a contended desktop.
-- A unique cause of the throughput ceiling. Run 3 now measures SQLAlchemy
+- A unique cause of the throughput ceiling. Run 4 now measures SQLAlchemy
   checkout wait directly, but backend CPU, PostgreSQL CPU and host contention
   all move at the same time; the pool observation does not isolate causality.
 - Pool exhaustion beyond the configured 10 + 20 overflow boundary, or the
