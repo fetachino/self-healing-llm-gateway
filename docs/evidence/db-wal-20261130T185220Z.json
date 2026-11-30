@@ -1,0 +1,21 @@
+{
+  "caveat": "WAL is cluster-wide; other gateway/worker activity during the window is included. This is an attribution probe, not a per-statement profile.",
+  "completed_requests": 30,
+  "generated_at": "2026-11-30T18:52:28.462514+00:00",
+  "method": "pg_stat_wal delta around sequential successful gateway requests",
+  "requests": 30,
+  "status_counts": {
+    "200": 30
+  },
+  "wal_bytes_per_completed_request": 21054.8,
+  "wal_delta": {
+    "wal_buffers_full": 0,
+    "wal_bytes": 631645,
+    "wal_fpi": 85,
+    "wal_records": 899,
+    "wal_sync": 31,
+    "wal_write": 32
+  },
+  "wal_fpi_per_completed_request": 2.83,
+  "xact_commit_delta": 36
+}

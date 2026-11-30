@@ -13,6 +13,7 @@ import asyncio
 import json
 import os
 import statistics
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter
@@ -28,6 +29,27 @@ ADMIN_KEY = os.environ.get("SHG_DEMO_ADMIN_KEY", "")
 CHAOS_KEY = os.environ.get("SHG_DEMO_CHAOS_KEY", "")
 COUNT = int(os.environ.get("SHG_OVERHEAD_REQUESTS", "60"))
 UNBUDGETED = os.environ.get("SHG_OVERHEAD_UNBUDGETED", "1") == "1"
+
+
+def git_identity() -> str:
+    try:
+        commit = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=ROOT,
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+        ).strip()
+        dirty = subprocess.check_output(
+            ["git", "status", "--porcelain"],
+            cwd=ROOT,
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+        ).strip()
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+    return f"{commit}-dirty" if dirty else commit
 
 
 def percentile(values: list[float], fraction: float) -> float:
@@ -180,6 +202,7 @@ async def main() -> None:
     }
     payload = {
         "generated_at": datetime.now(UTC).isoformat(),
+        "git_commit": git_identity(),
         "gateway_version": (await httpx.AsyncClient(base_url=BASE).get("/healthz"))
         .json()
         .get("version"),

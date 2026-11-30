@@ -1,0 +1,32 @@
+{
+  "generated_at": "2026-11-30T18:05:22.735842+00:00",
+  "git_commit": null,
+  "method": "asyncpg autocommit off; one INSERT then COMMIT per durable ordinary table",
+  "database": "PostgreSQL container/local DSN from SHG_DATABASE_URL",
+  "samples": 60,
+  "insert_round_trip": {
+    "min_ms": 0.189,
+    "mean_ms": 0.383,
+    "p50_ms": 0.377,
+    "p95_ms": 0.486,
+    "p99_ms": 0.535,
+    "max_ms": 0.637
+  },
+  "commit_round_trip": {
+    "min_ms": 1.308,
+    "mean_ms": 2.113,
+    "p50_ms": 1.687,
+    "p95_ms": 2.132,
+    "p99_ms": 2.345,
+    "max_ms": 25.576
+  },
+  "select_1_round_trip": {
+    "min_ms": 0.178,
+    "mean_ms": 0.371,
+    "p50_ms": 0.375,
+    "p95_ms": 0.495,
+    "p99_ms": 0.521,
+    "max_ms": 0.86
+  },
+  "caveat": "Commit floor excludes gateway auth, budget, serialization and HTTP; it is the durability cost the gateway cannot remove without changing synchronous_commit."
+}

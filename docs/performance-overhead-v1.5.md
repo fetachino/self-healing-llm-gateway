@@ -115,3 +115,82 @@ The probe writes `docs/evidence/gateway-overhead-<utc>.json`. Use
 `--budgeted` to measure the shared demo tenant's admission path instead of the
 fresh unbudgeted tenant. `SHG_DEMO_*` values can be mapped from the bootstrap,
 admin and chaos keys used by the local `.env`; no key is written to evidence.
+
+## v1.5.1 A10 investigation (2026-11-30)
+
+The v1.5.1 phase re-ran the same sequential probe against the same Compose
+deployment and kept the method unchanged: unbudgeted tenant, 60 requests,
+client wall minus winning provider-attempt latency, Server-Timing phase data.
+No accounting, idempotency, security or durability behaviour was relaxed during
+this investigation.
+
+### Measurements
+
+| Run | Code | Client overhead p50 | p95 | persist commit p50 | p95 | Evidence |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Pre-change baseline | HEAD | 54.49 ms | 71.54 ms | 30.77 ms | 43.74 ms | gateway-overhead-20261130T180348Z.json |
+| Baseline repeat | HEAD | 54.48 ms | 68.25 ms | 29.26 ms | 37.25 ms | gateway-overhead-20261130T180609Z.json |
+| Queue disabled | HEAD + env override | 57.46 ms | 77.09 ms | 31.73 ms | 53.37 ms | gateway-overhead-20261130T181612Z.json |
+| Experimental schema, run 1 | worktree | 35.61 ms | 66.26 ms | 9.19 ms | 36.82 ms | gateway-overhead-20261130T182541Z.json |
+| Experimental schema, run 2 | worktree | 54.32 ms | 64.41 ms | 31.16 ms | 40.28 ms | gateway-overhead-20261130T182643Z.json |
+| Experimental schema, run 3 | worktree | 44.52 ms | 69.79 ms | 19.64 ms | 49.89 ms | gateway-overhead-20261130T182737Z.json |
+| Experimental schema, run 4 | worktree | 51.88 ms | 76.25 ms | 24.60 ms | 52.79 ms | gateway-overhead-20261130T184121Z.json |
+| Experimental schema, run 5 | worktree | 52.66 ms | 71.78 ms | 29.00 ms | 46.11 ms | gateway-overhead-20261130T184135Z.json |
+| Experimental schema, run 6 | worktree | 54.50 ms | 73.15 ms | 31.37 ms | 45.81 ms | gateway-overhead-20261130T184150Z.json |
+| Post-revert, commit recorded | 3d315c6-dirty | 55.21 ms | 74.81 ms | 31.08 ms | 45.22 ms | gateway-overhead-20261130T185832Z.json |
+
+The experimental schema was a UUID primary-key change plus removal of redundant
+ledger indexes. Its first run looked substantially faster, but the result did
+not reproduce: the five later runs covered 44.52-54.50 ms p50 and 19.64-31.37 ms commit p50,
+overlapping the baseline. Disabling the deferred queue also did not improve the
+number (57.46 ms p50). The experiment was therefore reverted in full, including
+its Alembic migration and its test; the database indexes were restored with
+alembic downgrade. Keeping an unreproduced optimization would have been a
+measurement artifact, not a reliable improvement.
+
+### Direct commit floor and WAL attribution
+
+A separate direct asyncpg probe against the same PostgreSQL service, using a
+temporary ordinary table and 60 insert/commit/SELECT samples, measured:
+
+| Operation | p50 | p95 |
+| --- | ---: | ---: |
+| INSERT round trip | 0.377 ms | 0.486 ms |
+| COMMIT round trip | **1.687 ms** | **2.132 ms** |
+| SELECT 1 round trip | 0.375 ms | 0.495 ms |
+
+Evidence: docs/evidence/db-commit-floor-20261130T180522Z.json.
+
+The gateway's persist commit is much larger (typically 20-40 ms wall) because it
+includes more than one INSERT, SQLAlchemy flush/ordering, the gateway's writes
+for request, attempts, routing events and budget state, and the PostgreSQL
+durable COMMIT. A WAL attribution probe measured 30 sequential 200 responses
+and recorded a delta of 631,645 WAL bytes, 85 full-page images and 31 WAL syncs
+for 30 completed requests: **21,054.8 WAL bytes/request**, **2.83 FPI/request**
+and approximately one WAL sync per request
+(docs/evidence/db-wal-20261130T185220Z.json). WAL is cluster-wide and the probe
+includes other activity, so this is attribution evidence, not a per-statement
+profile. It is consistent with the commit phase waiting on durable WAL sync
+while the process uses little CPU (persist_commit CPU p50 2.56 ms in the v1.5
+run).
+
+No synchronous_commit change, background-ledger write, cache-hit exemption or
+other durability relaxation was adopted. Those would change the product
+contract to make a benchmark threshold look better.
+
+### Conclusion
+
+- Sub-10 ms client-visible overhead remains **unmet**. The measured range is
+  tens of milliseconds (p50 51.88-55.21 ms in the final post-experiment runs)
+  even on the favourable unbudgeted path, and the dominant
+  wall component is durable PostgreSQL commit/waiting, not gateway CPU.
+- Removing the redundant indexes and changing the primary key did not produce a
+  stable gain and was reverted.
+- The queue was not the cause: disabling it did not reduce overhead.
+- The direct commit floor (~1.7 ms p50) shows that a sub-10 ms end-to-end target
+  would require eliminating most other work as well; with multiple durable
+  writes and fsyncs it is not reachable by micro-optimizing Python.
+- These are contended Windows/Docker Desktop loopback measurements with mock
+  providers. They are not a production latency SLO.
+
+The capacity saturation result is separate: see docs/service-capacity-v1.5.md.
