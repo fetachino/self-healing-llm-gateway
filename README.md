@@ -723,7 +723,7 @@ full method and per-scenario caveats: [`benchmarks/RESULTS-v1.5.md`](benchmarks/
   [`docs/service-capacity-v1.5.md`](docs/service-capacity-v1.5.md).
 - **A14 alerting:** the real `SHGProviderCircuitOpen` warning was driven through
   Prometheus pending/firing, Alertmanager delivery, recovery and resolution;
-  pending-to-firing was 59.97 s, confirming `for: 1m`. This covers one real
+  pending-to-firing was 60.06 s, confirming `for: 1m`. This covers one real
   warning rule; the direct API drill still covers all six routes, silences and
   receiver-down. Grouping and repeat behaviour are configured but were not
   behaviourally exercised. See [`docs/alerting.md`](docs/alerting.md).
