@@ -2,6 +2,45 @@
 
 All notable changes to this project are documented here. The format follows Keep a Changelog; versions use semantic versioning.
 
+## [1.5.0] - 2026-11-30
+
+### Added
+
+- Per-phase request timing through `Server-Timing` and the `shg_gateway_phase_*` Prometheus histograms, recording both wall time and thread CPU for auth, budget admission/accounting, provider time, persistence and serialization. Disabled by default with `SHG_REQUEST_TIMING_ENABLED`; the probe in `scripts/gateway_overhead_probe.py` documents the method and its upper-bound caveat.
+- A local HA/TLS reference stack under `deploy/ha`: HAProxy active `/readyz` checks, a TLS listener, unprivileged frontend/backend containers, two independently named gateways, loopback-only stats, and an executable `scripts/ha_drill.py`. Responses can carry the optional `X-Gateway-Node` header from `SHG_NODE_NAME` for attribution; it is not an authorization input.
+- Alertmanager and webhook receiver assets plus `scripts/alerting_e2e.py`, which delivers all six rules through the Alertmanager v2 API and verifies labels, severity routing, resolution, silence suppression and receiver-down failure counting.
+- Raw-socket `benchmarks/connection_ramp.py` for genuine simultaneous-connection testing independent of the HTTPX 128-connection ceiling. Evidence records opened sockets, HTTP 200 count, peak active requests, TTFB and per-container samples.
+- Operator endpoint `POST /api/admin/providers/{name}/health/reset` to clear both the rolling health window and the breaker state before a drill or benchmark. It is audited as `health.reset`.
+- Optional `SHG_NODE_NAME` and `SHG_DB_POOL_TIMEOUT` settings, plus repeated health reset in the benchmark reset path and Git provenance in every raw benchmark file.
+
+### Changed
+
+- The v1.5 benchmark uses 32-128 request warmup at the target concurrency, records the short Git commit with a `-dirty` marker, and resets both health and breaker state between scenarios. The suite still has 24 entries; `multi_worker_consistency` remains skipped unless `SHG_WORKER_BASE_URLS` is supplied.
+- Version bumped to 1.5.0 in the application, backend package, frontend package and lockfile.
+- The README now leads with the v1.5.0 test, production, benchmark and connection-ramp results while retaining the v1.4.0 tables as historical context.
+
+### Fixed
+
+- The unbudgeted auth/budget path left an empty read transaction open while the upstream call was in flight, pinning a PostgreSQL connection and exhausting the pool during the 2,048- and 5,000-connection ramps. It now rolls the read transaction back before provider admission; a regression test covers the pool behavior.
+- Auth last-used metadata was written on every request, producing avoidable database writes under load. Writes are throttled in-process for 300 seconds per key; the auth context is constructed before the rollback so request handling does not lose it.
+- Readiness checks are bounded for both PostgreSQL and Redis, so a dead dependency returns 503 promptly instead of hanging. The 2,048- and 5,000-connection drills also exposed that the default 1,000-connection admission limit correctly rejects overload with 503; the passing runs explicitly raise it rather than treating the guard as a defect.
+- The bootstrap-tenant integration test no longer assumes the development tenant name, and the deployment-asset tests assert the actual Alertmanager receiver and webhook URL.
+
+### Verification
+
+- SQLite: 243 passed in 144.77 s. PostgreSQL 16: 243 passed in 224.54 s. Alembic upgrades to `c2a4e6f8b901` with no schema drift.
+- Ruff, MyPy, 4 Vitest tests, 6 Playwright tests, the production frontend build and `npm audit` (0 vulnerabilities) pass. Base and HA Compose configs validate.
+- Production profile: PASS, including nginx chat and request ledger, metrics authentication, dashboard, Prometheus, Grafana, Alertmanager and non-root/no-new-privileges hardening (`docs/evidence/production-profile-20261130T041239Z.json`).
+- HA/TLS drill: PASS, including plaintext rejection, 6/6 round robin, active removal, 10/10 failover, 6/6 recovery and 0 HTTP 5xx (`docs/evidence/ha-tls-drill-20261130T035000Z.json`).
+- Alert delivery: PASS for all six alerts, critical/default routing, silence suppression and receiver-down counting (`docs/evidence/alert-delivery-20261130T035106Z.json`).
+- Connection ramp: 7/7 levels attained; 5,000/5,000 HTTP 200 with peak active 5,001 (`docs/evidence/connection-ramp-v1.5-final.json`). Gateway overhead remains tens of milliseconds, not sub-10 ms; PostgreSQL commit dominates (`docs/performance-overhead-v1.5.md`).
+
+### Upgrade notes
+
+- No new database migration: the schema head remains `c2a4e6f8b901`. Run `alembic upgrade head` as usual.
+- `SHG_NODE_NAME`, `SHG_REQUEST_TIMING_ENABLED` and `SHG_DB_POOL_TIMEOUT` are optional. Timing adds measurable overhead and is off by default; keep it off for normal production traffic unless diagnosing a latency incident.
+- The HA Compose stack uses `SHG_ENVIRONMENT=development` to seed deterministic mock providers and a self-signed local certificate. It is a drill topology, not a production deployment recipe. Production must use real secrets, managed TLS, `SHG_ENVIRONMENT=production`, `SHG_SEED_DEMO_DATA=false`, and a managed PostgreSQL/Redis failover design.
+- A9 and A10 remain bounded by the recorded evidence: the 5,000-connection run disables the latency breaker, raises the admission limit and pool, uses an unbudgeted tenant and loopback; the sub-10 ms overhead target was not met. A12 remains **BLOCKED BY EXTERNAL PREREQUISITE** because no live provider credential is present.
 ## [1.4.0] - 2026-11-29
 
 ### Added
