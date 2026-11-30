@@ -13,7 +13,7 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Changed
 
-- Documentation now distinguishes real rule lifecycle from direct Alertmanager v2 API posting, connection attainment from service capacity, and single-host HA simulation from multi-host failover. No automatic PostgreSQL/Redis promotion, Sentinel, fencing or internal mTLS is claimed.
+- Documentation now distinguishes real rule lifecycle from direct Alertmanager v2 API posting, connection attainment from service capacity, and single-host HA simulation from multi-host failover. The real lifecycle covers one warning rule; grouping/repeat behaviour is configured but not behaviourally tested. No automatic PostgreSQL/Redis promotion, Sentinel, fencing or internal mTLS is claimed.
 - The `Server-Timing` integration test now explicitly disables timing and restores the original setting, so a developer `.env` that enables timing cannot make the opt-in test order-dependent. This is test isolation, not a runtime behavior change.
 
 ### Not changed

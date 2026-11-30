@@ -100,11 +100,14 @@ They failed because the chaos endpoint was called with the wrong method (405)
 and because a fallback provider returned 200 before the breaker could open.
 Those failures drove the corrected probe stop condition; they are not hidden.
 
-This real lifecycle proof covers **one warning rule**. Severity routing for
-critical versus warning/info, grouping/repeat behaviour, silences, and the
-receiver-down/recovery check come from the direct API drill above. They are
-related but distinct claims; the passing lifecycle file does not by itself
-prove every rule or every route.
+This real lifecycle proof covers **one warning rule**. The direct API drill
+separately proves critical-versus-default routing, silence suppression and the
+receiver-down failure count. Grouping and repeat behaviour are configured
+(`group_by`, `group_wait`, `group_interval`, `repeat_interval`) but were **not
+behaviourally exercised** in this release; no evidence file asserts that two
+alerts arrived in one grouped webhook or that a notification repeated. These are
+related but distinct claims, and the passing lifecycle file does not prove every
+rule, route, grouping or repeat.
 
 ## Reproduce
 

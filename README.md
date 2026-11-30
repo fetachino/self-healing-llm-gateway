@@ -725,7 +725,8 @@ full method and per-scenario caveats: [`benchmarks/RESULTS-v1.5.md`](benchmarks/
   Prometheus pending/firing, Alertmanager delivery, recovery and resolution;
   pending-to-firing was 59.97 s, confirming `for: 1m`. This covers one real
   warning rule; the direct API drill still covers all six routes, silences and
-  receiver-down. See [`docs/alerting.md`](docs/alerting.md).
+  receiver-down. Grouping and repeat behaviour are configured but were not
+  behaviourally exercised. See [`docs/alerting.md`](docs/alerting.md).
 - **A13 HA:** the HA/TLS/restore evidence remains a **single-host simulation**.
   No automatic PostgreSQL promotion, Redis Sentinel/failover, fencing, internal
   mTLS or multi-host proof was added. See
