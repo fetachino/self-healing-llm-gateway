@@ -21,15 +21,30 @@ class Settings(BaseSettings):
 
     # --- identity -------------------------------------------------------
     app_name: str = "Self-Healing LLM Gateway"
-    version: str = "1.4.0"
+    version: str = "1.5.0"
+    # Optional stable identity for this gateway process/pod. When set it is
+    # returned as X-Gateway-Node so operators can attribute a request to the
+    # instance chosen by a load balancer.
+    node_name: str = ""
     environment: Literal["development", "test", "production"] = "development"
     log_level: str = "INFO"
     log_json: bool = True
+    # Adds a Server-Timing response header with server-side phase durations.
+    # Disabled by default because it exposes internal timing details.
+    request_timing_enabled: bool = False
 
     # --- persistence ----------------------------------------------------
     database_url: str = "postgresql+asyncpg://gateway:gateway@localhost:5432/gateway"
     redis_url: str = "redis://localhost:6379/0"
     db_echo: bool = False
+    # Per-process SQLAlchemy pool. The default fits a small deployment; raise
+    # both values together for high-concurrency workers, staying below the
+    # PostgreSQL server's max_connections across all gateway processes.
+    db_pool_size: int = 10
+    db_max_overflow: int = 20
+    # Seconds a request may wait for a pooled connection. Raise it only when a
+    # burst is expected to exceed database write capacity for longer than 30s.
+    db_pool_timeout: float = 30.0
 
     # --- security -------------------------------------------------------
     admin_api_key: SecretStr = SecretStr(DEFAULT_ADMIN_KEY)

@@ -26,6 +26,20 @@ REQUEST_DURATION = Histogram(
     buckets=(0.02, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 30, 60),
     registry=REGISTRY,
 )
+GATEWAY_PHASE_DURATION = Histogram(
+    "shg_gateway_phase_seconds",
+    "Server-side request phase latency, one observation per completed phase.",
+    ["phase"],
+    buckets=(0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 30),
+    registry=REGISTRY,
+)
+GATEWAY_PHASE_CPU_DURATION = Histogram(
+    "shg_gateway_phase_cpu_seconds",
+    "Current-thread CPU time consumed by each server-side request phase.",
+    ["phase"],
+    buckets=(0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2),
+    registry=REGISTRY,
+)
 UPSTREAM_ATTEMPTS = Counter(
     "shg_provider_attempts_total",
     "Upstream provider attempts.",
@@ -122,6 +136,11 @@ CACHE_SAVINGS = Counter(
 INFLIGHT = Gauge(
     "shg_inflight_requests",
     "Requests currently being routed.",
+    registry=REGISTRY,
+)
+HTTP_ACTIVE = Gauge(
+    "shg_http_requests_active",
+    "HTTP requests currently inside the application middleware.",
     registry=REGISTRY,
 )
 RATE_LIMITED = Counter(

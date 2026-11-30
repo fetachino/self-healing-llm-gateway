@@ -130,26 +130,31 @@ source identifies `provider_reported`, `gateway_estimate`, or `unavailable`.
 
 ## 4. Verified reference run
 
-On 2026-11-29 the v1.4.0 production profile was built and started with a
+On 2026-11-30 the v1.5.0 production profile was built and started with a
 fresh Compose project and fresh PostgreSQL/Redis volumes, strong ephemeral
 secrets, `SHG_SEED_DEMO_DATA=false`, and one registered mock provider for the
 deployment smoke only. No commercial credential was available, so this verifies
 the deployment and accounting path, not a live provider integration. Ports were
-`18001` (API), `13011` (frontend), `19091` (Prometheus) and `13002`
-(Grafana). Evidence: `docs/evidence/production-profile-20261129T234645Z.json`
-and `docs/evidence/grafana-production-20261129T234645Z.json`.
+`18000` (API), `13002` (frontend), `19090` (Prometheus), `13001` (Grafana),
+`19093` (Alertmanager) and `19095` (receiver). Evidence:
+`docs/evidence/production-profile-20261130T041239Z.json`.
 
-| Check | Observed in the v1.4 run |
+The retained v1.4.0 run additionally queried all 14 Grafana panels and is kept
+at `docs/evidence/production-profile-20261129T234645Z.json` and
+`docs/evidence/grafana-production-20261129T234645Z.json`. The v1.5.0 smoke
+re-checked Grafana health, not every panel frame.
+
+| Check | Observed in the v1.5 run |
 | --- | --- |
-| `/healthz` before provider registration | 200; version `1.4.0` |
+| `/healthz` before provider registration | 200; version `1.5.0` |
 | `/readyz` before provider registration | 503 with only `providers` false |
 | `/readyz` after provider registration | 200; database, providers, redis and worker true |
 | API through nginx `/v1/models` and `/v1/chat/completions` | 200; `prod-mock` served `prod-mock-v1` |
-| Request ledger | 1 success attempt; `pricing_version=2026-12-01`; `gateway_estimate` |
+| Request ledger | non-empty; success attempt; `pricing_version=2026-12-01`; `gateway_estimate` |
 | `/metrics` without / with token | 401 / 200 |
 | nginx `/metrics` | 404 (not proxied) |
 | Prometheus target | `up{job="gateway"}` = 1 |
-| Grafana | healthy; all 14 panels returned data after a scrape window |
+| Grafana | healthy (v1.4 separately verified all 14 panel frames) |
 | Backend container | non-root `gateway`, `no-new-privileges`, 1 GiB / 1 CPU, restart `unless-stopped` |
 | Frontend container | unprivileged nginx image (UID 101), 128 MiB / 0.25 CPU, `no-new-privileges`, restart `unless-stopped` |
 | Database schema | `c2a4e6f8b901`, the migration chain's head |

@@ -1,0 +1,341 @@
+{
+  "base_url": "http://127.0.0.1:8000",
+  "client_process_cpu_s": 9.766,
+  "containers": [],
+  "finished_at": "2026-11-30T02:41:23.387376+00:00",
+  "gateway": {
+    "status": "ok",
+    "version": "1.4.0"
+  },
+  "levels": [
+    {
+      "active_samples": 101,
+      "active_series": [
+        0.0,
+        5000.0,
+        5001.0,
+        5000.0,
+        4981.0,
+        4939.0,
+        4912.0,
+        4889.0,
+        4867.0,
+        4835.0,
+        4812.0,
+        4781.0,
+        4772.0,
+        4765.0,
+        4760.0,
+        4755.0,
+        4754.0,
+        4754.0,
+        4751.0,
+        4749.0,
+        4740.0,
+        4728.0,
+        4723.0,
+        4718.0,
+        4707.0,
+        4682.0,
+        4668.0,
+        4645.0,
+        4639.0,
+        4615.0,
+        4604.0,
+        4589.0,
+        4539.0,
+        4492.0,
+        4435.0,
+        4399.0,
+        4362.0,
+        4353.0,
+        4305.0,
+        4247.0,
+        4211.0,
+        4162.0,
+        4128.0,
+        4108.0,
+        4089.0,
+        4051.0,
+        4045.0,
+        4017.0,
+        4006.0,
+        3973.0,
+        3962.0,
+        3962.0,
+        3941.0,
+        3940.0,
+        3937.0,
+        3932.0,
+        3906.0,
+        3901.0,
+        3853.0,
+        3837.0,
+        3809.0,
+        3726.0,
+        3633.0,
+        3601.0,
+        3527.0,
+        3460.0,
+        3368.0,
+        3248.0,
+        3164.0,
+        3079.0,
+        2961.0,
+        2914.0,
+        2799.0,
+        2707.0,
+        2608.0,
+        2497.0,
+        2411.0,
+        2317.0,
+        2174.0,
+        2084.0,
+        2004.0,
+        1908.0,
+        1808.0,
+        1741.0,
+        1598.0,
+        1522.0,
+        1423.0,
+        1322.0,
+        1251.0,
+        1146.0,
+        1033.0,
+        941.0,
+        867.0,
+        763.0,
+        646.0,
+        550.0,
+        454.0,
+        341.0,
+        246.0,
+        132.0,
+        11.0
+      ],
+      "attained": false,
+      "attainment_ratio": 1.0,
+      "connect_wall_ms": 3857.03,
+      "container_samples": [],
+      "failure_sample": [
+        [
+          "HTTP/1.1 503 Service Unavailable {\"error\":{\"message\":\"No healthy provider is currently eligible for this model\",\"type\":\"all_providers_unavailable\",\"code\":\"all_providers_unavailable",
+          335
+        ]
+      ],
+      "health_reset": {
+        "performed": true,
+        "providers": [
+          "mock-fast",
+          "mock-primary",
+          "mock-secondary",
+          "mock-tertiary"
+        ],
+        "requested": true
+      },
+      "http_200": 4665,
+      "open_error_sample": [],
+      "open_failures": 0,
+      "opened_connections": 5000,
+      "peak_active_http_requests": 5001.0,
+      "requests": 5000,
+      "send_to_eof_wall_ms": 87862.28,
+      "server_timing_cpu_ms": {
+        "auth": {
+          "count": 4665,
+          "max": 71091.74,
+          "mean": 16727.39,
+          "p50": 13855.6,
+          "p95": 34522.9,
+          "p99": 45391.44
+        },
+        "budget": {
+          "count": 4665,
+          "max": 61708.84,
+          "mean": 12994.72,
+          "p50": 16980.79,
+          "p95": 35086.88,
+          "p99": 55000.05
+        },
+        "budget_estimate": {
+          "count": 4665,
+          "max": 0.34,
+          "mean": 0.05,
+          "p50": 0.05,
+          "p95": 0.09,
+          "p99": 0.12
+        },
+        "budget_lookup": {
+          "count": 4665,
+          "max": 61670.22,
+          "mean": 12950.01,
+          "p50": 16949.5,
+          "p95": 35046.72,
+          "p99": 54969.4
+        },
+        "config": {
+          "count": 4665,
+          "max": 55767.02,
+          "mean": 2817.08,
+          "p50": 0.07,
+          "p95": 18208.8,
+          "p99": 34975.08
+        },
+        "persist": {
+          "count": 4665,
+          "max": 59810.82,
+          "mean": 14173.06,
+          "p50": 17708.66,
+          "p95": 35052.26,
+          "p99": 41625.56
+        },
+        "persist_commit": {
+          "count": 4665,
+          "max": 1278.22,
+          "mean": 160.46,
+          "p50": 147.74,
+          "p95": 230.1,
+          "p99": 492.24
+        },
+        "persist_write": {
+          "count": 4665,
+          "max": 59663.06,
+          "mean": 14012.19,
+          "p50": 17551.33,
+          "p95": 34938.09,
+          "p99": 41497.39
+        },
+        "provider": {
+          "count": 4665,
+          "max": 1371.22,
+          "mean": 206.38,
+          "p50": 167.25,
+          "p95": 344.71,
+          "p99": 1263.64
+        },
+        "total": {
+          "count": 4665,
+          "max": 80340.5,
+          "mean": 56548.26,
+          "p50": 60207.36,
+          "p95": 76644.79,
+          "p99": 79552.2
+        }
+      },
+      "server_timing_ms": {
+        "auth": {
+          "count": 4665,
+          "max": 76377.36,
+          "mean": 17743.07,
+          "p50": 14736.32,
+          "p95": 37195.41,
+          "p99": 48630.58
+        },
+        "budget": {
+          "count": 4665,
+          "max": 66314.5,
+          "mean": 13990.98,
+          "p50": 18322.87,
+          "p95": 37467.58,
+          "p99": 59405.83
+        },
+        "budget_estimate": {
+          "count": 4665,
+          "max": 0.74,
+          "mean": 0.05,
+          "p50": 0.05,
+          "p95": 0.09,
+          "p99": 0.12
+        },
+        "budget_lookup": {
+          "count": 4665,
+          "max": 66275.87,
+          "mean": 13943.21,
+          "p50": 18288.18,
+          "p95": 37427.39,
+          "p99": 59375.26
+        },
+        "config": {
+          "count": 4665,
+          "max": 60197.0,
+          "mean": 3020.61,
+          "p50": 0.07,
+          "p95": 19373.29,
+          "p99": 37716.03
+        },
+        "persist": {
+          "count": 4665,
+          "max": 64326.38,
+          "mean": 15216.24,
+          "p50": 19001.7,
+          "p95": 37793.35,
+          "p99": 44562.18
+        },
+        "persist_commit": {
+          "count": 4665,
+          "max": 1279.52,
+          "mean": 170.19,
+          "p50": 151.38,
+          "p95": 297.3,
+          "p99": 513.0
+        },
+        "persist_write": {
+          "count": 4665,
+          "max": 64178.53,
+          "mean": 15045.52,
+          "p50": 18816.86,
+          "p95": 37679.14,
+          "p99": 44433.91
+        },
+        "provider": {
+          "count": 4665,
+          "max": 1374.31,
+          "mean": 217.86,
+          "p50": 174.42,
+          "p95": 416.54,
+          "p99": 1266.71
+        },
+        "total": {
+          "count": 4665,
+          "max": 85690.78,
+          "mean": 60390.36,
+          "p50": 64471.04,
+          "p95": 81946.98,
+          "p99": 84884.02
+        }
+      },
+      "success_rate": 0.933,
+      "target_connections": 5000,
+      "throughput_connections_per_s": 53.09,
+      "ttfb_ms": {
+        "count": 4665,
+        "max": 87859.86,
+        "mean": 63919.6,
+        "p50": 68352.92,
+        "p95": 86262.39,
+        "p99": 87721.67
+      }
+    }
+  ],
+  "method": {
+    "attained": "opened >= N, HTTP 200 >= 99%, peak active >= 90% of N",
+    "connections": "N raw asyncio TCP sockets opened before any request is sent",
+    "inflight": "peak shg_http_requests_active scraped every 250 ms",
+    "request": "one POST /v1/chat/completions per connection, Connection: close, cache=false"
+  },
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "scenario": "concurrent_connection_ramp",
+  "started_at": "2026-11-30T02:39:44.786470+00:00",
+  "stopped_early": "level 5000 did not attain 5000 concurrent in-app requests",
+  "tenant": {
+    "daily_budget_usd": null,
+    "monthly_budget_usd": null,
+    "source": "created_for_ramp",
+    "tenant_id": "11db29e6-a28c-4ec3-af16-9e211411a713",
+    "tenant_name": "bench-conn-3a770a76"
+  },
+  "web_backlog": "8192",
+  "web_limit_concurrency": "6000",
+  "worker_count": "1"
+}

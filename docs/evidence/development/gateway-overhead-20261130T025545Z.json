@@ -1,0 +1,744 @@
+{
+  "generated_at": "2026-11-30T02:55:45.045603+00:00",
+  "gateway_version": "1.4.0",
+  "base_url": "http://127.0.0.1:8000",
+  "method": "sequential requests; client wall time minus winning provider-attempt latency",
+  "summary": {
+    "phase_wall_ms": {
+      "auth": {
+        "p50_ms": 4.87,
+        "p95_ms": 7.87,
+        "mean_ms": 5.1
+      },
+      "budget": {
+        "p50_ms": 30.99,
+        "p95_ms": 48.81,
+        "mean_ms": 35.7
+      },
+      "budget_estimate": {
+        "p50_ms": 0.06,
+        "p95_ms": 0.09,
+        "mean_ms": 0.06
+      },
+      "budget_lookup": {
+        "p50_ms": 3.18,
+        "p95_ms": 4.68,
+        "mean_ms": 3.2
+      },
+      "config": {
+        "p50_ms": 0.08,
+        "p95_ms": 0.13,
+        "mean_ms": 0.09
+      },
+      "persist": {
+        "p50_ms": 57.61,
+        "p95_ms": 60.26,
+        "mean_ms": 38.8
+      },
+      "persist_commit": {
+        "p50_ms": 44.13,
+        "p95_ms": 50.64,
+        "mean_ms": 29.49
+      },
+      "persist_write": {
+        "p50_ms": 8.34,
+        "p95_ms": 14.54,
+        "mean_ms": 8.84
+      },
+      "provider": {
+        "p50_ms": 90.7,
+        "p95_ms": 90.88,
+        "mean_ms": 90.45
+      },
+      "total": {
+        "p50_ms": 190.04,
+        "p95_ms": 210.62,
+        "mean_ms": 177.54
+      }
+    },
+    "phase_cpu_ms": {
+      "auth": {
+        "p50_ms": 3.55,
+        "p95_ms": 4.13,
+        "mean_ms": 3.38
+      },
+      "budget": {
+        "p50_ms": 13.25,
+        "p95_ms": 17.68,
+        "mean_ms": 14.21
+      },
+      "budget_estimate": {
+        "p50_ms": 0.06,
+        "p95_ms": 0.09,
+        "mean_ms": 0.06
+      },
+      "budget_lookup": {
+        "p50_ms": 2.17,
+        "p95_ms": 2.53,
+        "mean_ms": 2.12
+      },
+      "config": {
+        "p50_ms": 0.08,
+        "p95_ms": 0.13,
+        "mean_ms": 0.09
+      },
+      "persist": {
+        "p50_ms": 6.66,
+        "p95_ms": 11.95,
+        "mean_ms": 7.33
+      },
+      "persist_commit": {
+        "p50_ms": 0.62,
+        "p95_ms": 6.07,
+        "mean_ms": 1.22
+      },
+      "persist_write": {
+        "p50_ms": 5.44,
+        "p95_ms": 6.94,
+        "mean_ms": 5.64
+      },
+      "provider": {
+        "p50_ms": 0.4,
+        "p95_ms": 0.46,
+        "mean_ms": 0.4
+      },
+      "total": {
+        "p50_ms": 29.51,
+        "p95_ms": 37.49,
+        "mean_ms": 30.87
+      }
+    },
+    "requests": 20,
+    "min_ms": 55.67,
+    "mean_ms": 91.07,
+    "p50_ms": 103.24,
+    "p90_ms": 119.3,
+    "p95_ms": 123.7,
+    "p99_ms": 127.19,
+    "max_ms": 127.19
+  },
+  "under_10ms_p95": false,
+  "caveat": "Includes loopback HTTP, gateway admission/accounting/persistence and JSON serialization; not a CPU profile.",
+  "rows": [
+    {
+      "index": 0,
+      "wall_ms": 149.84,
+      "upstream_ms": 90.82,
+      "overhead_ms": 59.02,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 5.465,
+        "config": 0.084,
+        "budget_estimate": 0.054,
+        "budget_lookup": 2.874,
+        "budget": 30.267,
+        "provider": 90.82,
+        "persist_write": 9.227,
+        "persist_commit": 2.134,
+        "persist": 11.824,
+        "total": 145.675
+      },
+      "phases_cpu_ms": {
+        "auth": 3.884,
+        "config": 0.084,
+        "budget_estimate": 0.055,
+        "budget_lookup": 1.951,
+        "budget": 12.959,
+        "provider": 0.506,
+        "persist_write": 5.794,
+        "persist_commit": 0.486,
+        "persist": 6.735,
+        "total": 29.567
+      }
+    },
+    {
+      "index": 1,
+      "wall_ms": 217.89,
+      "upstream_ms": 90.7,
+      "overhead_ms": 127.19,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 8.332,
+        "config": 0.087,
+        "budget_estimate": 0.058,
+        "budget_lookup": 5.219,
+        "budget": 48.815,
+        "provider": 90.703,
+        "persist_write": 14.536,
+        "persist_commit": 44.386,
+        "persist": 59.488,
+        "total": 213.884
+      },
+      "phases_cpu_ms": {
+        "auth": 4.131,
+        "config": 0.086,
+        "budget_estimate": 0.058,
+        "budget_lookup": 2.579,
+        "budget": 26.843,
+        "provider": 0.382,
+        "persist_write": 6.822,
+        "persist_commit": 0.623,
+        "persist": 8.002,
+        "total": 44.659
+      }
+    },
+    {
+      "index": 2,
+      "wall_ms": 214.22,
+      "upstream_ms": 90.52,
+      "overhead_ms": 123.7,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 7.866,
+        "config": 0.083,
+        "budget_estimate": 0.057,
+        "budget_lookup": 4.684,
+        "budget": 45.732,
+        "provider": 90.522,
+        "persist_write": 16.05,
+        "persist_commit": 43.551,
+        "persist": 60.199,
+        "total": 210.615
+      },
+      "phases_cpu_ms": {
+        "auth": 3.738,
+        "config": 0.083,
+        "budget_estimate": 0.058,
+        "budget_lookup": 2.405,
+        "budget": 16.378,
+        "provider": 0.412,
+        "persist_write": 6.834,
+        "persist_commit": 0.653,
+        "persist": 8.079,
+        "total": 33.785
+      }
+    },
+    {
+      "index": 3,
+      "wall_ms": 194.82,
+      "upstream_ms": 90.61,
+      "overhead_ms": 104.21,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 4.092,
+        "config": 0.133,
+        "budget_estimate": 0.059,
+        "budget_lookup": 3.102,
+        "budget": 30.505,
+        "provider": 90.616,
+        "persist_write": 8.776,
+        "persist_commit": 49.33,
+        "persist": 58.705,
+        "total": 190.858
+      },
+      "phases_cpu_ms": {
+        "auth": 2.817,
+        "config": 0.133,
+        "budget_estimate": 0.06,
+        "budget_lookup": 2.057,
+        "budget": 12.83,
+        "provider": 0.397,
+        "persist_write": 6.141,
+        "persist_commit": 0.729,
+        "persist": 7.457,
+        "total": 29.101
+      }
+    },
+    {
+      "index": 4,
+      "wall_ms": 161.64,
+      "upstream_ms": 90.87,
+      "overhead_ms": 70.77,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 6.137,
+        "config": 0.146,
+        "budget_estimate": 0.087,
+        "budget_lookup": 3.258,
+        "budget": 41.056,
+        "provider": 90.877,
+        "persist_write": 8.18,
+        "persist_commit": 2.981,
+        "persist": 11.63,
+        "total": 157.542
+      },
+      "phases_cpu_ms": {
+        "auth": 4.405,
+        "config": 0.146,
+        "budget_estimate": 0.087,
+        "budget_lookup": 2.119,
+        "budget": 14.881,
+        "provider": 0.429,
+        "persist_write": 4.787,
+        "persist_commit": 0.564,
+        "persist": 5.812,
+        "total": 31.977
+      }
+    },
+    {
+      "index": 5,
+      "wall_ms": 206.09,
+      "upstream_ms": 90.67,
+      "overhead_ms": 115.42,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 5.288,
+        "config": 0.084,
+        "budget_estimate": 0.054,
+        "budget_lookup": 3.176,
+        "budget": 37.069,
+        "provider": 90.673,
+        "persist_write": 8.599,
+        "persist_commit": 50.641,
+        "persist": 59.692,
+        "total": 200.943
+      },
+      "phases_cpu_ms": {
+        "auth": 3.505,
+        "config": 0.083,
+        "budget_estimate": 0.055,
+        "budget_lookup": 2.17,
+        "budget": 13.01,
+        "provider": 0.448,
+        "persist_write": 5.439,
+        "persist_commit": 6.068,
+        "persist": 11.952,
+        "total": 35.257
+      }
+    },
+    {
+      "index": 6,
+      "wall_ms": 210.04,
+      "upstream_ms": 90.74,
+      "overhead_ms": 119.3,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 5.56,
+        "config": 0.083,
+        "budget_estimate": 0.061,
+        "budget_lookup": 3.525,
+        "budget": 43.323,
+        "provider": 90.748,
+        "persist_write": 8.52,
+        "persist_commit": 50.445,
+        "persist": 59.43,
+        "total": 206.145
+      },
+      "phases_cpu_ms": {
+        "auth": 3.638,
+        "config": 0.083,
+        "budget_estimate": 0.062,
+        "budget_lookup": 2.244,
+        "budget": 13.392,
+        "provider": 0.404,
+        "persist_write": 5.415,
+        "persist_commit": 0.698,
+        "persist": 6.569,
+        "total": 29.651
+      }
+    },
+    {
+      "index": 7,
+      "wall_ms": 194.03,
+      "upstream_ms": 90.79,
+      "overhead_ms": 103.24,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 4.825,
+        "config": 0.084,
+        "budget_estimate": 0.055,
+        "budget_lookup": 2.886,
+        "budget": 30.133,
+        "provider": 90.795,
+        "persist_write": 7.883,
+        "persist_commit": 49.236,
+        "persist": 57.613,
+        "total": 190.039
+      },
+      "phases_cpu_ms": {
+        "auth": 3.779,
+        "config": 0.083,
+        "budget_estimate": 0.056,
+        "budget_lookup": 2.069,
+        "budget": 13.303,
+        "provider": 0.464,
+        "persist_write": 5.41,
+        "persist_commit": 0.763,
+        "persist": 6.657,
+        "total": 29.507
+      }
+    },
+    {
+      "index": 8,
+      "wall_ms": 203.3,
+      "upstream_ms": 90.42,
+      "overhead_ms": 112.88,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 4.336,
+        "config": 0.083,
+        "budget_estimate": 0.055,
+        "budget_lookup": 2.747,
+        "budget": 37.764,
+        "provider": 90.423,
+        "persist_write": 9.363,
+        "persist_commit": 50.439,
+        "persist": 60.256,
+        "total": 199.57
+      },
+      "phases_cpu_ms": {
+        "auth": 2.891,
+        "config": 0.082,
+        "budget_estimate": 0.056,
+        "budget_lookup": 1.843,
+        "budget": 12.564,
+        "provider": 0.276,
+        "persist_write": 6.303,
+        "persist_commit": 0.586,
+        "persist": 7.335,
+        "total": 28.416
+      }
+    },
+    {
+      "index": 9,
+      "wall_ms": 188.77,
+      "upstream_ms": 89.66,
+      "overhead_ms": 99.11,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 5.355,
+        "config": 0.107,
+        "budget_estimate": 0.084,
+        "budget_lookup": 3.401,
+        "budget": 58.889,
+        "provider": 89.662,
+        "persist_write": 8.337,
+        "persist_commit": 6.386,
+        "persist": 15.184,
+        "total": 183.915
+      },
+      "phases_cpu_ms": {
+        "auth": 3.551,
+        "config": 0.107,
+        "budget_estimate": 0.085,
+        "budget_lookup": 2.53,
+        "budget": 17.685,
+        "provider": 0.388,
+        "persist_write": 5.499,
+        "persist_commit": 0.569,
+        "persist": 6.52,
+        "total": 35.628
+      }
+    },
+    {
+      "index": 10,
+      "wall_ms": 148.03,
+      "upstream_ms": 90.87,
+      "overhead_ms": 57.16,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 4.941,
+        "config": 0.085,
+        "budget_estimate": 0.057,
+        "budget_lookup": 3.516,
+        "budget": 30.016,
+        "provider": 90.87,
+        "persist_write": 7.356,
+        "persist_commit": 2.565,
+        "persist": 10.352,
+        "total": 143.929
+      },
+      "phases_cpu_ms": {
+        "auth": 3.679,
+        "config": 0.083,
+        "budget_estimate": 0.057,
+        "budget_lookup": 2.383,
+        "budget": 13.336,
+        "provider": 0.462,
+        "persist_write": 6.938,
+        "persist_commit": 1.473,
+        "persist": 8.834,
+        "total": 32.452
+      }
+    },
+    {
+      "index": 11,
+      "wall_ms": 146.52,
+      "upstream_ms": 90.85,
+      "overhead_ms": 55.67,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 4.741,
+        "config": 0.083,
+        "budget_estimate": 0.055,
+        "budget_lookup": 2.921,
+        "budget": 29.255,
+        "provider": 90.853,
+        "persist_write": 7.938,
+        "persist_commit": 3.125,
+        "persist": 11.525,
+        "total": 142.934
+      },
+      "phases_cpu_ms": {
+        "auth": 3.041,
+        "config": 0.083,
+        "budget_estimate": 0.055,
+        "budget_lookup": 2.358,
+        "budget": 12.58,
+        "provider": 0.461,
+        "persist_write": 4.977,
+        "persist_commit": 0.536,
+        "persist": 5.97,
+        "total": 27.376
+      }
+    },
+    {
+      "index": 12,
+      "wall_ms": 146.66,
+      "upstream_ms": 89.66,
+      "overhead_ms": 57.0,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 5.36,
+        "config": 0.083,
+        "budget_estimate": 0.055,
+        "budget_lookup": 3.528,
+        "budget": 30.742,
+        "provider": 89.668,
+        "persist_write": 6.709,
+        "persist_commit": 3.057,
+        "persist": 10.274,
+        "total": 142.859
+      },
+      "phases_cpu_ms": {
+        "auth": 3.719,
+        "config": 0.082,
+        "budget_estimate": 0.056,
+        "budget_lookup": 2.268,
+        "budget": 13.247,
+        "provider": 0.397,
+        "persist_write": 4.484,
+        "persist_commit": 0.482,
+        "persist": 5.467,
+        "total": 28.077
+      }
+    },
+    {
+      "index": 13,
+      "wall_ms": 194.82,
+      "upstream_ms": 90.86,
+      "overhead_ms": 103.96,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 4.548,
+        "config": 0.084,
+        "budget_estimate": 0.097,
+        "budget_lookup": 2.898,
+        "budget": 30.821,
+        "provider": 90.861,
+        "persist_write": 8.194,
+        "persist_commit": 49.178,
+        "persist": 57.84,
+        "total": 190.816
+      },
+      "phases_cpu_ms": {
+        "auth": 3.382,
+        "config": 0.083,
+        "budget_estimate": 0.098,
+        "budget_lookup": 1.965,
+        "budget": 13.482,
+        "provider": 0.414,
+        "persist_write": 5.196,
+        "persist_commit": 0.699,
+        "persist": 6.355,
+        "total": 29.084
+      }
+    },
+    {
+      "index": 14,
+      "wall_ms": 148.56,
+      "upstream_ms": 89.6,
+      "overhead_ms": 58.96,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 4.394,
+        "config": 0.088,
+        "budget_estimate": 0.059,
+        "budget_lookup": 3.326,
+        "budget": 32.105,
+        "provider": 89.602,
+        "persist_write": 6.234,
+        "persist_commit": 5.38,
+        "persist": 11.928,
+        "total": 144.859
+      },
+      "phases_cpu_ms": {
+        "auth": 2.878,
+        "config": 0.087,
+        "budget_estimate": 0.059,
+        "budget_lookup": 2.412,
+        "budget": 14.143,
+        "provider": 0.333,
+        "persist_write": 2.848,
+        "persist_commit": 0.418,
+        "persist": 3.576,
+        "total": 25.385
+      }
+    },
+    {
+      "index": 15,
+      "wall_ms": 148.09,
+      "upstream_ms": 90.78,
+      "overhead_ms": 57.31,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 2.448,
+        "config": 0.045,
+        "budget_estimate": 0.032,
+        "budget_lookup": 1.1,
+        "budget": 35.274,
+        "provider": 90.786,
+        "persist_write": 7.558,
+        "persist_commit": 2.301,
+        "persist": 10.309,
+        "total": 144.765
+      },
+      "phases_cpu_ms": {
+        "auth": 1.564,
+        "config": 0.045,
+        "budget_estimate": 0.032,
+        "budget_lookup": 0.814,
+        "budget": 12.97,
+        "provider": 0.389,
+        "persist_write": 5.294,
+        "persist_commit": 0.568,
+        "persist": 6.305,
+        "total": 25.498
+      }
+    },
+    {
+      "index": 16,
+      "wall_ms": 197.22,
+      "upstream_ms": 89.68,
+      "overhead_ms": 107.54,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 4.869,
+        "config": 0.085,
+        "budget_estimate": 0.056,
+        "budget_lookup": 3.158,
+        "budget": 30.706,
+        "provider": 89.685,
+        "persist_write": 9.184,
+        "persist_commit": 51.569,
+        "persist": 61.208,
+        "total": 193.226
+      },
+      "phases_cpu_ms": {
+        "auth": 3.679,
+        "config": 0.084,
+        "budget_estimate": 0.056,
+        "budget_lookup": 2.168,
+        "budget": 12.733,
+        "provider": 0.399,
+        "persist_write": 8.022,
+        "persist_commit": 6.822,
+        "persist": 15.289,
+        "total": 37.49
+      }
+    },
+    {
+      "index": 17,
+      "wall_ms": 194.08,
+      "upstream_ms": 89.74,
+      "overhead_ms": 104.34,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 4.52,
+        "config": 0.084,
+        "budget_estimate": 0.055,
+        "budget_lookup": 3.184,
+        "budget": 30.311,
+        "provider": 89.743,
+        "persist_write": 8.392,
+        "persist_commit": 50.125,
+        "persist": 58.973,
+        "total": 190.267
+      },
+      "phases_cpu_ms": {
+        "auth": 3.315,
+        "config": 0.083,
+        "budget_estimate": 0.055,
+        "budget_lookup": 2.225,
+        "budget": 12.777,
+        "provider": 0.382,
+        "persist_write": 5.224,
+        "persist_commit": 0.618,
+        "persist": 6.29,
+        "total": 27.878
+      }
+    },
+    {
+      "index": 18,
+      "wall_ms": 172.56,
+      "upstream_ms": 89.73,
+      "overhead_ms": 82.83,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 4.623,
+        "config": 0.084,
+        "budget_estimate": 0.057,
+        "budget_lookup": 2.813,
+        "budget": 30.993,
+        "provider": 89.737,
+        "persist_write": 7.399,
+        "persist_commit": 28.761,
+        "persist": 36.621,
+        "total": 168.677
+      },
+      "phases_cpu_ms": {
+        "auth": 3.006,
+        "config": 0.083,
+        "budget_estimate": 0.057,
+        "budget_lookup": 2.047,
+        "budget": 12.775,
+        "provider": 0.379,
+        "persist_write": 5.401,
+        "persist_commit": 0.573,
+        "persist": 6.427,
+        "total": 28.08
+      }
+    },
+    {
+      "index": 19,
+      "wall_ms": 193.21,
+      "upstream_ms": 91.45,
+      "overhead_ms": 101.76,
+      "provider": "mock-primary",
+      "phases_ms": {
+        "auth": 4.334,
+        "config": 0.083,
+        "budget_estimate": 0.054,
+        "budget_lookup": 2.768,
+        "budget": 30.233,
+        "provider": 91.451,
+        "persist_write": 8.285,
+        "persist_commit": 44.135,
+        "persist": 53.029,
+        "total": 189.207
+      },
+      "phases_cpu_ms": {
+        "auth": 3.005,
+        "config": 0.083,
+        "budget_estimate": 0.054,
+        "budget_lookup": 1.803,
+        "budget": 12.28,
+        "provider": 0.311,
+        "persist_write": 5.89,
+        "persist_commit": 0.54,
+        "persist": 7.032,
+        "total": 28.447
+      }
+    }
+  ]
+}

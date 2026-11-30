@@ -61,6 +61,7 @@ from app.routing.classes import (
 from app.routing.registry import load_deployments, select_candidates
 from app.schemas import ChatCompletionRequest
 from app.security import AuthContext
+from app.timing import mark, phase
 from app.usage import (
     PRICING_VERSION,
     CostBreakdown,
@@ -176,6 +177,7 @@ class Router:
         budget_hold: BudgetReservation | None = None
         INFLIGHT.inc()
         try:
+            config_started = mark()
             deployments = await load_deployments(session)
             class_policy = resolve_class(body.request_class, await load_request_classes(session))
             candidates = select_candidates(
@@ -185,13 +187,16 @@ class Router:
                 require_streaming=body.stream,
                 class_policy=class_policy,
             )
+            phase("config", config_started)
             attempt_records: list[AttemptRecord] = []
             candidate_index = 0
             request_hash = hashlib.sha256(str(body.cache_key_payload()).encode("utf-8")).hexdigest()
 
             use_cache, reason = eligibility(body, tenant_cache_enabled=auth.cache_enabled)
             if use_cache:
+                cache_started = mark()
                 hit = await self.cache.get(auth.tenant_id, body)
+                phase("cache", cache_started)
                 if hit is not None:
                     cached = self._outcome_from_cache(
                         hit,
@@ -242,6 +247,13 @@ class Router:
             budget_hold = await self._check_budget(
                 session, auth, body, candidates, attempt_bound=attempt_bound
             )
+            # Admission is complete. Release the read transaction (and therefore
+            # the pooled PostgreSQL connection) before the upstream call so a slow
+            # provider cannot pin one connection per concurrent request. A real
+            # reservation already committed inside reserve_budget, so this rollback
+            # never discards a hold.
+            if session.in_transaction():
+                await session.rollback()
 
             last_error: GatewayError | None = None
             attempts = 0
@@ -296,7 +308,7 @@ class Router:
                     failover_count += 1
                     FAILOVERS.labels(from_provider=previous_provider, to_provider=chosen.name).inc()
                 effect = await self.chaos.draw(chosen.name)
-                attempt_started = time.perf_counter()
+                attempt_started = mark()
                 error: GatewayError | None = None
                 result = None
                 try:
@@ -316,7 +328,8 @@ class Router:
                     error = exc
                 except Exception as exc:
                     error = self._wrap_exception(chosen, exc)
-                latency_ms = (time.perf_counter() - attempt_started) * 1000
+                latency_ms = (time.perf_counter() - attempt_started[0]) * 1000
+                phase("provider", attempt_started)
 
                 if error is None and result is not None:
                     health = await self._record_health(
@@ -1043,7 +1056,9 @@ class Router:
         Redis flush cannot silently reset spend. The hold is released in the same
         transaction that records the final cost.
         """
+        started = mark()
         reservation = await reserve_budget(session, auth, body, candidates, attempt_bound=attempt_bound)
+        phase("budget", started)
         reservation.start_heartbeat()
         return reservation
 
@@ -1100,6 +1115,7 @@ class Router:
         idempotency_key: str | None = None,
         budget_hold: BudgetReservation | None = None,
     ) -> None:
+        persist_started = mark()
         hedge = outcome.hedge
         hedge_input = hedge.usage.input_tokens if hedge else 0
         hedge_output = hedge.usage.output_tokens if hedge else 0
@@ -1175,6 +1191,7 @@ class Router:
             response_preview=redact(outcome.content)[:500],
         )
         session.add(record)
+        write_started = mark()
         # The attempt ledger and routing events carry a real FK to the request on
         # PostgreSQL. Flush the parent row before adding children; otherwise
         # autoflush during budget release attempts to insert them first.
@@ -1203,6 +1220,8 @@ class Router:
                 )
             )
         await release_budget(session, budget_hold)
+        phase("persist_write", write_started)
+        commit_started = mark()
         try:
             await session.commit()
         except Exception:
@@ -1212,6 +1231,8 @@ class Router:
             if budget_hold is not None:
                 budget_hold.ids.clear()
                 budget_hold.released = True
+        phase("persist_commit", commit_started)
+        phase("persist", persist_started)
 
     async def _persist_failure(
         self,
@@ -1233,6 +1254,7 @@ class Router:
         idempotency_key: str | None = None,
         budget_hold: BudgetReservation | None = None,
     ) -> None:
+        persist_started = mark()
         last_attempted_provider = next(
             (attempt.provider for attempt in reversed(attempt_records) if attempt.outcome != "breaker_open"),
             None,
@@ -1279,6 +1301,7 @@ class Router:
             request_preview=self._preview_request(body),
         )
         session.add(record)
+        write_started = mark()
         # The attempt ledger and routing events carry a real FK to the request on
         # PostgreSQL. Flush the parent row before adding children; otherwise
         # autoflush during budget release attempts to insert them first.
@@ -1314,6 +1337,8 @@ class Router:
             streamed=str(body.stream).lower(),
         ).inc()
         await release_budget(session, budget_hold)
+        phase("persist_write", write_started)
+        commit_started = mark()
         try:
             await session.commit()
         except Exception:
@@ -1323,6 +1348,8 @@ class Router:
             if budget_hold is not None:
                 budget_hold.ids.clear()
                 budget_hold.released = True
+        phase("persist_commit", commit_started)
+        phase("persist", persist_started)
 
     @staticmethod
     def _attempt_usage(record: AttemptRecord) -> Usage:

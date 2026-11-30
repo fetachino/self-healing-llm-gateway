@@ -101,6 +101,25 @@ async def test_second_worker_observes_the_same_rolling_window(client) -> None:
         await second.close()
 
 
+async def test_record_health_returns_cheap_window_stats(client) -> None:
+    store = get_store()
+    last: dict[str, Any] | None = None
+    for index in range(20):
+        last = await store.record_health(
+            "cheap-stats",
+            ok=index % 4 != 0,
+            latency_ms=float(index + 1),
+            error_class=None if index % 4 != 0 else "server_error",
+            max_samples=10,
+        )
+    assert last is not None
+    snapshot = await store.health_snapshot("cheap-stats", window_seconds=300, max_samples=10)
+    assert last["sample_count"] == snapshot["sample_count"] == 10
+    assert last["failures"] == snapshot["failures"]
+    assert last["error_rate"] == pytest.approx(snapshot["error_rate"])
+    assert last["p95_ms"] == pytest.approx(snapshot["p95_ms"], abs=0.001)
+
+
 async def test_redis_failure_fails_open_without_raising(client) -> None:
     class BrokenScript:
         async def __call__(self, **kwargs: Any) -> Any:

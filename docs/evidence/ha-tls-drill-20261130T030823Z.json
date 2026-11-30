@@ -1,0 +1,83 @@
+{
+  "generated_at": "2026-11-30T03:08:23.329192+00:00",
+  "topology": "single-host local reference: two gateway containers behind HAProxy 2.9 with active /readyz checks and TLS",
+  "base_url": "https://127.0.0.1:8443",
+  "status": "PASS",
+  "steps": {
+    "tls_health": {
+      "passed": true,
+      "status_code": 200,
+      "tls": true
+    },
+    "plaintext_rejected": {
+      "passed": true,
+      "status_code": null,
+      "error": "RemoteProtocolError"
+    },
+    "both_gateways_up": {
+      "passed": true,
+      "servers": {
+        "gateway-a": "UP",
+        "gateway-b": "UP"
+      }
+    },
+    "round_robin": {
+      "passed": true,
+      "requests": 12,
+      "nodes": {
+        "gateway-a": 6,
+        "gateway-b": 6
+      }
+    },
+    "health_removal": {
+      "passed": true,
+      "gateway_b_status": "DOWN",
+      "check_status": "L4TOUT"
+    },
+    "failover_requests": {
+      "passed": true,
+      "requests": 10,
+      "nodes": {
+        "gateway-a": 10,
+        "gateway-b": 0
+      }
+    },
+    "gateway_recovery": {
+      "passed": true,
+      "requests": 12,
+      "nodes": {
+        "gateway-a": 6,
+        "gateway-b": 6
+      },
+      "gateway_b_status": "UP"
+    }
+  },
+  "haproxy": {
+    "gateway-a": {
+      "status": "UP",
+      "check_status": "L7OK",
+      "check_code": "200",
+      "total_requests": 27,
+      "http_5xx": 0
+    },
+    "gateway-b": {
+      "status": "UP",
+      "check_status": "L7OK",
+      "check_code": "200",
+      "total_requests": 17,
+      "http_5xx": 0
+    },
+    "BACKEND": {
+      "status": "UP",
+      "check_status": "",
+      "check_code": "",
+      "total_requests": 44,
+      "http_5xx": 0
+    }
+  },
+  "initial_server_requests": {
+    "gateway-a": 5,
+    "gateway-b": 5
+  },
+  "finished_at": "2026-11-30T03:08:49.218597+00:00"
+}

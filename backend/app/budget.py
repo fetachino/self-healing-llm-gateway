@@ -26,6 +26,7 @@ from app.models import BudgetHold, FeatureBudget, RequestRecord, utcnow
 from app.providers.base import Deployment
 from app.schemas import ChatCompletionRequest
 from app.security import AuthContext
+from app.timing import mark, phase
 
 log = logging.getLogger(__name__)
 
@@ -141,11 +142,14 @@ async def reserve_budget(
     so a feature cannot bypass the tenant budget and a feature limit cannot be
     bypassed by concurrent requests.
     """
+    estimate_started = mark()
     amount = estimate_reservation_usd(body, candidates, attempt_bound)
+    phase("budget_estimate", estimate_started)
     # The request schema defaults an omitted feature to "default", and the
     # ledger stores that same value, so a budget on that row covers unattributed
     # traffic consistently at admission and spend time.
     feature = body.feature
+    lookup_started = mark()
     feature_budget = (
         await session.execute(
             select(FeatureBudget).where(
@@ -154,13 +158,19 @@ async def reserve_budget(
             )
         )
     ).scalar_one_or_none()
+    phase("budget_lookup", lookup_started)
     tenant_limited = auth.daily_budget_usd is not None or auth.monthly_budget_usd is not None
     feature_limited = feature_budget is not None and (
         feature_budget.daily_budget_usd is not None or feature_budget.monthly_budget_usd is not None
     )
     if amount <= 0 or not (tenant_limited or feature_limited):
-        # No configured limit means no hold was created. Report zero so the
-        # request ledger never claims a reservation that does not exist.
+        # No configured limit means no hold was created. Release the read
+        # transaction before the upstream call; otherwise an unbudgeted tenant
+        # pins a pooled PostgreSQL connection for the whole request and a burst
+        # exhausts the pool even though admission is unconstrained.
+        release_started = mark()
+        await session.rollback()
+        phase("budget_release", release_started)
         return BudgetReservation(amount_usd=0.0)
 
     settings = get_settings()

@@ -21,8 +21,10 @@ def _create_engine(url: str) -> AsyncEngine:
         kwargs["poolclass"] = NullPool
     else:
         kwargs["pool_pre_ping"] = True
-        kwargs["pool_size"] = 10
-        kwargs["max_overflow"] = 20
+        settings = get_settings()
+        kwargs["pool_size"] = max(1, settings.db_pool_size)
+        kwargs["max_overflow"] = max(0, settings.db_max_overflow)
+        kwargs["pool_timeout"] = max(1.0, settings.db_pool_timeout)
     return create_async_engine(url, **kwargs)
 
 

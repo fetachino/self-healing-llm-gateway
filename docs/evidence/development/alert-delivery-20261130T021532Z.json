@@ -1,0 +1,110 @@
+{
+  "alert_rules_file": "docker\\prometheus\\alerts.yml",
+  "alert_rules_sha256": "55849edbfe20cec053812515c5527749e081282a48b7f617066c1da044b85763",
+  "all_six_delivered": true,
+  "all_six_resolved": true,
+  "critical_route_count": 1,
+  "default_route_count": 5,
+  "delivered": [
+    {
+      "alertname": "SHGHighErrorRatio",
+      "annotations": {
+        "description": "The gateway has returned errors for more than 5% of requests over five minutes.",
+        "summary": "Gateway client error ratio above 5%"
+      },
+      "path": "/alerts",
+      "severity": "warning",
+      "status": "firing"
+    },
+    {
+      "alertname": "SHGProviderCircuitOpen",
+      "annotations": {
+        "description": "A provider breaker has remained open for at least one minute.",
+        "summary": "Circuit breaker open for {{ $labels.provider }}"
+      },
+      "path": "/alerts",
+      "severity": "warning",
+      "status": "firing"
+    },
+    {
+      "alertname": "SHGHighP95Latency",
+      "annotations": {
+        "description": "p95 end-to-end latency has exceeded five seconds for ten minutes.",
+        "summary": "Gateway p95 latency above five seconds"
+      },
+      "path": "/alerts",
+      "severity": "warning",
+      "status": "firing"
+    },
+    {
+      "alertname": "SHGBudgetRejections",
+      "annotations": {
+        "description": "At least one request per ten minutes is being rejected by a tenant or feature budget.",
+        "summary": "Budget admission rejections are occurring"
+      },
+      "path": "/alerts",
+      "severity": "info",
+      "status": "firing"
+    },
+    {
+      "alertname": "SHGQueueBacklog",
+      "annotations": {
+        "description": "The pending deferred queue has exceeded 100 jobs for ten minutes.",
+        "summary": "Deferred queue backlog above 100 pending jobs"
+      },
+      "path": "/alerts",
+      "severity": "warning",
+      "status": "firing"
+    },
+    {
+      "alertname": "SHGNoSuccessfulRequests",
+      "annotations": {
+        "description": "Requests are arriving, but none has succeeded for ten minutes.",
+        "summary": "Gateway is serving traffic but no request succeeds"
+      },
+      "path": "/critical",
+      "severity": "critical",
+      "status": "firing"
+    }
+  ],
+  "finished_at": "2026-11-30T02:16:21.864581+00:00",
+  "method": "Alertmanager v2 API delivery drill; promtool validates Prometheus expressions",
+  "passed": true,
+  "receiver_down": {
+    "failure_increased": true,
+    "failures_after": 1.0,
+    "failures_before": 0.0
+  },
+  "receiver_restored": true,
+  "resolved": [
+    "SHGBudgetRejections",
+    "SHGHighErrorRatio",
+    "SHGHighP95Latency",
+    "SHGNoSuccessfulRequests",
+    "SHGProviderCircuitOpen",
+    "SHGQueueBacklog"
+  ],
+  "rules": [
+    "SHGHighErrorRatio",
+    "SHGProviderCircuitOpen",
+    "SHGHighP95Latency",
+    "SHGBudgetRejections",
+    "SHGQueueBacklog",
+    "SHGNoSuccessfulRequests"
+  ],
+  "scenario": "alert_delivery",
+  "started_at": "2026-11-30T02:15:32.905223+00:00",
+  "submitted": [
+    "SHGBudgetRejections",
+    "SHGHighErrorRatio",
+    "SHGHighP95Latency",
+    "SHGNoSuccessfulRequests",
+    "SHGProviderCircuitOpen",
+    "SHGQueueBacklog"
+  ],
+  "suppression": {
+    "silence_created": true,
+    "silence_id": "51e52033-70b7-46ed-8f30-29e190919be1",
+    "warning_suppressed": true
+  }
+}

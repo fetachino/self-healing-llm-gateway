@@ -1,0 +1,273 @@
+{
+  "base_url": "http://127.0.0.1:8000",
+  "client_process_cpu_s": 5.172,
+  "containers": [],
+  "finished_at": "2026-11-30T02:30:46.323857+00:00",
+  "gateway": {
+    "status": "ok",
+    "version": "1.4.0"
+  },
+  "levels": [
+    {
+      "active_samples": 39,
+      "active_series": [
+        2048.0,
+        2049.0,
+        2048.0,
+        2048.0,
+        2031.0,
+        1998.0,
+        1931.0,
+        1902.0,
+        1873.0,
+        1847.0,
+        1822.0,
+        1813.0,
+        1802.0,
+        1779.0,
+        1742.0,
+        1702.0,
+        1665.0,
+        1641.0,
+        1563.0,
+        1502.0,
+        1460.0,
+        1394.0,
+        1359.0,
+        1342.0,
+        1272.0,
+        1202.0,
+        1128.0,
+        1049.0,
+        973.0,
+        890.0,
+        767.0,
+        696.0,
+        615.0,
+        534.0,
+        445.0,
+        320.0,
+        234.0,
+        157.0,
+        30.0
+      ],
+      "attained": false,
+      "attainment_ratio": 1.0,
+      "connect_wall_ms": 1332.26,
+      "container_samples": [],
+      "failure_sample": [
+        [
+          "HTTP/1.1 500 Internal Server Error {\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":tr",
+          18
+        ],
+        [
+          "HTTP/1.1 503 Service Unavailable {\"error\":{\"message\":\"No healthy provider is currently eligible for this model\",\"type\":\"all_providers_unavailable\",\"code\":\"all_providers_unavailable",
+          9
+        ]
+      ],
+      "http_200": 2021,
+      "open_error_sample": [],
+      "open_failures": 0,
+      "opened_connections": 2048,
+      "peak_active_http_requests": 2049.0,
+      "requests": 2048,
+      "send_to_eof_wall_ms": 38453.81,
+      "server_timing_cpu_ms": {
+        "auth": {
+          "count": 2021,
+          "max": 27256.16,
+          "mean": 9815.07,
+          "p50": 8273.32,
+          "p95": 20695.92,
+          "p99": 26070.68
+        },
+        "budget": {
+          "count": 2021,
+          "max": 27373.36,
+          "mean": 5972.38,
+          "p50": 6749.62,
+          "p95": 18069.93,
+          "p99": 21362.87
+        },
+        "budget_estimate": {
+          "count": 2021,
+          "max": 2.97,
+          "mean": 0.06,
+          "p50": 0.05,
+          "p95": 0.1,
+          "p99": 0.14
+        },
+        "budget_lookup": {
+          "count": 2021,
+          "max": 27290.52,
+          "mean": 5911.01,
+          "p50": 6686.23,
+          "p95": 17999.13,
+          "p99": 21220.24
+        },
+        "config": {
+          "count": 2021,
+          "max": 22764.31,
+          "mean": 876.84,
+          "p50": 0.07,
+          "p95": 7670.53,
+          "p99": 13592.58
+        },
+        "persist": {
+          "count": 2021,
+          "max": 20405.04,
+          "mean": 3011.65,
+          "p50": 595.75,
+          "p95": 11453.92,
+          "p99": 14208.24
+        },
+        "persist_commit": {
+          "count": 2021,
+          "max": 775.63,
+          "mean": 226.3,
+          "p50": 202.43,
+          "p95": 421.79,
+          "p99": 657.95
+        },
+        "persist_write": {
+          "count": 2021,
+          "max": 20245.48,
+          "mean": 2784.9,
+          "p50": 323.31,
+          "p95": 11219.02,
+          "p99": 14023.33
+        },
+        "provider": {
+          "count": 2021,
+          "max": 665.64,
+          "mean": 230.35,
+          "p50": 211.43,
+          "p95": 366.83,
+          "p99": 661.59
+        },
+        "total": {
+          "count": 2021,
+          "max": 35663.04,
+          "mean": 23673.17,
+          "p50": 25007.21,
+          "p95": 34159.29,
+          "p99": 34490.69
+        }
+      },
+      "server_timing_ms": {
+        "auth": {
+          "count": 2021,
+          "max": 28988.51,
+          "mean": 10269.69,
+          "p50": 8523.19,
+          "p95": 21812.9,
+          "p99": 27729.63
+        },
+        "budget": {
+          "count": 2021,
+          "max": 29057.87,
+          "mean": 6433.27,
+          "p50": 7469.39,
+          "p95": 19470.48,
+          "p99": 22865.79
+        },
+        "budget_estimate": {
+          "count": 2021,
+          "max": 2.96,
+          "mean": 0.06,
+          "p50": 0.05,
+          "p95": 0.1,
+          "p99": 0.15
+        },
+        "budget_lookup": {
+          "count": 2021,
+          "max": 28974.99,
+          "mean": 6368.3,
+          "p50": 7391.16,
+          "p95": 19357.77,
+          "p99": 22780.52
+        },
+        "config": {
+          "count": 2021,
+          "max": 24329.16,
+          "mean": 939.11,
+          "p50": 0.07,
+          "p95": 7993.22,
+          "p99": 14790.41
+        },
+        "persist": {
+          "count": 2021,
+          "max": 21881.25,
+          "mean": 3209.74,
+          "p50": 652.97,
+          "p95": 12156.94,
+          "p99": 15085.63
+        },
+        "persist_commit": {
+          "count": 2021,
+          "max": 777.63,
+          "mean": 239.63,
+          "p50": 208.66,
+          "p95": 468.49,
+          "p99": 667.99
+        },
+        "persist_write": {
+          "count": 2021,
+          "max": 21720.11,
+          "mean": 2969.54,
+          "p50": 352.01,
+          "p95": 11920.52,
+          "p99": 14902.16
+        },
+        "provider": {
+          "count": 2021,
+          "max": 675.68,
+          "mean": 241.86,
+          "p50": 218.73,
+          "p95": 389.19,
+          "p99": 671.63
+        },
+        "total": {
+          "count": 2021,
+          "max": 38058.1,
+          "mean": 25452.51,
+          "p50": 26711.97,
+          "p95": 36552.09,
+          "p99": 36883.54
+        }
+      },
+      "success_rate": 0.9868,
+      "target_connections": 2048,
+      "throughput_connections_per_s": 52.56,
+      "ttfb_ms": {
+        "count": 2021,
+        "max": 38452.65,
+        "mean": 26827.52,
+        "p50": 28173.11,
+        "p95": 38034.27,
+        "p99": 38385.33
+      }
+    }
+  ],
+  "method": {
+    "attained": "opened >= N, HTTP 200 >= 99%, peak active >= 90% of N",
+    "connections": "N raw asyncio TCP sockets opened before any request is sent",
+    "inflight": "peak shg_http_requests_active scraped every 250 ms",
+    "request": "one POST /v1/chat/completions per connection, Connection: close, cache=false"
+  },
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "scenario": "concurrent_connection_ramp",
+  "started_at": "2026-11-30T02:29:54.408717+00:00",
+  "stopped_early": "level 2048 did not attain 2048 concurrent in-app requests",
+  "tenant": {
+    "daily_budget_usd": null,
+    "monthly_budget_usd": null,
+    "source": "created_for_ramp",
+    "tenant_id": "6893e3c0-c9d0-4c38-a0b2-433d2b6f7710",
+    "tenant_name": "bench-conn-39c83d97"
+  },
+  "web_backlog": "8192",
+  "web_limit_concurrency": "6000",
+  "worker_count": "1"
+}

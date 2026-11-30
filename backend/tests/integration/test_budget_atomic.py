@@ -73,6 +73,19 @@ def test_reservation_covers_every_possible_attempt() -> None:
     assert estimate_reservation_usd(body, [_deployment()], attempt_bound=0) == one_call
 
 
+async def test_unbudgeted_reservation_releases_the_read_transaction(client) -> None:
+    async with get_session_factory()() as session:
+        tenant = Tenant(name="budget-none")
+        session.add(tenant)
+        await session.commit()
+        # Simulate the engine's authentication read before reservation.
+        await session.execute(select(Tenant).where(Tenant.id == tenant.id))
+        assert session.in_transaction()
+        reservation = await reserve_budget(session, _auth(tenant, daily=None), _body(), [_deployment()])
+        assert reservation.amount_usd == 0
+        assert not session.in_transaction(), "connection must return to the pool before upstream I/O"
+
+
 async def test_concurrent_reservations_cannot_both_overspend(client) -> None:
     async with get_session_factory()() as session:
         tenant = Tenant(name="budget-atomic")

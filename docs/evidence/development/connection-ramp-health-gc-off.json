@@ -1,0 +1,247 @@
+{
+  "base_url": "http://127.0.0.1:8000",
+  "client_process_cpu_s": 2.688,
+  "containers": [
+    "self-healing-llm-gateway-backend-1"
+  ],
+  "finished_at": "2026-11-30T01:46:29.963601+00:00",
+  "gateway": {
+    "status": "ok",
+    "version": "1.4.0"
+  },
+  "levels": [
+    {
+      "active_samples": 5,
+      "active_series": [
+        0.0,
+        64.0,
+        64.0,
+        61.0,
+        24.0
+      ],
+      "attained": true,
+      "attainment_ratio": 1.0,
+      "connect_wall_ms": 38.55,
+      "container_samples": [
+        {
+          "at": "2026-11-30T01:46:25.459464+00:00",
+          "container": "self-healing-llm-gateway-backend-1",
+          "cpu_percent": "98.99%",
+          "memory": "217.5MiB / 1GiB",
+          "pids": "6"
+        },
+        {
+          "at": "2026-11-30T01:46:27.566990+00:00",
+          "container": "self-healing-llm-gateway-backend-1",
+          "cpu_percent": "93.61%",
+          "memory": "209.3MiB / 1GiB",
+          "pids": "5"
+        }
+      ],
+      "failure_sample": [],
+      "http_200": 64,
+      "open_error_sample": [],
+      "open_failures": 0,
+      "opened_connections": 64,
+      "peak_active_http_requests": 64.0,
+      "requests": 64,
+      "send_to_eof_wall_ms": 3502.86,
+      "server_timing_cpu_ms": {
+        "auth": {
+          "count": 64,
+          "max": 1678.53,
+          "mean": 1288.34,
+          "p50": 1295.52,
+          "p95": 1628.29,
+          "p99": 1644.86
+        },
+        "budget": {
+          "count": 64,
+          "max": 1102.28,
+          "mean": 268.01,
+          "p50": 238.35,
+          "p95": 580.03,
+          "p99": 1093.29
+        },
+        "budget_estimate": {
+          "count": 64,
+          "max": 0.36,
+          "mean": 0.07,
+          "p50": 0.06,
+          "p95": 0.12,
+          "p99": 0.24
+        },
+        "budget_lookup": {
+          "count": 64,
+          "max": 1102.15,
+          "mean": 267.85,
+          "p50": 238.16,
+          "p95": 579.9,
+          "p99": 1093.11
+        },
+        "config": {
+          "count": 64,
+          "max": 0.26,
+          "mean": 0.08,
+          "p50": 0.08,
+          "p95": 0.15,
+          "p99": 0.23
+        },
+        "persist": {
+          "count": 64,
+          "max": 843.41,
+          "mean": 508.02,
+          "p50": 561.02,
+          "p95": 822.94,
+          "p99": 842.51
+        },
+        "persist_commit": {
+          "count": 64,
+          "max": 520.09,
+          "mean": 150.97,
+          "p50": 83.65,
+          "p95": 497.55,
+          "p99": 518.11
+        },
+        "persist_write": {
+          "count": 64,
+          "max": 753.58,
+          "mean": 356.63,
+          "p50": 299.84,
+          "p95": 722.72,
+          "p99": 742.29
+        },
+        "provider": {
+          "count": 64,
+          "max": 409.67,
+          "mean": 143.82,
+          "p50": 110.64,
+          "p95": 394.04,
+          "p99": 394.3
+        },
+        "total": {
+          "count": 64,
+          "max": 2758.52,
+          "mean": 2573.87,
+          "p50": 2634.03,
+          "p95": 2750.48,
+          "p99": 2756.09
+        }
+      },
+      "server_timing_ms": {
+        "auth": {
+          "count": 64,
+          "max": 2306.22,
+          "mean": 1847.66,
+          "p50": 1905.28,
+          "p95": 2255.93,
+          "p99": 2272.5
+        },
+        "budget": {
+          "count": 64,
+          "max": 1608.98,
+          "mean": 312.71,
+          "p50": 286.88,
+          "p95": 677.9,
+          "p99": 1599.98
+        },
+        "budget_estimate": {
+          "count": 64,
+          "max": 0.36,
+          "mean": 0.07,
+          "p50": 0.06,
+          "p95": 0.12,
+          "p99": 0.24
+        },
+        "budget_lookup": {
+          "count": 64,
+          "max": 1608.84,
+          "mean": 312.54,
+          "p50": 286.73,
+          "p95": 677.75,
+          "p99": 1599.79
+        },
+        "config": {
+          "count": 64,
+          "max": 9.01,
+          "mean": 0.22,
+          "p50": 0.08,
+          "p95": 0.15,
+          "p99": 0.27
+        },
+        "persist": {
+          "count": 64,
+          "max": 897.1,
+          "mean": 534.6,
+          "p50": 608.42,
+          "p95": 876.63,
+          "p99": 896.2
+        },
+        "persist_commit": {
+          "count": 64,
+          "max": 520.16,
+          "mean": 155.93,
+          "p50": 87.93,
+          "p95": 497.62,
+          "p99": 518.17
+        },
+        "persist_write": {
+          "count": 64,
+          "max": 791.69,
+          "mean": 378.22,
+          "p50": 316.42,
+          "p95": 771.11,
+          "p99": 773.47
+        },
+        "provider": {
+          "count": 64,
+          "max": 409.71,
+          "mean": 151.33,
+          "p50": 115.07,
+          "p95": 394.08,
+          "p99": 394.35
+        },
+        "total": {
+          "count": 64,
+          "max": 3483.67,
+          "mean": 3251.11,
+          "p50": 3311.17,
+          "p95": 3431.93,
+          "p99": 3479.66
+        }
+      },
+      "success_rate": 1.0,
+      "target_connections": 64,
+      "throughput_connections_per_s": 18.27,
+      "ttfb_ms": {
+        "count": 64,
+        "max": 3502.36,
+        "mean": 3301.52,
+        "p50": 3363.77,
+        "p95": 3448.13,
+        "p99": 3497.69
+      }
+    }
+  ],
+  "method": {
+    "attained": "opened >= N, HTTP 200 >= 99%, peak active >= 90% of N",
+    "connections": "N raw asyncio TCP sockets opened before any request is sent",
+    "inflight": "peak shg_http_requests_active scraped every 250 ms",
+    "request": "one POST /v1/chat/completions per connection, Connection: close, cache=false"
+  },
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "scenario": "concurrent_connection_ramp",
+  "started_at": "2026-11-30T01:46:22.059418+00:00",
+  "stopped_early": null,
+  "tenant": {
+    "daily_budget_usd": null,
+    "monthly_budget_usd": null,
+    "source": "created_for_ramp",
+    "tenant_id": "0e4a9e90-19b7-4434-8444-5e2f42025bda",
+    "tenant_name": "bench-conn-31ac2de3"
+  },
+  "web_backlog": "2048",
+  "web_limit_concurrency": "1000",
+  "worker_count": "1"
+}

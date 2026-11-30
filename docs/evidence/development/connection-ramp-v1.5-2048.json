@@ -1,0 +1,306 @@
+{
+  "base_url": "http://127.0.0.1:8000",
+  "client_process_cpu_s": 4.047,
+  "containers": [],
+  "finished_at": "2026-11-30T02:20:33.999106+00:00",
+  "gateway": {
+    "status": "ok",
+    "version": "1.4.0"
+  },
+  "levels": [
+    {
+      "active_samples": 76,
+      "active_series": [
+        0.0,
+        2048.0,
+        2048.0,
+        2048.0,
+        2048.0,
+        2025.0,
+        2013.0,
+        1996.0,
+        1986.0,
+        1981.0,
+        1968.0,
+        1959.0,
+        1952.0,
+        1951.0,
+        1940.0,
+        1926.0,
+        1912.0,
+        1899.0,
+        1887.0,
+        1882.0,
+        1867.0,
+        1851.0,
+        1838.0,
+        1826.0,
+        1806.0,
+        1792.0,
+        1784.0,
+        1773.0,
+        1747.0,
+        1728.0,
+        1697.0,
+        1674.0,
+        1659.0,
+        1632.0,
+        1610.0,
+        1596.0,
+        1574.0,
+        1543.0,
+        1512.0,
+        1485.0,
+        1459.0,
+        1438.0,
+        1417.0,
+        1399.0,
+        1383.0,
+        1360.0,
+        1331.0,
+        1314.0,
+        1290.0,
+        1267.0,
+        1247.0,
+        1227.0,
+        1204.0,
+        1184.0,
+        1153.0,
+        1112.0,
+        1071.0,
+        1011.0,
+        827.0,
+        783.0,
+        747.0,
+        702.0,
+        668.0,
+        616.0,
+        571.0,
+        526.0,
+        478.0,
+        440.0,
+        399.0,
+        357.0,
+        304.0,
+        245.0,
+        182.0,
+        128.0,
+        67.0,
+        6.0
+      ],
+      "attained": false,
+      "attainment_ratio": 1.0,
+      "connect_wall_ms": 1417.39,
+      "container_samples": [],
+      "failure_sample": [
+        [
+          "HTTP/1.1 500 Internal Server Error {\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":tr",
+          309
+        ]
+      ],
+      "http_200": 1739,
+      "open_error_sample": [],
+      "open_failures": 0,
+      "opened_connections": 2048,
+      "peak_active_http_requests": 2048.0,
+      "requests": 2048,
+      "send_to_eof_wall_ms": 48857.99,
+      "server_timing_cpu_ms": {
+        "auth": {
+          "count": 1739,
+          "max": 28144.12,
+          "mean": 12079.45,
+          "p50": 11046.78,
+          "p95": 23891.34,
+          "p99": 27878.83
+        },
+        "budget": {
+          "count": 1739,
+          "max": 29389.71,
+          "mean": 8160.75,
+          "p50": 11084.22,
+          "p95": 25425.4,
+          "p99": 26706.94
+        },
+        "budget_estimate": {
+          "count": 1739,
+          "max": 1.14,
+          "mean": 0.06,
+          "p50": 0.06,
+          "p95": 0.11,
+          "p99": 0.16
+        },
+        "budget_lookup": {
+          "count": 1739,
+          "max": 29389.6,
+          "mean": 8160.6,
+          "p50": 11084.08,
+          "p95": 25425.09,
+          "p99": 26706.83
+        },
+        "config": {
+          "count": 1739,
+          "max": 28098.75,
+          "mean": 550.08,
+          "p50": 0.08,
+          "p95": 104.08,
+          "p99": 23777.03
+        },
+        "persist": {
+          "count": 1739,
+          "max": 29254.04,
+          "mean": 4905.84,
+          "p50": 300.31,
+          "p95": 20721.73,
+          "p99": 26380.67
+        },
+        "persist_commit": {
+          "count": 1739,
+          "max": 1249.79,
+          "mean": 101.18,
+          "p50": 64.43,
+          "p95": 292.22,
+          "p99": 981.23
+        },
+        "persist_write": {
+          "count": 1739,
+          "max": 29030.78,
+          "mean": 4804.2,
+          "p50": 158.38,
+          "p95": 20666.92,
+          "p99": 26020.46
+        },
+        "provider": {
+          "count": 1739,
+          "max": 870.84,
+          "mean": 130.9,
+          "p50": 117.64,
+          "p95": 214.57,
+          "p99": 378.86
+        },
+        "total": {
+          "count": 1739,
+          "max": 45569.65,
+          "mean": 29739.38,
+          "p50": 29021.29,
+          "p95": 43722.32,
+          "p99": 45234.25
+        }
+      },
+      "server_timing_ms": {
+        "auth": {
+          "count": 1739,
+          "max": 30188.87,
+          "mean": 13080.79,
+          "p50": 11954.3,
+          "p95": 25871.17,
+          "p99": 29923.38
+        },
+        "budget": {
+          "count": 1739,
+          "max": 31962.6,
+          "mean": 8760.68,
+          "p50": 12087.9,
+          "p95": 27331.82,
+          "p99": 28577.4
+        },
+        "budget_estimate": {
+          "count": 1739,
+          "max": 1.17,
+          "mean": 0.06,
+          "p50": 0.06,
+          "p95": 0.1,
+          "p99": 0.16
+        },
+        "budget_lookup": {
+          "count": 1739,
+          "max": 31962.49,
+          "mean": 8760.47,
+          "p50": 12087.76,
+          "p95": 27331.61,
+          "p99": 28577.28
+        },
+        "config": {
+          "count": 1739,
+          "max": 30037.47,
+          "mean": 593.14,
+          "p50": 0.08,
+          "p95": 106.79,
+          "p99": 25560.01
+        },
+        "persist": {
+          "count": 1739,
+          "max": 31734.84,
+          "mean": 5236.9,
+          "p50": 319.11,
+          "p95": 21881.23,
+          "p99": 28284.02
+        },
+        "persist_commit": {
+          "count": 1739,
+          "max": 1668.47,
+          "mean": 107.83,
+          "p50": 66.61,
+          "p95": 303.99,
+          "p99": 998.12
+        },
+        "persist_write": {
+          "count": 1739,
+          "max": 31511.56,
+          "mean": 5128.47,
+          "p50": 168.62,
+          "p95": 21826.39,
+          "p99": 27989.87
+        },
+        "provider": {
+          "count": 1739,
+          "max": 875.55,
+          "mean": 138.11,
+          "p50": 120.84,
+          "p95": 232.46,
+          "p99": 392.3
+        },
+        "total": {
+          "count": 1739,
+          "max": 48430.84,
+          "mean": 31762.0,
+          "p50": 31064.01,
+          "p95": 46580.08,
+          "p99": 48095.3
+        }
+      },
+      "success_rate": 0.8491,
+      "target_connections": 2048,
+      "throughput_connections_per_s": 35.59,
+      "ttfb_ms": {
+        "count": 1739,
+        "max": 48856.64,
+        "mean": 33207.18,
+        "p50": 33140.86,
+        "p95": 48327.24,
+        "p99": 48783.95
+      }
+    }
+  ],
+  "method": {
+    "attained": "opened >= N, HTTP 200 >= 99%, peak active >= 90% of N",
+    "connections": "N raw asyncio TCP sockets opened before any request is sent",
+    "inflight": "peak shg_http_requests_active scraped every 250 ms",
+    "request": "one POST /v1/chat/completions per connection, Connection: close, cache=false"
+  },
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "scenario": "concurrent_connection_ramp",
+  "started_at": "2026-11-30T02:19:38.609524+00:00",
+  "stopped_early": "level 2048 did not attain 2048 concurrent in-app requests",
+  "tenant": {
+    "daily_budget_usd": null,
+    "monthly_budget_usd": null,
+    "source": "created_for_ramp",
+    "tenant_id": "67343be4-ce5d-4862-819c-0c368ca2e715",
+    "tenant_name": "bench-conn-0daabd47"
+  },
+  "web_backlog": "8192",
+  "web_limit_concurrency": "6000",
+  "worker_count": "1"
+}

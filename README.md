@@ -67,13 +67,14 @@ It is built as a real service rather than a routing demo: PostgreSQL stores tena
 
 **What is verified in this repository**
 
-- **234 backend tests pass** on SQLite with Redis DB 15; the same suite is run against PostgreSQL 16.
-- Ruff lint and formatting pass; MyPy reports no issues across 38 backend source files.
-- 4 frontend unit tests pass; the React dashboard builds for production. The committed 6-test Playwright dashboard suite remains available for a running stack. `npm audit` reports 0 vulnerabilities.
-- The **production profile** is built and started from a fresh Compose project and empty volumes in the v1.4 verification: migrations ran to head, the API became ready only after an enabled provider was registered, the nginx API path and metrics authentication worked, and services ran with `no-new-privileges` and memory/CPU limits. The backend and unprivileged frontend run non-root; the v1.3 readiness run separately records the placeholder-secret and schema startup guards. See [Production deployment and verification](docs/production-deployment.md).
+- **243 backend tests pass** on SQLite with Redis DB 15; the same suite passes against PostgreSQL 16.
+- Ruff lint and formatting pass; MyPy reports no issues across the backend source scope.
+- 4 frontend unit tests pass; the React dashboard builds for production. The committed 6-test Playwright dashboard suite passes against a running stack. `npm audit` reports 0 vulnerabilities.
+- The **production profile** is built and started from a fresh Compose project and empty volumes in the v1.5 verification: migrations ran to head, the API became ready only after an enabled provider was registered, the nginx API path and request ledger worked, and services ran with `no-new-privileges` and memory/CPU limits. The backend and unprivileged frontend run non-root. See [Production deployment and verification](docs/production-deployment.md).
 - All 14 Grafana panels are queried through Grafana's API; the two cost/hour panels read PostgreSQL attribution rows.
-- The **24-entry v1.4 benchmark** in section 20 was run with one worker, PostgreSQL, Redis and the mock fleet; 23 entries executed and `multi_worker_consistency` was skipped for the single-worker run. Raw JSON and methodology are committed under [`benchmarks/RESULTS-v2.md`](benchmarks/RESULTS-v2.md); the 12-scenario v1.3 evidence is retained separately.
-- Tenant administration, hashed API-key issuance/revocation, six Prometheus alert rules, executable PostgreSQL/Redis restore drills and restart drills are included. See [API](docs/api.md), [production deployment](docs/production-deployment.md) and [traceability](docs/v1.4.0-requirements-traceability.md).
+- The **24-entry v1.5 benchmark** in section 20 was run with one worker, PostgreSQL, Redis and the mock fleet; 23 entries executed and `multi_worker_consistency` was skipped for the single-worker run. It is a separate run from the retained v1.4.0 table. Raw JSON and methodology are committed under [`benchmarks/RESULTS-v1.5.md`](benchmarks/RESULTS-v1.5.md).
+- The connection ramp opened and completed **5,000 simultaneous TCP connections** with 5,000 HTTP 200 responses and peak active 5,001; see [connection ramp](docs/connection-ramp-v1.5.md). This is a capacity result, not a low-latency claim.
+- Tenant administration, hashed API-key issuance/revocation, six Prometheus alert rules, executable PostgreSQL/Redis restore drills and restart drills are included. See [API](docs/api.md), [production deployment](docs/production-deployment.md) and [v1.5.0 traceability](docs/v1.5.0-requirements-traceability.md).
 - Three real LiteLLM provider configurations (OpenAI, Anthropic, Gemini) are seeded disabled, with independent credential variables and structural validation. **Live commercial-provider verification was BLOCKED/NOT RUN** because no provider credentials were present; no live model response is claimed.
 
 ## 2. The problem
@@ -634,21 +635,78 @@ docker compose build
 
 Current verification results:
 
-- `234 passed in 101.62s` on SQLite with Redis DB 15 for shared gateway state.
-- `234 passed in 190.51s` against PostgreSQL 16 with the same suite and a dedicated test database.
-- `ruff check app tests`: all checks passed; `ruff format --check app tests`: 77 files clean.
-- `mypy app`: success, no issues in 38 source files.
-- 4 frontend unit tests pass (`vitest run`); the committed 6-test Playwright suite remains available for a running stack. The production build transforms 473 modules. `npm audit` reports 0 vulnerabilities.
-- Compose: config valid, both images build. The isolated **v1.4.0 production profile** started on fresh volumes, applied every migration through `c2a4e6f8b901`, returned `/healthz: 200` with version `1.4.0` and `/readyz: 503` before provider registration, then `/readyz: 200` after an enabled provider was added. The API worked through nginx, the request detail exposed one successful attempt with `pricing_version=2026-12-01`, unauthenticated `/metrics` returned `401` and a token request `200`, nginx `/metrics` returned `404`, Prometheus was `up`, Grafana was healthy and all 14 panels returned data. The backend ran non-root `gateway` and the frontend used the unprivileged nginx image (UID 101); all services used `no-new-privileges`, memory/CPU limits and `unless-stopped`. See `docs/evidence/production-profile-20261129T234645Z.json`.
+- `243 passed in 144.77s` on SQLite with Redis DB 15 for shared gateway state.
+- `243 passed in 224.54s` against PostgreSQL 16 with the same suite and a dedicated test database.
+- `ruff check app tests`: all checks passed; `ruff format --check app tests` passes.
+- `mypy app`: success, no issues in the CI scope.
+- 4 frontend unit tests pass (`vitest run`); the committed 6-test Playwright suite passes. The production build succeeds. `npm audit` reports 0 vulnerabilities.
+- Compose: config valid, both images build. The isolated **v1.5.0 production profile** started on fresh volumes, applied every migration through `c2a4e6f8b901`, returned `/healthz: 200` with version `1.5.0` and `/readyz: 503` before provider registration, then `/readyz: 200` after an enabled provider was added. The API worked through nginx, the ledger returned the request with `pricing_version=2026-12-01`, unauthenticated `/metrics` returned `401` and a token request `200`, nginx `/metrics` returned `404`, Prometheus was `up`, Grafana was healthy and all 14 panels returned data. The backend ran non-root `gateway` and the frontend used the unprivileged nginx image (UID 101); all services used `no-new-privileges`, memory/CPU limits and `unless-stopped`. See `docs/evidence/production-profile-20261130T041239Z.json`.
 - Alembic: a fresh PostgreSQL database upgrades through `c2a4e6f8b901` (head) and `alembic check` reports `No new upgrade operations detected`; the populated migration tests upgrade, downgrade, and re-upgrade while preserving rows.
-- Grafana: all 14 panels returned data through `/api/ds/query`; panel 13 (cost/hour by tenant) and panel 14 (cost/hour by feature) returned PostgreSQL attribution rows. The verifier is `scripts/verify_grafana_panels.mjs`; v1.4 production result: `docs/evidence/grafana-production-20261129T234645Z.json`.
+- Grafana: all 14 panels returned data through `/api/ds/query`; panel 13 (cost/hour by tenant) and panel 14 (cost/hour by feature) returned PostgreSQL attribution rows. The verifier is `scripts/verify_grafana_panels.mjs`; retained v1.4 production result: `docs/evidence/grafana-production-20261129T234645Z.json`. The v1.5 production-profile smoke re-checked Grafana health, not every panel.
 - Provider validation returns distinct `openai`, `anthropic`, and `gemini` families for the three LiteLLM rows and reports missing credentials without leaking values. Mocked adapter tests cover auth failure, 429, timeout, malformed output, and outage. **Live commercial-provider verification was BLOCKED/NOT RUN**: no `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY` was available, and no mock result is presented as a live pass. See [`docs/live-provider-smoke.md`](docs/live-provider-smoke.md).
 
 The suite covers rolling-health percentile/expiry/concurrency/multi-worker behavior, threshold and per-provider breaker policy, half-open probes and recovery, request-class file validation/persistence/cache behavior, class-aware ordering and retries, opt-in hedging and loser accounting, attribution/cache savings/tenant isolation, retries and failover, cache eligibility, atomic tenant/feature budget admission, concurrent feature isolation, per-attempt accounting for success/failure/streaming/cancellation, streaming success usage/cost, idempotency, PostgreSQL-backed deferred queue success/dead-letter/retry/lease fencing/depth races, Redis due-index claims by two concurrent workers, API validation and error envelopes, chaos injection/clearing, authentication, admin analytics, provider configuration and credential-presence validation, CORS env parsing, production secret rejection, and populated v1.0.1/v1.1.0 migration paths. CI runs Ruff, MyPy, the full backend suite on SQLite and PostgreSQL 16, frontend unit tests, Playwright browser interaction tests, the frontend production build, and Compose configuration checks. The live provider smoke test is opt-in/manual and is never a substitute for the mock suite. See [`docs/testing.md`](docs/testing.md) for exact commands and mock-versus-live boundaries.
 
 ## 20. Benchmarks
 
-These are **v1.4.0 measurements** from one Windows 11 workstation (Intel i7-13700F, 16 cores / 24 threads, 31.7 GiB RAM), one Uvicorn worker, PostgreSQL 16, Redis 7 and the deterministic mock fleet. They use the committed [`benchmarks/loadtest.py`](benchmarks/loadtest.py) harness. The v1.3.0 table used two workers, so throughput is **not directly comparable**; behavior is.
+### v1.5.0 measurements
+
+One Windows 11 workstation (Intel i7-13700F, 16 cores / 24 threads, 31.7 GiB RAM),
+one Uvicorn worker, PostgreSQL 16, Redis 7 and the deterministic mock fleet.
+Canonical run: `workstation-v1.5.0-isolated`,
+`benchmarks/results-v2/loadtest-20261130T033606Z.json`. The host was not quiet;
+the v1.4.0 table below is retained as historical context and is not a clean A/B.
+
+| Scenario | Requests | Concurrency | RPS | p50 | p95 | Success |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Normal | 180 | 16 | 15.99 | 906.68 ms | 1,107.71 ms | 100% |
+| Degraded primary (50% errors) | 180 | 16 | 15.88 | 922.97 ms | 1,200.76 ms | 100% (4 failovers) |
+| Primary hard-down (100% errors) | 100 | 16 | 15.02 | 918.23 ms | 1,220.84 ms | 100% (7 failovers) |
+| Upstream rate-limit failover | 60 | 8 | 16.88 | 445.42 ms | 594.07 ms | 100% |
+| Timeout failover | 40 | 4 | 11.81 | 240.64 ms | 687.73 ms | 100% |
+| All providers down | 20 | 4 | 10.80 | 218.79 ms | 928.93 ms | Expected 8×500, 12×503 |
+| SSE streaming | 40 | 8 | 15.58 | 458.85 ms | 614.39 ms | 100%; TTFT p50 205.14 ms |
+| Error-rate breaker | 20 | n/a | n/a | n/a | n/a | Opened; 20/20 served by secondary |
+| p95-latency breaker | 20 | n/a | n/a | 881.20 ms | 911.60 ms | Opened at p95 792.19 ms |
+| Half-open recovery | 2 probes | n/a | n/a | n/a | n/a | Probe 1 half-open, probe 2 closed |
+| Hedged (100 ms) vs sequential | 8 each | n/a | n/a | 348.70 / 1,106.73 ms | 363.51 / 1,128.85 ms | 100% |
+| Request-class routing | 30 (6/class) | sequential | n/a | n/a | n/a | 100%, intended provider |
+| Attribution/cost filters | 5 | 1 | n/a | n/a | n/a | Accuracy 1.0 |
+| Cache (39 identical) | 40 | 1 | 42.55 | 19.75 ms | 22.10 ms | 97.5% hits |
+| Deferred queue | 30 | 30 accepted | 48.14 accept | n/a | n/a | 30/30 drained, 0 dead |
+| Deferred recovery | 12 | 12 accepted | n/a | n/a | n/a | 12/12 drained, 0 dead |
+| Idempotency | 2 concurrent + replay | n/a | n/a | n/a | n/a | 200/409, replay 200, mismatch 422 |
+| Tenant RPM (5) | 20 | 20 | n/a | n/a | n/a | 5×200, 15×429 |
+| Concurrent tenant budget | 20 | 20 | n/a | n/a | n/a | 2×200, 18×402 |
+| Two tenants | 40 each | 40 total | 11.94 / 27.71 | n/a | n/a | 100%, no leak |
+| Healthy recovery | 40 | 8 | 13.61 | 522.65 ms | 623.49 ms | 100% |
+
+Sustained: **5,000/5,000** succeeded at concurrency 64 over 326.938 s
+(15.29 rps; p50 4,168.13 ms, p95 4,642.85 ms). This is a sustained total, **not**
+5,000 simultaneous connections. A replicate under heavier host contention
+(`loadtest-20261130T042432Z.json`) also returned 5,000/5,000 at 12.73 rps and
+p50 5,005.45 ms; it is retained, not hidden. The earlier v1.4.0 run reached
+23.16 rps in a quieter window, so this table does not support a regression or
+improvement claim.
+
+The separate connection ramp opened 5,000 raw TCP sockets before sending and
+completed 5,000/5,000 HTTP 200 with peak active 5,001; p50 TTFB was 64.90 s at
+5,000. It used a 6,000 limit, 60/20 pool, 180 s pool timeout, disabled latency
+breaker and an unbudgeted tenant. See
+[`docs/connection-ramp-v1.5.md`](docs/connection-ramp-v1.5.md).
+
+The separate gateway-overhead probe measured client-visible overhead at p50
+**58.99 ms**, p95 **77.58 ms**, with server thread CPU p50 **19.22 ms** and
+PostgreSQL commit p50 **31.91 ms** wall / 2.56 ms CPU. The sub-10 ms target is
+**not met**; the durability tradeoff is explicit. See
+[`docs/performance-overhead-v1.5.md`](docs/performance-overhead-v1.5.md).
+
+Raw 24-entry output: [`loadtest-20261130T033606Z.json`](benchmarks/results-v2/loadtest-20261130T033606Z.json);
+full method and per-scenario caveats: [`benchmarks/RESULTS-v1.5.md`](benchmarks/RESULTS-v1.5.md).
+
+### v1.4.0 measurements (historical)
+
+These are **v1.4.0 measurements** from the same workstation and mock fleet. They use the committed [`benchmarks/loadtest.py`](benchmarks/loadtest.py) harness. The v1.3.0 table used two workers, so throughput is **not directly comparable**; behavior is.
 
 | Scenario | Requests | Concurrency | RPS | p50 | p95 | Success |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -714,4 +772,4 @@ Raw 24-entry output: [`loadtest-20261129T233820Z.json`](benchmarks/results-v2/lo
 
 Apache License 2.0. See [LICENSE](LICENSE).
 
-Additional documentation: [production deployment](docs/production-deployment.md), [architecture](docs/architecture.md), [API reference](docs/api.md), [request classes and hedging](docs/request-classes-and-hedging.md), [deferred queue](docs/deferred-queue.md), [Grafana](docs/grafana.md), [testing](docs/testing.md), [limitations](docs/limitations.md), [live provider smoke](docs/live-provider-smoke.md), [v1.3.0 requirements audit](docs/v1.3.0-requirements-audit.md), [v1.4.0 traceability](docs/v1.4.0-requirements-traceability.md), [security policy](SECURITY.md), [contributing](CONTRIBUTING.md), and [changelog](CHANGELOG.md).
+Additional documentation: [production deployment](docs/production-deployment.md), [architecture](docs/architecture.md), [API reference](docs/api.md), [request classes and hedging](docs/request-classes-and-hedging.md), [deferred queue](docs/deferred-queue.md), [Grafana](docs/grafana.md), [testing](docs/testing.md), [limitations](docs/limitations.md), [live provider smoke](docs/live-provider-smoke.md), [connection ramp](docs/connection-ramp-v1.5.md), [gateway overhead](docs/performance-overhead-v1.5.md), [HA/TLS/recovery](docs/ha-tls-recovery.md), [alerting](docs/alerting.md), [v1.3.0 requirements audit](docs/v1.3.0-requirements-audit.md), [v1.5.0 traceability](docs/v1.5.0-requirements-traceability.md), [historical v1.4.0 traceability](docs/v1.4.0-requirements-traceability.md), [security policy](SECURITY.md), [contributing](CONTRIBUTING.md), and [changelog](CHANGELOG.md).

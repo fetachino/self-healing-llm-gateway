@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+import time
 from dataclasses import dataclass
-from datetime import UTC, timedelta
 
 from fastapi import Depends, Header, Request
 from sqlalchemy import select
@@ -15,9 +15,15 @@ from app.config import get_settings
 from app.db import get_session
 from app.errors import AuthenticationError, AuthorizationError
 from app.models import ApiKey, Tenant, utcnow
+from app.timing import mark, phase
 
 KEY_PREFIX = "shg_live"
 KEY_PREFIX_LENGTH = 8
+# Updating api_keys.last_used_at on every request serializes all concurrent
+# requests on one row and is pure telemetry. Each worker process writes at most
+# once per five minutes per key; cross-process staleness is bounded the same way.
+_LAST_USED_WRITE: dict[str, float] = {}
+_LAST_USED_INTERVAL_S = 300.0
 
 
 def hash_api_key(raw_key: str) -> str:
@@ -79,13 +85,7 @@ async def authenticate(session: AsyncSession, raw_key: str) -> AuthContext:
     if not secrets.compare_digest(api_key.key_hash, key_hash):
         raise AuthenticationError()
     now = utcnow()
-    last_used = api_key.last_used_at
-    if last_used is not None and last_used.tzinfo is None:
-        last_used = last_used.replace(tzinfo=UTC)
-    if last_used is None or (now - last_used) > timedelta(minutes=5):
-        api_key.last_used_at = now
-        await session.commit()
-    return AuthContext(
+    context = AuthContext(
         tenant_id=tenant.id,
         tenant_name=tenant.name,
         api_key_id=api_key.id,
@@ -94,6 +94,20 @@ async def authenticate(session: AsyncSession, raw_key: str) -> AuthContext:
         monthly_budget_usd=tenant.monthly_budget_usd,
         cache_enabled=tenant.cache_enabled,
     )
+    monotonic_now = time.monotonic()
+    locally_recent = _LAST_USED_WRITE.get(api_key.id)
+    if locally_recent is None or monotonic_now - locally_recent >= _LAST_USED_INTERVAL_S:
+        if len(_LAST_USED_WRITE) > 10_000:
+            _LAST_USED_WRITE.clear()
+        _LAST_USED_WRITE[api_key.id] = monotonic_now
+        api_key.last_used_at = now
+        await session.commit()
+    else:
+        # End the read transaction now instead of pinning a pooled connection
+        # for the entire upstream call. The endpoint starts a new transaction
+        # for admission and persistence when it needs one.
+        await session.rollback()
+    return context
 
 
 async def get_auth_context(
@@ -105,7 +119,9 @@ async def get_auth_context(
     raw_key = _raw_key_from_headers(authorization, x_api_key)
     if not raw_key:
         raise AuthenticationError("An API key is required")
+    started = mark()
     context = await authenticate(session, raw_key)
+    phase("auth", started)
     request.state.tenant_id = context.tenant_id
     request.state.api_key_id = context.api_key_id
     return context

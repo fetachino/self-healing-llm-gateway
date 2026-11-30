@@ -32,30 +32,36 @@ The elevated demo limit is not a production default.
 
 ## Benchmark comparability and coverage
 
-The v1.4.0 full run (26.08 req/s normal, p95 1,133.55 ms) used **one** host
+The v1.5.0 full run (15.99 req/s normal, p95 1,107.71 ms) used **one** host
 Uvicorn worker, PostgreSQL 16, Redis rolling-health writes and the mock fleet.
-The v1.3.0 run (38.91 req/s normal, p95 1,026.62 ms) used two workers, so the
-throughput difference is a topology difference, not evidence that v1.4 is
-slower. Neither is directly comparable to the v1.0.1 baseline (65.88 req/s,
-single process, no rolling-health writes) or the v1.1.0 run (28.69 req/s,
-two workers through the Compose frontend). Only behavioral outcomes are compared
-across releases. All are single-workstation, mock-provider measurements, not
-commercial LLM latency or cloud capacity claims. Any future run must state its
-worker count, datastores, hardware and client type.
+The v1.4.0 run (26.08 req/s, p95 1,133.55 ms) used the same topology in a
+quieter window; the v1.3.0 run used two workers. Only behavioral outcomes are
+compared across releases. All are single-workstation, mock-provider
+measurements, not commercial LLM latency or cloud capacity claims. The v1.5 run
+overlapped unrelated container/disk load, so its lower throughput is not a
+regression claim. Any future run must state its worker count, datastores,
+hardware, client type and host load.
 
-The v1.4 sustained scenario completed 5,000 requests at concurrency 64 over
-215.852 s. That is a sustained-total measurement, not 5,000 simultaneous
-connections; no 5,000-simultaneous probe was run. The idle gateway-overhead probe
-measured p50 62.56 ms and p95 110.26 ms (client wall minus winning provider-attempt
-latency); the sub-10 ms target was not met. Two same-host workers showed shared
-state (80/80 requests, health sample delta 0), but that is not a multi-host or
-HA result. See `benchmarks/RESULTS-v2.md`.
+The v1.5 sustained scenario completed 5,000 requests at concurrency 64 over
+326.938 s. That is a sustained-total measurement, not 5,000 simultaneous
+connections. A separate raw-socket ramp did open 5,000 simultaneous connections
+and completed 5,000/5,000 HTTP 200 with peak active 5,001, but TTFB p50 was
+64.90 s and the run used a raised limit (6,000), a 60/20 pool and the latency
+breaker disabled. It is a capacity/acceptance result, not a low-latency claim.
+The idle gateway-overhead probe measured p50 58.99 ms and p95 77.58 ms (client
+wall minus winning provider-attempt latency); the sub-10 ms target was not met
+and PostgreSQL commit dominates. Two same-host workers showed shared state
+(80/80 requests, health sample delta 0), but that is not a multi-host or HA
+result. See `benchmarks/RESULTS-v1.5.md` and `docs/connection-ramp-v1.5.md`.
 
 ## Alert rules versus notification delivery
 
-Prometheus evaluates six alert rules and `promtool` validates the file. No
-Alertmanager receiver, pager or email route is provisioned, so rule evaluation is
-verified but notification delivery is not. Alert routing remains an operator
+Prometheus evaluates six alert rules and `promtool` validates the file. The
+repository now provisions an Alertmanager and a local webhook receiver, and the
+delivery drill proved all six alerts, critical/default routing, resolution,
+silence suppression and receiver-down failure counting. The drill posts directly
+to the Alertmanager v2 API, so Prometheus `for:` durations and live paging/email
+integration were not exercised. A production pager remains an operator
 integration.
 
 ## Deferred delivery is at-least-once

@@ -61,7 +61,14 @@ services:
       SHG_SEED_DEMO_DATA: ${SHG_SEED_DEMO_DATA:-false}
       SHG_LOG_JSON: "true"
       SHG_LOG_LEVEL: INFO
+      SHG_DB_POOL_SIZE: ${SHG_DB_POOL_SIZE:-10}
+      SHG_DB_MAX_OVERFLOW: ${SHG_DB_MAX_OVERFLOW:-20}
+      SHG_DB_POOL_TIMEOUT: ${SHG_DB_POOL_TIMEOUT:-30}
+      SHG_REQUEST_TIMING_ENABLED: ${SHG_REQUEST_TIMING_ENABLED:-false}
       SHG_WEB_WORKERS: ${SHG_WEB_WORKERS:-1}
+      SHG_NODE_NAME: ${SHG_NODE_NAME:-}
+      SHG_WEB_LIMIT_CONCURRENCY: ${SHG_WEB_LIMIT_CONCURRENCY:-1000}
+      SHG_WEB_BACKLOG: ${SHG_WEB_BACKLOG:-2048}
       SHG_TRUST_PROXY_HEADERS: "true"
       SHG_METRICS_TOKEN: ${SHG_METRICS_TOKEN:?set SHG_METRICS_TOKEN in .env}
       SHG_CORS_ORIGINS: ${SHG_CORS_ORIGINS:-http://localhost:3000}
@@ -97,8 +104,8 @@ services:
       retries: 12
     restart: unless-stopped
     stop_grace_period: 40s
-    mem_limit: 1g
-    cpus: 1.0
+    mem_limit: ${SHG_BACKEND_MEM:-1g}
+    cpus: ${SHG_BACKEND_CPUS:-1.0}
     <<: *default-hardening
 
   frontend:
@@ -113,6 +120,42 @@ services:
     restart: unless-stopped
     mem_limit: 128m
     cpus: 0.25
+    <<: *default-hardening
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.external-url=http://127.0.0.1:${SHG_ALERTMANAGER_PORT:-9093}
+    volumes:
+      - ./docker/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanagerdata:/alertmanager
+    ports:
+      - "127.0.0.1:${SHG_ALERTMANAGER_PORT:-9093}:9093"
+    restart: unless-stopped
+    mem_limit: 128m
+    cpus: 0.25
+    <<: *default-hardening
+
+  alert-receiver:
+    image: python:3.12-alpine
+    command: ["python", "/app/receiver.py"]
+    environment:
+      RECEIVER_DATA: /data/alerts.jsonl
+    volumes:
+      - ./docker/alert-receiver/receiver.py:/app/receiver.py:ro
+      - alertdata:/data
+    ports:
+      - "127.0.0.1:${SHG_ALERT_RECEIVER_PORT:-9095}:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+    restart: unless-stopped
+    mem_limit: 64m
+    cpus: 0.1
     <<: *default-hardening
 
   prometheus:
@@ -133,6 +176,8 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+      alertmanager:
+        condition: service_started
     restart: unless-stopped
     mem_limit: 256m
     cpus: 0.5
@@ -166,3 +211,5 @@ volumes:
   redisdata:
   promdata:
   grafanadata:
+  alertmanagerdata:
+  alertdata:

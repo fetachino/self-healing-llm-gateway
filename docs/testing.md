@@ -41,9 +41,11 @@ Coverage relevant to this release:
 - existing rolling-health, breaker, class ordering, attribution, streaming,
   cache, idempotency and tenant-isolation suites.
 
-The v1.4.0 final run recorded `234 passed in 101.62s` on SQLite and
-`234 passed in 190.51s` against PostgreSQL 16, with `77 files already formatted` and no
-MyPy issues in 38 source files.
+The v1.5.0 final run recorded `243 passed in 144.77s` on SQLite and
+`243 passed in 224.54s` against PostgreSQL 16. Ruff check/format pass and MyPy
+reports no issues in the CI scope. The suite was run again after the operator
+health-reset, auth-throttle and unbudgeted-transaction fixes; those tests are
+part of the 243, not a separate manual check.
 
 ## Frontend
 

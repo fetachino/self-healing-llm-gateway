@@ -7,6 +7,8 @@ from app.config import get_settings
 from app.redis_state import get_store
 from app.routing.breaker import CLOSED, HALF_OPEN, OPEN, CircuitBreaker
 
+ADMIN_HEADERS = {"X-Admin-Key": "test-admin-key"}
+
 
 async def test_breaker_trips_half_opens_and_recovers(client, monkeypatch) -> None:
     settings = get_settings()
@@ -32,6 +34,26 @@ async def test_breaker_trips_half_opens_and_recovers(client, monkeypatch) -> Non
     await breaker.record_success(provider)
     await breaker.record_success(provider)
     assert (await breaker.snapshot(provider)).state == CLOSED
+
+
+async def test_operator_health_reset_clears_window_and_breaker(client, monkeypatch) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "breaker_failure_threshold", 1)
+    monkeypatch.setattr(settings, "breaker_error_rate_threshold", 0.0)
+    monkeypatch.setattr(settings, "breaker_p95_latency_ms", 0.0)
+    breaker = CircuitBreaker()
+    provider = "mock-primary"
+    await get_store().record_health(provider, ok=False, latency_ms=900.0, error_class="timeout")
+    await breaker.record_failure(provider, error_class="timeout")
+    assert (await breaker.snapshot(provider)).state == OPEN
+
+    response = await client.post(f"/api/admin/providers/{provider}/health/reset", headers=ADMIN_HEADERS)
+
+    assert response.status_code == 200
+    assert response.json()["health"] == "cleared"
+    assert (await breaker.snapshot(provider)).state == CLOSED
+    health = await get_store().health_snapshot(provider)
+    assert health["sample_count"] == 0
 
 
 async def test_rapid_failures_are_distinct_observations(client, monkeypatch) -> None:

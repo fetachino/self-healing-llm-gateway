@@ -1,0 +1,41 @@
+{
+  "alert_rules_file": "docker\\prometheus\\alerts.yml",
+  "alert_rules_sha256": "55849edbfe20cec053812515c5527749e081282a48b7f617066c1da044b85763",
+  "all_six_delivered": false,
+  "all_six_resolved": false,
+  "critical_route_count": 0,
+  "default_route_count": 0,
+  "delivered": [],
+  "finished_at": "2026-11-30T01:53:31.752039+00:00",
+  "method": "Alertmanager v2 API delivery drill; promtool validates Prometheus expressions",
+  "passed": false,
+  "receiver_down": {
+    "failure_increased": false,
+    "failures_after": 0.0,
+    "failures_before": 0.0
+  },
+  "receiver_restored": true,
+  "resolved": [],
+  "rules": [
+    "SHGHighErrorRatio",
+    "SHGProviderCircuitOpen",
+    "SHGHighP95Latency",
+    "SHGBudgetRejections",
+    "SHGQueueBacklog",
+    "SHGNoSuccessfulRequests"
+  ],
+  "scenario": "alert_delivery",
+  "started_at": "2026-11-30T01:50:33.770589+00:00",
+  "submitted": [
+    "SHGBudgetRejections",
+    "SHGHighErrorRatio",
+    "SHGHighP95Latency",
+    "SHGNoSuccessfulRequests",
+    "SHGProviderCircuitOpen",
+    "SHGQueueBacklog"
+  ],
+  "suppression": {
+    "critical_delivered": false,
+    "warning_delivered": false
+  }
+}

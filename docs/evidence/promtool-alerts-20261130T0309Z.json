@@ -1,0 +1,19 @@
+{
+  "generated_at": "2026-11-30T03:09Z",
+  "command": "docker run --rm --entrypoint promtool -v <repo>/docker/prometheus/alerts.yml:/rules.yml:ro prom/prometheus:v2.55.1 check rules /rules.yml",
+  "exit_code": 0,
+  "stdout": "Checking /rules.yml\nSUCCESS: 6 rules found",
+  "rules": [
+    "SHGHighErrorRatio",
+    "SHGProviderCircuitOpen",
+    "SHGHighP95Latency",
+    "SHGBudgetRejections",
+    "SHGQueueBacklog",
+    "SHGNoSuccessfulRequests"
+  ],
+  "groups": 1,
+  "interpretation": "Prometheus accepted the rule file syntactically and semantically. This validates rule definitions; it does not prove timer-based evaluation in Prometheus. Delivery through Alertmanager is recorded in alert-delivery-20261130T021532Z.json.",
+  "related_evidence": [
+    "docs/evidence/alert-delivery-20261130T021532Z.json"
+  ]
+}
