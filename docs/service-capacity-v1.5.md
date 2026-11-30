@@ -16,9 +16,11 @@ Harness: benchmarks/service_capacity.py.
 - Temporary unbudgeted tenant, cache disabled, request_class=default.
 - Five normal levels: concurrency 1, 4, 16, 32 and 64. Each level runs for
   10 seconds; workers issue the next request as soon as the previous one
-  completes (closed loop).
-- A sixth level keeps concurrency 32 and injects a 50% server_error chaos
-  rate on mock-primary for the whole level. Failover and retries remain enabled.
+  completes (closed loop). Runs 1-3 used 10 seconds per level; run 4 used 20.
+- A sixth level injects a 50% server_error chaos rate on mock-primary for the
+  whole level. Runs 1-3 used concurrency 32; run 4 used 16 so failover could be
+  observed without the fallback latency-breaker cascade. Failover and retries
+  remain enabled.
 - Client timeout: 30 seconds. A status of 0 means a transport or timeout
   failure, not a gateway response.
 - PostgreSQL, Redis, queue depth and container resources are sampled during each
@@ -71,6 +73,83 @@ and 64. The degraded level again completed every request, with 20 from
 mock-primary and 306 from mock-secondary. No request timed out, no transport
 failure occurred and no 5xx was returned in either run.
 
+Run 3 adds direct pool instrumentation:
+docs/evidence/service-capacity-20261130T202415Z.json. The backend now exports
+`shg_db_pool_checked_out`, `shg_db_pool_size`, `shg_db_pool_overflow`,
+`shg_db_pool_checkout_seconds` (histogram), `shg_db_pool_checkout_timeouts_total`,
+`shg_db_pool_connections_created_total` and
+`shg_db_pool_connections_invalidated_total`. The checkout histogram is recorded
+by an instrumented async queue pool around `connect()`; gauges are collected at
+scrape time so check-in ordering cannot leave stale values. Unit coverage is
+`backend/tests/unit/test_db_pool_metrics.py`.
+
+| Concurrency | Requests | Success | RPS | p50 ms | p95 ms | p99 ms | Max checked out | Max overflow | Checkout p95 ms | Checkout timeouts | Connections created | Invalidated | Backend CPU mean/max |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 50 | 100% | 4.98 | 181.18 | 256.55 | 385.24 | 0 | 0 | 2.47 | 0 | 3 | 0 | 11.02 / 13.10% |
+| 4 | 185 | 100% | 18.50 | 215.05 | 297.63 | 468.69 | 4 | 0 | 7.08 | 0 | 6 | 0 | 28.62 / 31.21% |
+| 16 | 342 | 100% | 32.95 | 383.80 | 1169.98 | 1397.48 | 4 | 0 | 17.39 | 0 | 18 | 0 | 66.63 / 69.24% |
+| 32 | 269 | 100% | 24.45 | 986.10 | 2805.06 | 3267.75 | 0 | 0 | 134.74 | 0 | 90 | 0 | 71.66 / 77.82% |
+| 64 | 380 | 100% | 31.13 | 1659.51 | 3071.40 | 3700.55 | 30 | 20 | 202.87 | 0 | 182 | 0 | 76.53 / 91.16% |
+| 32, 50% primary errors | 233 | 100% | 21.32 | 1295.95 | 2806.13 | 3332.07 | 22 | 12 | 394.66 | 0 | 220 | 0 | 63.48 / 71.59% |
+
+The pool checkout p95 rose from 2.47 ms at concurrency 1 to 202.87 ms at
+concurrency 64, while the configured pool (10 + 20 overflow) reached its full
+30 checked-out connections. The c32 checked-out sample read zero while the
+same level recorded a 134.74 ms checkout p95 and created 90 connections; that
+is a 2 s sampler gap, not evidence that the pool was idle, and it is left in
+the raw file rather than smoothed away. The degraded level reached 22 checked out / 12
+overflow and a 394.66 ms checkout p95, in the same run where completed
+throughput fell to 21.32 rps. No checkout timed out. `connections_created_total`
+grows during bursts because overflow connections are closed on check-in, not
+because the pool leaks; `connections_invalidated_total` stayed zero. These are
+direct pool-wait observations, but they do not by themselves prove a unique
+bottleneck: backend CPU also rose and the run remains single-host.
+
+Run 4: docs/evidence/service-capacity-20261130T221200Z.json. This run
+replaces the five-minute rate window used for checkout quantiles with a
+per-level delta against a cumulative-bucket baseline captured before the level
+starts. The old window could attribute a previous level's waits to the next
+one; the delta cannot. Each normal level runs for 20 seconds and the degraded
+level keeps concurrency 16 (not 32), because the 32-concurrency degradation
+variant produced a separate failure described below.
+
+| Concurrency | Requests | Success | RPS | p50 ms | p95 ms | p99 ms | Max checked out | Max overflow | Checkout p95 ms | Checkout timeouts | Connections created | Invalidated | Backend CPU mean/max |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 54 | 100% | 2.69 | 428.87 | 493.37 | 543.65 | 0 | 0 | 2.49 | 0 | 1432 | 0 | 6.20 / 6.85% |
+| 4 | 186 | 100% | 9.25 | 442.90 | 607.20 | 657.39 | 0 | 0 | 7.48 | 0 | 1432 | 0 | 19.20 / 43.87% |
+| 16 | 382 | 100% | 18.44 | 723.51 | 1841.30 | 2455.74 | 4 | 1 | 55.28 | 0 | 1443 | 0 | 21.79 / 30.71% |
+| 32 | 413 | 100% | 18.89 | 1454.39 | 3461.91 | 4560.98 | 25 | 15 | 442.00 | 0 | 1521 | 0 | 46.76 / 98.34% |
+| 64 | 507 | 100% | 21.18 | 2262.72 | 6403.06 | 10259.81 | 30 | 20 | 626.19 | 0 | 1576 | 0 | 40.02 / 80.24% |
+| 16, 50% primary errors | 367 | 100% | 17.41 | 792.77 | 1824.81 | 2231.65 | 0 | 0 | 46.36 | 0 | 1607 | 0 | 28.42 / 51.66% |
+
+At concurrency 32 the pool reached 25 checked out and 15 overflow, with a
+442.00 ms checkout p95; at 64 it reached the full 30 checked out and 20
+overflow, with 626.19 ms. The end-of-level p95 values were 580.60 ms at 32 and
+374.48 ms at 64; the per-sample maximum and the end snapshot are different
+windows and are both retained. No checkout timed out. Connection creation rose
+from 1432 to 1576 while invalidation stayed zero, which is consistent with
+overflow connections being closed on check-in. PostgreSQL reported at most 4
+active sessions / 19 connections at 32 and 5 / 31 at 64; it reported no lock
+waits.
+
+The degraded level completed all 367 requests, with 24 from mock-primary and
+343 from mock-secondary, no 5xx, and a 46.36 ms checkout p95. This isolates
+successful failover from the 32-concurrency variant, which did **not** pass:
+docs/evidence/service-capacity-20261130T220700Z.json recorded 458 requests,
+55.68% success and 202 all_providers_unavailable errors. In that level
+mock-primary's breaker opened as intended, but the fallback providers' attempt
+p95 reached 437 ms against the 400 ms latency threshold, so their breakers
+opened too. That is a real cascading-failure finding, not a reason to raise the
+threshold after the fact. The c16 degraded run is reported as the failover
+result; the c32 run is retained as a failed experiment.
+
+The lower RPS than run 3 (2.69 versus 4.98 at concurrency 1, 18.44 versus 32.95
+at 16) is consistent with the shared Windows host: unrelated containers from
+other projects were using a core during these runs, and backend CPU was not
+saturated at low levels. It is not evidence that the gateway became slower by
+design. The pool-wait column is the useful new observation; the end-to-end
+latency column is not a capacity guarantee.
+
 Provider split in the degraded level of run 1: 8 responses from mock-primary, 312 from
 mock-secondary. The client received no 5xx and no connection failures; failover
 kept the requests successful. The primary was effectively removed after the
@@ -94,10 +173,16 @@ block read/write time, temp bytes, Redis ops/hits/misses and queue state.
 
 Established:
 
+- Direct SQLAlchemy pool checkout wait, checked-out count, overflow and
+  connection-creation/invalidation observations at every staged level.
 - Complete-request success at every staged level, with p50/p95/p99 and status
   distribution.
-- Provider degradation at 50% still completed every request through failover,
-  with higher latency and no 5xx.
+- Provider degradation at 50% still completed every request through failover
+  at concurrency 16, with higher latency and no 5xx.
+- At concurrency 32, the same 50% degradation opened the fallback providers'
+  latency breakers as well (attempt p95 437 ms against a 400 ms threshold), so
+  55.68% of requests returned 503 all_providers_unavailable. This is a
+  cascading-failure limit, not proof that failover is absent.
 - CPU saturation is the visible bottleneck above roughly 16 concurrent
   requests on this one-CPU local backend; the client timeout was not reached.
 - PostgreSQL connection growth and absence of lock waits under this load.
@@ -106,10 +191,12 @@ Not established:
 
 - A production capacity figure. The run is one host, one worker, mock
   providers and a contended desktop.
-- A direct measure of SQLAlchemy pool checkout wait time. The harness records
-  PostgreSQL connections, active sessions, non-idle waits and lock waits, but
-  the application does not expose a pool-wait histogram. A future measurement
-  must instrument pool_timeout/checkout waits before claiming pool saturation.
+- A unique cause of the throughput ceiling. Run 3 now measures SQLAlchemy
+  checkout wait directly, but backend CPU, PostgreSQL CPU and host contention
+  all move at the same time; the pool observation does not isolate causality.
+- Pool exhaustion beyond the configured 10 + 20 overflow boundary, or the
+  behavior with a longer queue above 64 concurrent requests. Run 4 reached the
+  boundary without a checkout timeout, but did not test beyond it.
 - Multi-host, multi-pod, TLS/load-balancer or live-provider capacity.
 - That the 5,000-socket ramp's TTFB is a service-level latency target. It is
   not; the socket ramp deliberately holds connections and measures eventual

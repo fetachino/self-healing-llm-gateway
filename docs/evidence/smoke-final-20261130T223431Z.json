@@ -1,0 +1,24 @@
+{
+  "method": "scripts/smoke.py against disposable PostgreSQL 16 (localhost:55432/gateway_test) and Redis (localhost:56379/9), TestClient",
+  "checks_passed": 27,
+  "checks_failed": 0,
+  "result": "ALL SMOKE CHECKS PASSED",
+  "coverage": [
+    "health/readiness",
+    "auth required",
+    "completion and usage/cost labels",
+    "cache hit",
+    "model catalog",
+    "idempotent replay",
+    "chaos failover to tertiary",
+    "breaker opens",
+    "authenticated Prometheus metrics",
+    "admin overview/auth",
+    "provider health",
+    "deferred queue accepted and completed",
+    "streaming SSE",
+    "config endpoint"
+  ],
+  "environment_correction": "Initial attempts used incomplete operator environment: deferred queue disabled, breaker minimum observations 10, and /metrics protected. Those are configuration/test-harness failures, not code failures. The script now sends the configured metrics token; queue and breaker overrides were supplied for the smoke profile.",
+  "passed": true
+}

@@ -1,0 +1,23 @@
+{
+  "alert_posted": true,
+  "config_restored": true,
+  "delivered_after_expiry": true,
+  "delivered_after_expiry_count": 1,
+  "delivery_times": [
+    "2026-11-30T22:16:32.266817+00:00",
+    "2026-11-30T22:16:52.268829+00:00"
+  ],
+  "direct_alertmanager_api_post": true,
+  "finished_at": "2026-11-30T22:17:02.154051Z",
+  "method": "direct Alertmanager v2 API with a temporary 15s repeat interval",
+  "passed": true,
+  "repeat_delivery_count": 2,
+  "repeat_interval_restored": true,
+  "repeat_observed": true,
+  "resolved_delivered": true,
+  "scenario": "alertmanager_repeat_and_silence_expiry",
+  "silence_created": true,
+  "started_at": "2026-11-30T22:16:21.793672Z",
+  "suppressed_before_expiry": true,
+  "temporary_repeat_15s": true
+}

@@ -109,7 +109,10 @@ def main() -> int:
             extra_response = client.post("/v1/chat/completions", json=extra, headers=AUTH)
             check(f"breaker probe request {index + 2} served", extra_response.status_code == 200, extra_response.text[:200])
 
-        r = client.get("/metrics")
+        metrics_headers = {}
+        if settings.metrics_token:
+            metrics_headers["Authorization"] = f"Bearer {settings.metrics_token.get_secret_value()}"
+        r = client.get("/metrics", headers=metrics_headers)
         check("prometheus metrics", "shg_failover_total" in r.text and "shg_circuit_breaker_state" in r.text, len(r.text))
 
         r = client.get("/api/admin/overview?window_minutes=60", headers=ADMIN)

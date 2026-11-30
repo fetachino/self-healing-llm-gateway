@@ -18,7 +18,7 @@ from app.config import get_settings
 from app.db import get_session
 from app.errors import InvalidRequestError, NotFoundError
 from app.logging_setup import redact
-from app.metrics import render_metrics
+from app.metrics import BUDGET_REJECTED, render_metrics
 from app.models import (
     ApiKey,
     AuditLog,
@@ -445,6 +445,11 @@ async def create_tenant(
     )
     session.add(tenant)
     await session.flush()
+    # Create the labelled counter children at zero before the first rejection.
+    # Otherwise Prometheus first observes a brand-new series already at 1 and
+    # `rate()`/`increase()` never see that first rejection as an increment.
+    for scope in ("daily", "monthly"):
+        BUDGET_REJECTED.labels(tenant=tenant.name, scope=scope)
     await _audit(
         session,
         "tenant.create",

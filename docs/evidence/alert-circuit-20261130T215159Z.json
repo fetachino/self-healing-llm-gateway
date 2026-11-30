@@ -1,0 +1,215 @@
+{
+  "direct_alertmanager_api_post": false,
+  "finished_at": "2026-11-30T21:54:58.701486+00:00",
+  "lifecycle": {
+    "cleared_at": "2026-11-30T21:54:12.433108+00:00",
+    "condition_started_at": "2026-11-30T21:52:00.160122+00:00",
+    "delays": {
+      "clear_to_inactive_s": 44.7,
+      "condition_to_firing_s": 117.21,
+      "condition_to_pending_s": 58.56,
+      "firing_to_delivery_s": 0.03,
+      "inactive_to_resolved_s": 0.03
+    },
+    "delivered_at": "2026-11-30T21:53:57.404120+00:00",
+    "firing_at": "2026-11-30T21:53:57.373701+00:00",
+    "firing_groups": [
+      {
+        "alerts": [
+          {
+            "annotations": {
+              "description": "A provider breaker has remained open for at least one minute.",
+              "summary": "Circuit breaker open for mock-fast"
+            },
+            "endsAt": "0001-01-01T00:00:00Z",
+            "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=max+by+%28provider%29+%28shg_circuit_breaker_state%29+%3E%3D+2&g0.tab=1",
+            "labels": {
+              "alertname": "SHGProviderCircuitOpen",
+              "provider": "mock-fast",
+              "service": "self-healing-llm-gateway",
+              "severity": "warning"
+            },
+            "startsAt": "2026-11-30T21:12:58.201Z",
+            "status": "firing"
+          },
+          {
+            "annotations": {
+              "description": "A provider breaker has remained open for at least one minute.",
+              "summary": "Circuit breaker open for mock-primary"
+            },
+            "endsAt": "0001-01-01T00:00:00Z",
+            "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=max+by+%28provider%29+%28shg_circuit_breaker_state%29+%3E%3D+2&g0.tab=1",
+            "labels": {
+              "alertname": "SHGProviderCircuitOpen",
+              "provider": "mock-primary",
+              "service": "self-healing-llm-gateway",
+              "severity": "warning"
+            },
+            "startsAt": "2026-11-30T21:07:58.201Z",
+            "status": "firing"
+          },
+          {
+            "annotations": {
+              "description": "A provider breaker has remained open for at least one minute.",
+              "summary": "Circuit breaker open for mock-secondary"
+            },
+            "endsAt": "0001-01-01T00:00:00Z",
+            "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=max+by+%28provider%29+%28shg_circuit_breaker_state%29+%3E%3D+2&g0.tab=1",
+            "labels": {
+              "alertname": "SHGProviderCircuitOpen",
+              "provider": "mock-secondary",
+              "service": "self-healing-llm-gateway",
+              "severity": "warning"
+            },
+            "startsAt": "2026-11-30T21:07:58.201Z",
+            "status": "firing"
+          },
+          {
+            "annotations": {
+              "description": "A provider breaker has remained open for at least one minute.",
+              "summary": "Circuit breaker open for mock-tertiary"
+            },
+            "endsAt": "0001-01-01T00:00:00Z",
+            "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=max+by+%28provider%29+%28shg_circuit_breaker_state%29+%3E%3D+2&g0.tab=1",
+            "labels": {
+              "alertname": "SHGProviderCircuitOpen",
+              "provider": "mock-tertiary",
+              "service": "self-healing-llm-gateway",
+              "severity": "warning"
+            },
+            "startsAt": "2026-11-30T21:07:58.201Z",
+            "status": "firing"
+          }
+        ],
+        "commonLabels": {
+          "alertname": "SHGProviderCircuitOpen",
+          "service": "self-healing-llm-gateway",
+          "severity": "warning"
+        },
+        "externalURL": "http://127.0.0.1:9093",
+        "groupKey": "{}/{severity=~\"warning|info\"}:{alertname=\"SHGProviderCircuitOpen\", service=\"self-healing-llm-gateway\"}",
+        "groupLabels": {
+          "alertname": "SHGProviderCircuitOpen",
+          "service": "self-healing-llm-gateway"
+        },
+        "path": "/alerts",
+        "received_at": "2026-11-30T21:13:27.447250+00:00"
+      }
+    ],
+    "for_seconds": 60.0,
+    "grouping": {
+      "group_by": [
+        "alertname",
+        "service"
+      ],
+      "group_count": 1,
+      "max_alerts_in_group": 4
+    },
+    "inactive_at": "2026-11-30T21:54:57.768312+00:00",
+    "passed": true,
+    "pending_at": "2026-11-30T21:52:58.719136+00:00",
+    "providers": [
+      "mock-primary",
+      "mock-secondary"
+    ],
+    "resolved_delivered_at": "2026-11-30T21:54:57.800080+00:00",
+    "resolved_groups": [
+      {
+        "alerts": [
+          {
+            "annotations": {
+              "description": "A provider breaker has remained open for at least one minute.",
+              "summary": "Circuit breaker open for mock-primary"
+            },
+            "endsAt": "2026-11-30T21:27:58.201Z",
+            "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=max+by+%28provider%29+%28shg_circuit_breaker_state%29+%3E%3D+2&g0.tab=1",
+            "labels": {
+              "alertname": "SHGProviderCircuitOpen",
+              "provider": "mock-primary",
+              "service": "self-healing-llm-gateway",
+              "severity": "warning"
+            },
+            "startsAt": "2026-11-30T21:07:58.201Z",
+            "status": "resolved"
+          },
+          {
+            "annotations": {
+              "description": "A provider breaker has remained open for at least one minute.",
+              "summary": "Circuit breaker open for mock-secondary"
+            },
+            "endsAt": "2026-11-30T21:27:58.201Z",
+            "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=max+by+%28provider%29+%28shg_circuit_breaker_state%29+%3E%3D+2&g0.tab=1",
+            "labels": {
+              "alertname": "SHGProviderCircuitOpen",
+              "provider": "mock-secondary",
+              "service": "self-healing-llm-gateway",
+              "severity": "warning"
+            },
+            "startsAt": "2026-11-30T21:07:58.201Z",
+            "status": "resolved"
+          },
+          {
+            "annotations": {
+              "description": "A provider breaker has remained open for at least one minute.",
+              "summary": "Circuit breaker open for mock-tertiary"
+            },
+            "endsAt": "2026-11-30T21:27:58.201Z",
+            "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=max+by+%28provider%29+%28shg_circuit_breaker_state%29+%3E%3D+2&g0.tab=1",
+            "labels": {
+              "alertname": "SHGProviderCircuitOpen",
+              "provider": "mock-tertiary",
+              "service": "self-healing-llm-gateway",
+              "severity": "warning"
+            },
+            "startsAt": "2026-11-30T21:07:58.201Z",
+            "status": "resolved"
+          }
+        ],
+        "commonLabels": {
+          "alertname": "SHGProviderCircuitOpen",
+          "service": "self-healing-llm-gateway",
+          "severity": "warning"
+        },
+        "externalURL": "http://127.0.0.1:9093",
+        "groupKey": "{}/{severity=~\"warning|info\"}:{alertname=\"SHGProviderCircuitOpen\", service=\"self-healing-llm-gateway\"}",
+        "groupLabels": {
+          "alertname": "SHGProviderCircuitOpen",
+          "service": "self-healing-llm-gateway"
+        },
+        "path": "/alerts",
+        "received_at": "2026-11-30T21:28:27.530194+00:00"
+      }
+    ],
+    "rule": "SHGProviderCircuitOpen",
+    "traffic": [
+      {
+        "finished_at": "2026-11-30T21:54:12.433108+00:00",
+        "first_error": "{\"error\": {\"message\": \"Chaos: provider mock-primary returned 500\", \"type\": \"upstream_server_error\", \"code\": \"upstream_server_error\", \"class\": \"server_error\", \"retryable\": true, \"request_id\": \"5662783f-9671-4d72-9b88-d58163a02d82\", \"details\": {\"provider\": \"mock-primary\", \"chaos\": true, \"attempts\": [{\"provider\": \"mock-primary\", \"attempt\": 1, \"outcome\": \"error\", \"error_class\": \"server_error\", \"latency_ms\": 0.28, \"chaos\": true, \"is_hedge\": false, \"detail\": \"Chaos: provider mock-primary returned 500\"",
+        "requests": 261,
+        "started_at": "2026-11-30T21:52:00.072976+00:00",
+        "status_counts": {
+          "200": 247,
+          "500": 14
+        }
+      },
+      {
+        "finished_at": "2026-11-30T21:54:12.595606+00:00",
+        "first_error": "{\"error\": {\"message\": \"Chaos: provider mock-secondary returned 500\", \"type\": \"upstream_server_error\", \"code\": \"upstream_server_error\", \"class\": \"server_error\", \"retryable\": true, \"request_id\": \"353701a5-452b-4d11-830a-76ce2b0235f6\", \"details\": {\"provider\": \"mock-secondary\", \"chaos\": true, \"attempts\": [{\"provider\": \"mock-secondary\", \"attempt\": 1, \"outcome\": \"error\", \"error_class\": \"server_error\", \"latency_ms\": 0.25, \"chaos\": true, \"is_hedge\": false, \"detail\": \"Chaos: provider mock-secondary retur",
+        "requests": 261,
+        "started_at": "2026-11-30T21:52:00.159592+00:00",
+        "status_counts": {
+          "200": 247,
+          "500": 14
+        }
+      }
+    ]
+  },
+  "method": "real breaker-open condition -> Prometheus pending/firing -> Alertmanager -> receiver -> clear -> inactive -> resolved",
+  "passed": true,
+  "preconditions": {
+    "clean": true,
+    "seconds": 0.01
+  },
+  "scenario": "clean_circuit_rule_lifecycle",
+  "started_at": "2026-11-30T21:51:59.143174+00:00"
+}

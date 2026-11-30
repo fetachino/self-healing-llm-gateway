@@ -38,14 +38,17 @@ Coverage relevant to this release:
   attempt reservation and same-scope holds;
 - production secret/CORS validation, provider credential presence and Compose
   hardening assets;
+- SQLAlchemy pool checkout timing/timeout counters and live checked-out/size/
+  overflow gauges, including a saturated fake pool;
+- tenant creation initializing both budget-rejection label series at zero, so
+  the first real rejection is observable through increase()/rate();
 - existing rolling-health, breaker, class ordering, attribution, streaming,
   cache, idempotency and tenant-isolation suites.
 
-The v1.5.1 final run recorded `247 passed in 106.64s` on SQLite and
-`247 passed in 191.60s` against PostgreSQL 16. Ruff check/format pass and MyPy
-reports no issues in the CI scope. The suite was run again after the operator
-health-reset, auth-throttle, unbudgeted-transaction and request-timing test
-isolation changes; those tests are part of the 247, not a separate manual check.
+The v1.5.1 final run recorded `250 passed in 149.37s` on SQLite and
+`250 passed in 230.92s` against PostgreSQL 16. Ruff check/format pass and MyPy
+reports no issues in the CI scope. The suite includes the pool-instrumentation
+and budget-series tests added in this pass.
 
 ## Frontend
 

@@ -6,14 +6,16 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Added
 
-- `scripts/alert_lifecycle.py`: a real alert-lifecycle drill that drives a gateway condition through Prometheus pending/firing, the configured `for:` duration, Alertmanager delivery, recovery and a resolved notification. It explicitly records `direct_alertmanager_api_post: false`; the older direct API drill remains separate.
+- `scripts/alert_lifecycle.py` and `scripts/alert_six_rules.py`: real alert-lifecycle drills that drive gateway conditions through Prometheus pending/firing, the configured `for:` duration, Alertmanager delivery, recovery and a resolved notification. The six-rule drill records `direct_alertmanager_api_post: false`; the older direct API drill remains separate.
+- `scripts/alert_repeat_probe.py`: a labelled direct Alertmanager v2 API probe for silence expiry and repeat delivery with a temporary 15 s repeat interval, followed by config restoration to 1 h.
+- SQLAlchemy pool checkout telemetry: `shg_db_pool_checkout_seconds`, checkout timeouts, connection creation/invalidation, and checked-out/size/overflow gauges. The capacity benchmark now computes per-level quantiles from cumulative-bucket deltas.
 - `benchmarks/service_capacity.py`: closed-loop staged-concurrency measurement with complete-request success, status/error distribution, p50/p95/p99, timeouts, transport failures, provider degradation, container CPU/memory, PostgreSQL activity/lock waits, Redis stats and queue depth. It deliberately does not reuse the 5,000-socket result as throughput evidence.
 - `scripts/db_commit_probe.py` and `scripts/db_wal_probe.py`: direct PostgreSQL commit-floor and WAL-attribution probes for the A10 investigation. `scripts/gateway_overhead_probe.py` now records the short Git commit and a dirty marker.
 - Provider adapter evidence for OpenAI cached tokens/provider-reported cost, Anthropic cache-read fallback and LiteLLM hidden `response_cost`, plus a bounded live-smoke preflight that rejects non-positive, over-$0.10 or worst-case-over-budget requests before any network call.
 
 ### Changed
 
-- Documentation now distinguishes real rule lifecycle from direct Alertmanager v2 API posting, connection attainment from service capacity, and single-host HA simulation from multi-host failover. The real lifecycle covers one warning rule; grouping/repeat behaviour is configured but not behaviourally tested. No automatic PostgreSQL/Redis promotion, Sentinel, fencing or internal mTLS is claimed.
+- Documentation now distinguishes real rule lifecycle from direct Alertmanager v2 API posting, connection attainment from service capacity, and single-host HA simulation from multi-host failover. All six real rule lifecycles, grouping and a separate silence-expiry/repeat probe are recorded; the repeat probe bypasses Prometheus evaluation. The c32 degradation variant failed because fallback latency breakers opened and is retained as a failed experiment. No automatic PostgreSQL/Redis promotion, Sentinel, fencing or internal mTLS is claimed.
 - The `Server-Timing` integration test now explicitly disables timing and restores the original setting, so a developer `.env` that enables timing cannot make the opt-in test order-dependent. This is test isolation, not a runtime behavior change.
 - The alert lifecycle probe now measures resolved delivery from the condition-clear point, not from the later inactive observation. The earlier `183608Z` file is retained, and `194400Z` records separate `inactive_to_resolved_s` (0.03 s) and `clear_to_resolved_s` (60.22 s) fields.
 
@@ -23,8 +25,8 @@ All notable changes to this project are documented here. The format follows Keep
 
 ### Verification
 
-- Evidence is recorded under `docs/evidence/` for the passing alert lifecycle, failed lifecycle attempts, two service-capacity runs, direct commit floor, WAL delta and all overhead runs. Base commit and SHA-256 manifest: `docs/evidence/v1.5.1-provenance.md`.
-- SQLite: 247 passed in 106.64 s. PostgreSQL 16: 247 passed in 191.60 s. Ruff, MyPy, 4 Vitest tests, 6 Playwright tests, production build, npm audit (0), Alembic check, base/HA Compose validation, `promtool` (6 rules) and the application smoke all pass.
+- Evidence is recorded under `docs/evidence/` for all six alert lifecycles, grouping, repeat/silence expiry, four service-capacity runs (including the failed c32 degradation), direct commit floor, WAL delta and all overhead runs. Base commit and SHA-256 manifest: `docs/evidence/v1.5.1-provenance.md`.
+- SQLite: 250 passed in 149.37 s. PostgreSQL 16: 250 passed in 230.92 s. Ruff, MyPy, 4 Vitest tests, 6 Playwright tests, production build, npm audit (0), Alembic check, base/HA Compose validation, `promtool` (6 rules) and the 27-check application smoke pass.
 
 ## [1.5.0] - 2026-11-30
 

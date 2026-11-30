@@ -2,16 +2,91 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import AsyncIterator
+from typing import Any, cast
 
+from prometheus_client.core import GaugeMetricFamily
+from prometheus_client.registry import Collector
+from sqlalchemy import event
+from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.pool import NullPool
+from sqlalchemy.pool import AsyncAdaptedQueuePool, NullPool
 
+from app import metrics
 from app.config import get_settings
 from app.models import Base
 
 _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
+
+
+class DBPoolCollector(Collector):
+    """Read live pool saturation at scrape time so checkin ordering cannot stale it."""
+
+    def collect(self) -> Any:
+        engine = _engine
+        if engine is None:
+            return
+        pool = cast(Any, engine.pool)
+        try:
+            checked_out = int(pool.checkedout())
+            size = int(pool.size())
+            overflow = max(0, int(pool.overflow()))
+        except Exception:  # pragma: no cover - pool introspection is best effort during shutdown
+            return
+        yield GaugeMetricFamily(
+            "shg_db_pool_checked_out",
+            "Database connections currently checked out of the pool.",
+            value=checked_out,
+        )
+        yield GaugeMetricFamily(
+            "shg_db_pool_size",
+            "Current database pool size, including retained connections.",
+            value=size,
+        )
+        yield GaugeMetricFamily(
+            "shg_db_pool_overflow",
+            "Current database connections above the configured pool size.",
+            value=overflow,
+        )
+
+
+metrics.REGISTRY.register(DBPoolCollector())
+
+
+class InstrumentedAsyncAdaptedQueuePool(AsyncAdaptedQueuePool):
+    """Queue pool that observes acquisition latency and records timeout counters.
+
+    The acquisition includes both time waiting for a free slot and physical
+    connection creation, so it is an upper bound on pure queue wait. It is the
+    closest hook SQLAlchemy 2.0 exposes without copying the pool internals.
+    """
+
+    def connect(self) -> Any:
+        started = time.perf_counter()
+        try:
+            connection = super().connect()
+            return connection
+        except SQLAlchemyTimeoutError:
+            metrics.DB_POOL_CHECKOUT_TIMEOUTS.inc()
+            raise
+        finally:
+            metrics.DB_POOL_CHECKOUT_SECONDS.observe(time.perf_counter() - started)
+
+
+def instrument_pool_events(engine: AsyncEngine) -> None:
+    """Attach pool lifecycle observers; the acquisition hook lives on the pool class."""
+    event.listen(
+        engine.sync_engine,
+        "connect",
+        lambda *_: metrics.DB_POOL_CONNECTIONS_CREATED.inc(),
+    )
+    event.listen(
+        engine.sync_engine,
+        "invalidate",
+        lambda *_: metrics.DB_POOL_INVALIDATED.inc(),
+    )
 
 
 def _create_engine(url: str) -> AsyncEngine:
@@ -21,11 +96,16 @@ def _create_engine(url: str) -> AsyncEngine:
         kwargs["poolclass"] = NullPool
     else:
         kwargs["pool_pre_ping"] = True
+        kwargs["poolclass"] = InstrumentedAsyncAdaptedQueuePool
         settings = get_settings()
         kwargs["pool_size"] = max(1, settings.db_pool_size)
         kwargs["max_overflow"] = max(0, settings.db_max_overflow)
         kwargs["pool_timeout"] = max(1.0, settings.db_pool_timeout)
-    return create_async_engine(url, **kwargs)
+    engine = create_async_engine(url, **kwargs)
+    if url.startswith("sqlite"):
+        return engine
+    instrument_pool_events(engine)
+    return engine
 
 
 def get_engine() -> AsyncEngine:
