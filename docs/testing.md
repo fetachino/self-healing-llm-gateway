@@ -41,11 +41,11 @@ Coverage relevant to this release:
 - existing rolling-health, breaker, class ordering, attribution, streaming,
   cache, idempotency and tenant-isolation suites.
 
-The v1.5.0 final run recorded `243 passed in 144.77s` on SQLite and
-`243 passed in 224.54s` against PostgreSQL 16. Ruff check/format pass and MyPy
+The v1.5.1 final run recorded `247 passed in 106.64s` on SQLite and
+`247 passed in 191.60s` against PostgreSQL 16. Ruff check/format pass and MyPy
 reports no issues in the CI scope. The suite was run again after the operator
-health-reset, auth-throttle and unbudgeted-transaction fixes; those tests are
-part of the 243, not a separate manual check.
+health-reset, auth-throttle, unbudgeted-transaction and request-timing test
+isolation changes; those tests are part of the 247, not a separate manual check.
 
 ## Frontend
 
@@ -109,6 +109,36 @@ The Grafana verifier queries every panel through Grafana's API and fails if a
 panel returns an error or no frames. Rate panels need at least two scrape
 intervals, and the failover/retry panels use `vector(0)` so they render zero
 before the first event. See [`grafana.md`](grafana.md).
+
+## Reliability measurement drills
+
+These write raw JSON under `docs/evidence/` and are not part of the fast unit
+suite. Run them against a deliberate Compose stack, never production.
+
+```powershell
+# Real Prometheus rule -> Alertmanager -> receiver -> resolved
+& backend\.venv\Scripts\python.exe scripts\alert_lifecycle.py
+
+# Closed-loop service capacity, normal and 50% provider degradation
+& backend\.venv\Scripts\python.exe benchmarks\service_capacity.py --duration 10
+
+# Direct PostgreSQL commit floor and WAL attribution
+& backend\.venv\Scripts\python.exe scripts\db_commit_probe.py
+& backend\.venv\Scripts\python.exe scripts\db_wal_probe.py --requests 30
+
+# Single-request overhead, with Server-Timing phases
+& backend\.venv\Scripts\python.exe scripts\gateway_overhead_probe.py --requests 60
+```
+
+Map `SHG_API_KEY` (or `SHG_BOOTSTRAP_API_KEY`), `SHG_ADMIN_API_KEY` and
+`SHG_CHAOS_API_KEY` from the local `.env`; never paste keys into a command that
+is captured in evidence. The alert drill waits for real Prometheus
+pending/firing and cleanup. The capacity drill creates and deactivates a
+temporary unbudgeted tenant and disables cache. The commit/WAL probes run inside
+the backend container because PostgreSQL is not published to the host. See
+[`alerting.md`](alerting.md), [`service-capacity-v1.5.md`](service-capacity-v1.5.md)
+and [`performance-overhead-v1.5.md`](performance-overhead-v1.5.md) for the
+method and limitations.
 
 ## Recovery demo
 

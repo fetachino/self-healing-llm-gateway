@@ -150,14 +150,16 @@ partition, load-balancer failure and DNS failover.
 ## Monitoring and alerting
 
 The existing Prometheus rules, Alertmanager routes and receiver are documented
-in `docs/alerting.md`. The alert delivery drill proved all six rules can be
-delivered through Alertmanager, including critical routing, resolution,
-silence suppression and receiver-down failure counting
-(`docs/evidence/alert-delivery-20261130T035106Z.json`). `promtool` accepted all
-six rules (`docs/evidence/promtool-alerts-20261130T0309Z.json`). The final
-drill delivered and resolved all six, routed critical separately, suppressed a
-warning with a silence, and observed the receiver-down failure counter go from
-0 to 1 before recovery.
+in `docs/alerting.md`. `promtool` accepted all six rules
+(`docs/evidence/promtool-alerts-20261130T0309Z.json`). Two different drills are
+kept separate: the direct Alertmanager v2 API drill delivered and resolved all
+six, routed critical separately, suppressed a warning with a silence and
+observed the receiver-down failure counter go from 0 to 1 before recovery
+(`docs/evidence/alert-delivery-20261130T035106Z.json`); the newer real-lifecycle
+drill drove the production SHGProviderCircuitOpen rule through condition,
+pending, firing, delivery, recovery and resolved notification
+(`docs/evidence/alert-lifecycle-20261130T183608Z.json`). The latter proves one
+warning rule, not every rule or every route.
 
 For HA, add:
 
@@ -196,3 +198,27 @@ multi-host networking, Kubernetes scheduling, cloud load-balancer behavior,
 managed PostgreSQL promotion or Redis Sentinel failover. Those require real
 infrastructure and are listed as external prerequisites in the traceability
 matrix rather than claimed as completed.
+
+## A13 disposition (v1.5.1)
+
+This is an honest boundary statement, not a new claim of automatic HA.
+
+| Area | Status | Evidence / boundary |
+| --- | --- | --- |
+| Multiple gateway hosts | **SIMULATED** | Two gateway containers on one Docker host; HAProxy round robin and active health checks. Not a multi-host or multi-zone test. |
+| Load-balancer health removal | **TESTED LOCALLY** | Stop gateway-b: DOWN/L4TOUT; 10/10 requests on gateway-a; restart: UP and 6/6 round robin; 0 5xx. |
+| TLS termination | **TESTED LOCALLY** | Self-signed HAProxy PEM; HTTPS health 200; plaintext rejected. Managed CA/rotation is external. |
+| PostgreSQL promotion/recovery | **PARTIAL / MANUAL** | Logical backup and restore proven (1.415 s on 6,385 requests); process recovery after interruption proven (18.845 s). No standby, automatic promotion, PITR or fencing was implemented or tested. |
+| Redis failover/persistence | **PARTIAL / SINGLE NODE** | RDB backup/restore proven (4.564 s); process interruption/recovery proven (10.171 s). No Sentinel, replication, automatic failover or eviction test. |
+| Fencing/split brain | **NOT IMPLEMENTED** | No consensus or fencing layer. Promotion must use a managed service or operator procedure. |
+| Queue recovery/duplicates | **TESTED FOR PROCESS RESTART, NOT HOST FAILURE** | Deferred queue uses leases, fencing tokens, backoff and dead-letter; recovery tests cover restart. Duplicate delivery under a split-brain primary or multi-host clock skew is not proven. |
+| Backup/restore | **TESTED LOCALLY** | PostgreSQL logical dump/restore and Redis RDB restore. Off-host, encrypted, PITR and restore-time objectives are external. |
+| Secrets | **PARTIAL** | Injected environment/secrets in production guidance; local Compose uses an ignored .env and generated ignored certs. No secret-manager integration is implemented. |
+| Internal encryption | **NOT IMPLEMENTED LOCALLY** | Client-to-HAProxy TLS is tested. Gateway-to-PostgreSQL, gateway-to-Redis and HAProxy-to-gateway traffic are not mTLS in the local stack; private-network controls or a service mesh are deployment responsibilities. |
+| Dependency monitoring | **PARTIAL** | Prometheus rules and container health checks exist. There is no GatewayInstanceDown/TooFewHealthyGateways, replication-lag or Sentinel-quorum alert in the shipped rule set. |
+
+The local Compose topology is a **single-host multi-container simulation**. It
+demonstrates health removal, failover of traffic and recovery of a restarted
+process. It does not demonstrate host failure, network partition, automatic
+PostgreSQL promotion, Redis Sentinel failover or fencing. Those remain external
+prerequisites and must not be reported as implemented.
