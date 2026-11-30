@@ -127,7 +127,7 @@ services:
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
-      - --web.external-url=http://127.0.0.1:9093
+      - --web.external-url=http://127.0.0.1:${SHG_ALERTMANAGER_PORT:-9093}
     volumes:
       - ./docker/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanagerdata:/alertmanager

@@ -100,6 +100,9 @@ def test_local_certificate_script_creates_ignored_pem() -> None:
 
 
 def test_alertmanager_routes_critical_separately_and_suppression_is_explicit() -> None:
+    compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert '"127.0.0.1:${SHG_ALERTMANAGER_PORT:-9093}:9093"' in compose
+    assert "--web.external-url=http://127.0.0.1:${SHG_ALERTMANAGER_PORT:-9093}" in compose
     config = (ROOT / "docker" / "alertmanager" / "alertmanager.yml").read_text(encoding="utf-8")
     assert 'severity="critical"' in config
     assert "receiver: critical" in config
