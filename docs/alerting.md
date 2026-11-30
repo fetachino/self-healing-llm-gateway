@@ -55,7 +55,56 @@ receiver saw each one on the expected path, creates a silence for a warning,
 sends `endsAt` for resolution, stops the receiver long enough to observe a
 delivery failure, restores it and confirms recovery. It does not wait for
 Prometheus to evaluate the production `for:` durations; that boundary is
-explicit.
+explicit. It is kept as the **direct API routing/silence/receiver** test, not as
+the real rule-lifecycle proof.
+
+## Real Prometheus rule lifecycle
+
+A separate drill, `scripts/alert_lifecycle.py`, drives a real gateway condition
+and waits for the production rule, not a hand-posted alert. It:
+
+1. sends failing requests until the mock-primary breaker opens;
+2. stops probing as soon as the admin breaker state becomes `open` (continuing
+   would route to a fallback provider and can produce a misleading 200);
+3. polls Prometheus for `SHGProviderCircuitOpen` pending, then firing;
+4. waits for Alertmanager to deliver to the configured receiver;
+5. clears chaos, resets the breaker, waits for the rule to become inactive and
+   for the resolved notification;
+6. removes the temporary request class and chaos state.
+
+The drill sets `direct_alertmanager_api_post: false`. A pass means the alert
+was created by Prometheus rule evaluation and delivered by Alertmanager.
+
+Final passing evidence: `docs/evidence/alert-lifecycle-20261130T183608Z.json`.
+
+| Stage | Observed | Delay |
+| --- | --- | ---: |
+| First failed probe to condition true | 18:36:21.288 | 10.2 s from failures |
+| Condition true to rule pending | 18:36:58.875 | 37.58 s |
+| Pending to firing | 18:37:58.834 | **59.97 s** |
+| Firing to receiver delivery | 18:37:58.865 | 0.03 s |
+| Condition cleared to inactive | 18:38:58.942 | 60.0 s |
+| Clear to resolved delivery | 18:38:59.123 | 0.17 s |
+
+Observed labels were `alertname=SHGProviderCircuitOpen`,
+`provider=mock-primary`, `service=self-healing-llm-gateway` and
+`severity=warning`; the notification arrived on `/alerts`. Ten probe requests
+returned 500; the breaker was closed for nine and open on the tenth. The
+`for: 1m` duration was actually waited out: pending-to-firing was 59.97 s. The
+condition-to-pending delay is explained by the Prometheus rule group interval
+of 30 s plus scrape/evaluation timing, not by an Alertmanager delay.
+
+Three earlier attempts are retained as failed evidence
+(`alert-lifecycle-20261130T183229Z.json`, `...183244Z.json`, `...183350Z.json`).
+They failed because the chaos endpoint was called with the wrong method (405)
+and because a fallback provider returned 200 before the breaker could open.
+Those failures drove the corrected probe stop condition; they are not hidden.
+
+This real lifecycle proof covers **one warning rule**. Severity routing for
+critical versus warning/info, grouping/repeat behaviour, silences, and the
+receiver-down/recovery check come from the direct API drill above. They are
+related but distinct claims; the passing lifecycle file does not by itself
+prove every rule or every route.
 
 ## Reproduce
 
