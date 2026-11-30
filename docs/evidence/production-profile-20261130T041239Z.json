@@ -1,0 +1,147 @@
+{
+  "checks": [
+    {
+      "detail": {
+        "body": {
+          "status": "ok",
+          "version": "1.5.0"
+        },
+        "status": 200
+      },
+      "name": "healthz",
+      "passed": true
+    },
+    {
+      "detail": {
+        "body": {
+          "checks": {
+            "database": true,
+            "providers": true,
+            "redis": true,
+            "worker": true
+          },
+          "status": "ready"
+        },
+        "status": 200
+      },
+      "name": "readyz",
+      "passed": true
+    },
+    {
+      "detail": {
+        "count": 1,
+        "status": 200
+      },
+      "name": "nginx_models",
+      "passed": true
+    },
+    {
+      "detail": {
+        "cost_source": "gateway_estimate",
+        "provider": "prod-mock",
+        "served_model": "prod-mock-v1",
+        "status": 200
+      },
+      "name": "nginx_chat",
+      "passed": true
+    },
+    {
+      "detail": {
+        "count": 3,
+        "pricing_version": "2026-12-01",
+        "status": 200
+      },
+      "name": "request_ledger",
+      "passed": true
+    },
+    {
+      "detail": {
+        "with": 200,
+        "without": 401
+      },
+      "name": "metrics_auth",
+      "passed": true
+    },
+    {
+      "detail": {
+        "status": 404
+      },
+      "name": "metrics_not_proxied",
+      "passed": true
+    },
+    {
+      "detail": {
+        "status": 200
+      },
+      "name": "dashboard",
+      "passed": true
+    },
+    {
+      "detail": {
+        "status": 200,
+        "targets": [
+          {
+            "health": "up",
+            "instance": "backend:8000"
+          }
+        ]
+      },
+      "name": "prometheus_target",
+      "passed": true
+    },
+    {
+      "detail": {
+        "body": {
+          "commit": "d9455ff7db73b694db7d412e49a68bec767f2b5a",
+          "database": "ok",
+          "version": "11.3.0"
+        },
+        "status": 200
+      },
+      "name": "grafana_health",
+      "passed": true
+    },
+    {
+      "detail": {
+        "status": 200
+      },
+      "name": "alertmanager",
+      "passed": true
+    }
+  ],
+  "gateway_version": "1.5.0",
+  "generated_at": "2026-11-30T04:12:39.411929+00:00",
+  "passed": true,
+  "post_run_hardening": {
+    "backend_container": {
+      "memory_bytes": 1073741824,
+      "nano_cpus": 1000000000,
+      "restart": "unless-stopped",
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "user": "gateway"
+    },
+    "checked_at": "2026-11-30T04:12:56.159483+00:00",
+    "frontend_container": {
+      "memory_bytes": 134217728,
+      "nano_cpus": 250000000,
+      "port": 8080,
+      "restart": "unless-stopped",
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "uid": "101",
+      "user": "101"
+    }
+  },
+  "profile": {
+    "environment": "production",
+    "providers": [
+      "prod-mock"
+    ],
+    "seed_demo_data": false,
+    "single_host": true
+  },
+  "scenario": "production_profile"
+}

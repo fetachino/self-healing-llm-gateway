@@ -1,0 +1,68 @@
+{
+  "base_url": "http://127.0.0.1:8000",
+  "client_process_cpu_s": 1.578,
+  "containers": [],
+  "finished_at": "2026-11-30T01:28:52.442632+00:00",
+  "gateway": {
+    "status": "ok",
+    "version": "1.4.0"
+  },
+  "levels": [
+    {
+      "active_samples": 5,
+      "active_series": [
+        0.0,
+        16.0,
+        16.0,
+        16.0,
+        0.0
+      ],
+      "attained": true,
+      "attainment_ratio": 1.0,
+      "connect_wall_ms": 6.95,
+      "container_samples": [],
+      "failure_sample": [],
+      "http_200": 16,
+      "open_error_sample": [],
+      "open_failures": 0,
+      "opened_connections": 16,
+      "peak_active_http_requests": 16.0,
+      "requests": 16,
+      "send_to_eof_wall_ms": 2311.97,
+      "server_timing_cpu_ms": {},
+      "server_timing_ms": {},
+      "success_rate": 1.0,
+      "target_connections": 16,
+      "throughput_connections_per_s": 6.92,
+      "ttfb_ms": {
+        "count": 16,
+        "max": 2285.84,
+        "mean": 2241.42,
+        "p50": 2271.73,
+        "p95": 2279.75,
+        "p99": 2285.84
+      }
+    }
+  ],
+  "method": {
+    "attained": "opened >= N, HTTP 200 >= 99%, peak active >= 90% of N",
+    "connections": "N raw asyncio TCP sockets opened before any request is sent",
+    "inflight": "peak shg_http_requests_active scraped every 250 ms",
+    "request": "one POST /v1/chat/completions per connection, Connection: close, cache=false"
+  },
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "scenario": "concurrent_connection_ramp",
+  "started_at": "2026-11-30T01:28:46.422633+00:00",
+  "stopped_early": null,
+  "tenant": {
+    "daily_budget_usd": null,
+    "monthly_budget_usd": null,
+    "source": "created_for_ramp",
+    "tenant_id": "f340da9a-b55b-4fad-8d42-03e5166ab2c5",
+    "tenant_name": "bench-conn-b1a1e8fc"
+  },
+  "web_backlog": "2048",
+  "web_limit_concurrency": "1000",
+  "worker_count": "1"
+}

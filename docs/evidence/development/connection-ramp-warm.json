@@ -1,0 +1,84 @@
+{
+  "base_url": "http://127.0.0.1:8000",
+  "client_process_cpu_s": 2.656,
+  "containers": [
+    "self-healing-llm-gateway-backend-1"
+  ],
+  "finished_at": "2026-11-30T01:30:52.483471+00:00",
+  "gateway": {
+    "status": "ok",
+    "version": "1.4.0"
+  },
+  "levels": [
+    {
+      "active_samples": 4,
+      "active_series": [
+        0.0,
+        64.0,
+        65.0,
+        54.0
+      ],
+      "attained": true,
+      "attainment_ratio": 1.016,
+      "connect_wall_ms": 46.03,
+      "container_samples": [
+        {
+          "at": "2026-11-30T01:30:48.358238+00:00",
+          "container": "self-healing-llm-gateway-backend-1",
+          "cpu_percent": "94.34%",
+          "memory": "222.4MiB / 1GiB",
+          "pids": "6"
+        },
+        {
+          "at": "2026-11-30T01:30:50.466229+00:00",
+          "container": "self-healing-llm-gateway-backend-1",
+          "cpu_percent": "13.17%",
+          "memory": "209.1MiB / 1GiB",
+          "pids": "5"
+        }
+      ],
+      "failure_sample": [],
+      "http_200": 64,
+      "open_error_sample": [],
+      "open_failures": 0,
+      "opened_connections": 64,
+      "peak_active_http_requests": 65.0,
+      "requests": 64,
+      "send_to_eof_wall_ms": 2268.97,
+      "server_timing_cpu_ms": {},
+      "server_timing_ms": {},
+      "success_rate": 1.0,
+      "target_connections": 64,
+      "throughput_connections_per_s": 28.21,
+      "ttfb_ms": {
+        "count": 64,
+        "max": 2268.21,
+        "mean": 2130.93,
+        "p50": 2198.39,
+        "p95": 2265.93,
+        "p99": 2267.42
+      }
+    }
+  ],
+  "method": {
+    "attained": "opened >= N, HTTP 200 >= 99%, peak active >= 90% of N",
+    "connections": "N raw asyncio TCP sockets opened before any request is sent",
+    "inflight": "peak shg_http_requests_active scraped every 250 ms",
+    "request": "one POST /v1/chat/completions per connection, Connection: close, cache=false"
+  },
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "scenario": "concurrent_connection_ramp",
+  "started_at": "2026-11-30T01:30:45.025537+00:00",
+  "stopped_early": null,
+  "tenant": {
+    "daily_budget_usd": null,
+    "monthly_budget_usd": null,
+    "source": "created_for_ramp",
+    "tenant_id": "1cc1fbf3-48cc-4e77-b815-ff160cef1bdf",
+    "tenant_name": "bench-conn-b641fa14"
+  },
+  "web_backlog": "2048",
+  "web_limit_concurrency": "1000",
+  "worker_count": "1"
+}
