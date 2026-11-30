@@ -3,13 +3,14 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+from app import security
 from app.config import get_settings
 from app.db import get_session_factory
 from app.models import Provider
 from pydantic import SecretStr
 from sqlalchemy import select
 
-from tests.conftest import ADMIN_HEADERS, AUTH_HEADERS, CHAOS_HEADERS
+from tests.conftest import ADMIN_HEADERS, API_KEY, AUTH_HEADERS, CHAOS_HEADERS
 
 PAYLOAD = {
     "model": "smart-chat",
@@ -24,6 +25,47 @@ async def test_authentication_is_required(client) -> None:
     assert response.status_code == 401
     assert response.json()["error"]["class"] == "auth"
     assert response.headers["X-Request-Id"]
+
+
+async def test_configured_node_name_is_returned(client, monkeypatch) -> None:
+    monkeypatch.setattr(get_settings(), "node_name", "gateway-a")
+    response = await client.get("/healthz")
+    assert response.status_code == 200
+    assert response.headers["X-Gateway-Node"] == "gateway-a"
+
+
+async def test_auth_throttles_last_used_writes(client, monkeypatch) -> None:
+    security._LAST_USED_WRITE.clear()
+    tenants = (await client.get("/api/admin/tenants", headers=ADMIN_HEADERS)).json()["tenants"]
+    prefix = API_KEY.split("_")[2]
+    demo = None
+    for candidate in tenants:
+        listed = (
+            await client.get(f"/api/admin/tenants/{candidate['id']}/keys", headers=ADMIN_HEADERS)
+        ).json()["keys"]
+        if any(item["key_prefix"] == prefix for item in listed):
+            demo = candidate
+            break
+    assert demo is not None, "bootstrap API key must belong to a listed tenant"
+
+    async def last_used() -> str | None:
+        keys = (await client.get(f"/api/admin/tenants/{demo['id']}/keys", headers=ADMIN_HEADERS)).json()
+        return next(item["last_used_at"] for item in keys["keys"] if item["key_prefix"] == prefix)
+
+    first = await client.post("/v1/chat/completions", json=PAYLOAD, headers=AUTH_HEADERS)
+    assert first.status_code == 200
+    first_used = await last_used()
+    assert first_used is not None
+
+    second = await client.post("/v1/chat/completions", json=PAYLOAD, headers=AUTH_HEADERS)
+    assert second.status_code == 200
+    assert await last_used() == first_used
+
+    monkeypatch.setattr(security, "_LAST_USED_INTERVAL_S", 0.0)
+    await asyncio.sleep(0.01)
+    third = await client.post("/v1/chat/completions", json=PAYLOAD, headers=AUTH_HEADERS)
+    assert third.status_code == 200
+    assert await last_used() != first_used
 
 
 async def test_readiness_fails_for_enabled_provider_without_credentials(client, monkeypatch) -> None:
@@ -49,6 +91,26 @@ async def test_client_request_id_is_echoed_when_valid(client) -> None:
     response = await client.get("/healthz", headers={"X-Request-Id": "client-id_123:ok"})
     assert response.status_code == 200
     assert response.headers["X-Request-Id"] == "client-id_123:ok"
+
+
+async def test_server_timing_is_opt_in_and_reports_phases(client) -> None:
+    settings = get_settings()
+    normal = await client.post("/v1/chat/completions", json=PAYLOAD, headers=AUTH_HEADERS)
+    assert normal.status_code == 200
+    assert "Server-Timing" not in normal.headers
+
+    settings.request_timing_enabled = True
+    try:
+        timed = await client.post(
+            "/v1/chat/completions", json={**PAYLOAD, "cache": False}, headers=AUTH_HEADERS
+        )
+    finally:
+        settings.request_timing_enabled = False
+
+    assert timed.status_code == 200
+    timing = timed.headers["Server-Timing"]
+    for phase in ("auth", "config", "budget", "provider", "persist", "total"):
+        assert f"{phase};dur=" in timing
 
 
 async def test_completion_reports_routing_and_cost(client) -> None:

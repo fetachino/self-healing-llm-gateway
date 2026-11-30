@@ -26,11 +26,12 @@ from app.config import get_settings
 from app.db import create_all, dispose_engine, get_engine, get_session_factory
 from app.errors import GatewayError, RateLimitExceeded
 from app.logging_setup import configure_logging, log_extra
-from app.metrics import render_metrics
+from app.metrics import HTTP_ACTIVE, render_metrics
 from app.providers.config import log_provider_configuration, provider_configuration
 from app.queue_service import get_worker
 from app.redis_state import get_store
 from app.telemetry import configure_telemetry
+from app.timing import clear_phases, mark, server_timing_header, snapshot, snapshot_cpu, start_phases
 
 log = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).parent / "static"
@@ -106,25 +107,43 @@ def create_app() -> FastAPI:
     async def request_context(request: Request, call_next):
         request_id = request_id_from_header(request.headers.get("X-Request-Id"))
         request.state.request_id = request_id
-        started = time.perf_counter()
-        response = await call_next(request)
-        duration_ms = (time.perf_counter() - started) * 1000
-        response.headers["X-Request-Id"] = request_id
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["X-Frame-Options"] = "DENY"
-        if request.url.path not in ("/metrics", "/healthz", "/readyz"):
-            log.info(
-                "http request",
-                extra={
-                    "request_id": request_id,
-                    "method": request.method,
-                    "path": request.url.path,
-                    "status": response.status_code,
-                    "extra_fields": {"duration_ms": round(duration_ms, 2)},
-                },
-            )
-        return response
+        start_phases()
+        counted_active = request.url.path != "/metrics"
+        if counted_active:
+            HTTP_ACTIVE.inc()
+        started = mark()
+        try:
+            response = await call_next(request)
+            duration_ms = (time.perf_counter() - started[0]) * 1000
+            cpu_ms = (time.thread_time() - started[1]) * 1000
+            response.headers["X-Request-Id"] = request_id
+            if settings.node_name:
+                response.headers["X-Gateway-Node"] = settings.node_name
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["X-Frame-Options"] = "DENY"
+            if settings.request_timing_enabled:
+                phases = snapshot()
+                phases["total"] = round(duration_ms, 3)
+                cpu = snapshot_cpu()
+                cpu["total"] = round(cpu_ms, 3)
+                response.headers["Server-Timing"] = server_timing_header(phases, cpu)
+            if request.url.path not in ("/metrics", "/healthz", "/readyz"):
+                log.info(
+                    "http request",
+                    extra={
+                        "request_id": request_id,
+                        "method": request.method,
+                        "path": request.url.path,
+                        "status": response.status_code,
+                        "extra_fields": {"duration_ms": round(duration_ms, 2)},
+                    },
+                )
+            return response
+        finally:
+            if counted_active:
+                HTTP_ACTIVE.dec()
+            clear_phases()
 
     def too_large(request: Request) -> JSONResponse:
         return JSONResponse(
