@@ -101,6 +101,12 @@ def test_ha_load_balancers_use_readiness_for_gateways() -> None:
         assert "option httpchk GET /healthz" not in text, relative
 
 
+def test_distributed_fence_requires_host_pid() -> None:
+    deploy = (ROOT / "deploy" / "ha" / "distributed" / "deploy.py").read_text(encoding="utf-8")
+    assert "{{.State.Running}}|{{.HostConfig.PidMode}}" in deploy
+    assert 'state != "true|host"' in deploy
+
+
 def test_local_certificate_script_creates_ignored_pem() -> None:
     script = (ROOT / "deploy" / "ha" / "generate-certs.ps1").read_text(encoding="utf-8")
     ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")

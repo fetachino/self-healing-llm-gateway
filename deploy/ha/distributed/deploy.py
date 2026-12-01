@@ -533,11 +533,15 @@ def start_fence(node: str) -> None:
         "/fence.sh",
     )
     time.sleep(2)
-    inspect_ = docker(node, "inspect", "-f", "{{.State.Running}}", name)
-    if "true" not in inspect_.stdout:
+    inspect_ = docker(
+        node, "inspect", "-f", "{{.State.Running}}|{{.HostConfig.PidMode}}", name
+    )
+    state = inspect_.stdout.strip()
+    if state != "true|host":
         logs = docker(node, "logs", "--tail", "20", name, check=False)
         raise RuntimeError(
-            f"fence container not running on {node}: {inspect_.stdout} {logs.stdout} {logs.stderr}"
+            f"fence container on {node} is not running with --pid=host: "
+            f"state={state!r} {logs.stdout} {logs.stderr}"
         )
     log(f"self-fence container running on {node}")
 
