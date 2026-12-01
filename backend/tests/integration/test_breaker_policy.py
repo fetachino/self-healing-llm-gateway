@@ -15,6 +15,8 @@ def _policy(**overrides: float | int) -> BreakerPolicy:
     values: dict[str, float | int] = {
         "error_rate_threshold": 0.5,
         "latency_p95_threshold_ms": 0.0,
+        "latency_min_error_rate": 0.05,
+        "latency_hard_multiplier": 2.0,
         "min_observations": 10,
         "window_seconds": 60.0,
         "cooldown_seconds": 1.0,
@@ -76,6 +78,40 @@ async def test_latency_p95_threshold_opens_with_reason(client) -> None:
     assert snapshot.open_reason == "latency_p95_threshold"
     assert snapshot.opened_p95_ms == pytest.approx(650.0)
     assert snapshot.latency_p95_threshold_ms == 500.0
+
+
+async def test_slow_successful_provider_is_guarded_but_extreme_latency_opens(client) -> None:
+    breaker = CircuitBreaker()
+    policy = _policy(error_rate_threshold=0.9, latency_p95_threshold_ms=500.0, min_observations=5)
+    await breaker.record_success(
+        "latency-guard",
+        policy=policy,
+        health=_health(samples=5, error_rate=0.0, p95=650.0),
+    )
+    guarded = await breaker.snapshot("latency-guard", policy=policy)
+    assert guarded.state == CLOSED
+    assert guarded.open_reason is None
+    await breaker.record_success(
+        "latency-guard",
+        policy=policy,
+        health=_health(samples=6, error_rate=0.0, p95=1_050.0),
+    )
+    severe = await breaker.snapshot("latency-guard", policy=policy)
+    assert severe.state == OPEN
+    assert severe.open_reason == "latency_p95_threshold"
+
+
+async def test_slow_provider_with_errors_still_opens(client) -> None:
+    breaker = CircuitBreaker()
+    policy = _policy(error_rate_threshold=0.9, latency_p95_threshold_ms=500.0, min_observations=5)
+    await breaker.record_success(
+        "latency-with-errors",
+        policy=policy,
+        health=_health(samples=5, error_rate=0.1, p95=650.0),
+    )
+    snapshot = await breaker.snapshot("latency-with-errors", policy=policy)
+    assert snapshot.state == OPEN
+    assert snapshot.open_reason == "latency_p95_threshold"
 
 
 async def test_healthy_window_does_not_open(client) -> None:

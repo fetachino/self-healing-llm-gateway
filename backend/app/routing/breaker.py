@@ -15,7 +15,12 @@ from uuid import uuid4
 
 from app.config import get_settings
 from app.db import get_session_factory
-from app.metrics import BREAKER_TRANSITIONS, PROVIDER_HEALTHY, observe_breaker_state
+from app.metrics import (
+    BREAKER_LATENCY_GUARDED,
+    BREAKER_TRANSITIONS,
+    PROVIDER_HEALTHY,
+    observe_breaker_state,
+)
 from app.models import BreakerTransition
 from app.redis_state import StateStore, get_store
 
@@ -72,6 +77,8 @@ local min_obs = tonumber(ARGV[8])
 local sample_count = tonumber(ARGV[9])
 local error_rate = tonumber(ARGV[10])
 local p95 = tonumber(ARGV[11])
+local min_error_rate = tonumber(ARGV[12])
+local hard_multiplier = tonumber(ARGV[13])
 local state = redis.call("HGET", key, "state") or "closed"
 if state == "open" then
   return {"open", "open", "0", "stale_success_ignored"}
@@ -90,11 +97,16 @@ if state == "half_open" then
   return {"half_open", "half_open", "0", "recovery_probe_succeeded"}
 end
 local reason = nil
+local guarded = false
 if sample_count >= min_obs then
   if error_threshold > 0 and error_rate >= error_threshold then
     reason = "error_rate_threshold"
   elseif latency_threshold > 0 and p95 >= latency_threshold then
-    reason = "latency_p95_threshold"
+    if error_rate >= min_error_rate or p95 >= latency_threshold * hard_multiplier then
+      reason = "latency_p95_threshold"
+    else
+      guarded = true
+    end
   end
 end
 if reason then
@@ -106,6 +118,10 @@ if reason then
     "open_reason", reason, "opened_error_rate", error_rate,
     "opened_p95_ms", p95, "opened_samples", sample_count)
   return {"open", "closed", cd, reason}
+end
+if guarded then
+  redis.call("HSET", key, "last_success_at", now, "last_latency_guard_at", now)
+  return {"closed", "closed", "0", "latency_guarded"}
 end
 redis.call("HSET", key, "last_success_at", now)
 return {"closed", "closed", "0", "success"}
@@ -128,6 +144,8 @@ local min_obs = tonumber(ARGV[11])
 local sample_count = tonumber(ARGV[12])
 local error_rate = tonumber(ARGV[13])
 local p95 = tonumber(ARGV[14])
+local min_error_rate = tonumber(ARGV[15])
+local hard_multiplier = tonumber(ARGV[16])
 local state = redis.call("HGET", key, "state") or "closed"
 redis.call("ZADD", failures, now, member)
 redis.call("ZREMRANGEBYSCORE", failures, 0, now - window)
@@ -149,6 +167,7 @@ if state == "open" then
   return {"open", "open", "0", count, "failure_while_open"}
 end
 local open_reason = nil
+local guarded = false
 if error_threshold <= 0 and latency_threshold <= 0 then
   if count >= legacy_threshold then
     open_reason = reason
@@ -157,7 +176,11 @@ elseif sample_count >= min_obs then
   if error_threshold > 0 and error_rate >= error_threshold then
     open_reason = "error_rate_threshold"
   elseif latency_threshold > 0 and p95 >= latency_threshold then
-    open_reason = "latency_p95_threshold"
+    if error_rate >= min_error_rate or p95 >= latency_threshold * hard_multiplier then
+      open_reason = "latency_p95_threshold"
+    else
+      guarded = true
+    end
   end
 end
 if open_reason then
@@ -170,6 +193,10 @@ if open_reason then
     "opened_p95_ms", p95, "opened_samples", sample_count)
   return {"open", "closed", tostring(cd), count, open_reason}
 end
+if guarded then
+  redis.call("HSET", key, "last_failure_at", now, "last_latency_guard_at", now)
+  return {"closed", "closed", "0", count, "latency_guarded"}
+end
 redis.call("HSET", key, "last_failure_at", now)
 return {"closed", "closed", "0", count, reason}
 """
@@ -179,6 +206,8 @@ return {"closed", "closed", "0", count, reason}
 class BreakerPolicy:
     error_rate_threshold: float
     latency_p95_threshold_ms: float
+    latency_min_error_rate: float
+    latency_hard_multiplier: float
     min_observations: int
     window_seconds: float
     cooldown_seconds: float
@@ -204,6 +233,11 @@ def policy_for(deployment: Any | None = None) -> BreakerPolicy:
             0.0,
             float(override("breaker_p95_latency_ms", settings.breaker_p95_latency_ms)),
         ),
+        latency_min_error_rate=min(
+            1.0,
+            max(0.0, float(settings.breaker_latency_min_error_rate)),
+        ),
+        latency_hard_multiplier=max(1.0, float(settings.breaker_latency_hard_multiplier)),
         min_observations=max(1, int(override("breaker_min_observations", settings.breaker_min_observations))),
         window_seconds=max(1.0, float(override("health_window_seconds", settings.breaker_window_seconds))),
         cooldown_seconds=max(
@@ -326,6 +360,8 @@ class CircuitBreaker:
                 _health_int(health, "sample_count"),
                 _health_float(health, "error_rate"),
                 _health_float(health, "p95_ms"),
+                policy.latency_min_error_rate,
+                policy.latency_hard_multiplier,
             ],
         )
         await self._settle(provider, _text(new_state), _text(prev_state), _text(reason), request_id)
@@ -358,6 +394,8 @@ class CircuitBreaker:
                 _health_int(health, "sample_count"),
                 _health_float(health, "error_rate"),
                 _health_float(health, "p95_ms"),
+                policy.latency_min_error_rate,
+                policy.latency_hard_multiplier,
             ],
         )
         await self._settle(provider, _text(new_state), _text(prev_state), _text(reason), request_id)
@@ -375,6 +413,8 @@ class CircuitBreaker:
     ) -> None:
         observe_breaker_state(provider, new_state)
         PROVIDER_HEALTHY.labels(provider=provider).set(0 if new_state == OPEN else 1)
+        if reason == "latency_guarded":
+            BREAKER_LATENCY_GUARDED.labels(provider=provider).inc()
         if new_state == prev_state:
             return
         BREAKER_TRANSITIONS.labels(provider=provider, from_state=prev_state, to_state=new_state).inc()

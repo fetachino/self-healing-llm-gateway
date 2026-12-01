@@ -64,13 +64,36 @@ multi-host or HA result. See `benchmarks/RESULTS-v1.5.md`,
 The run 4 staged service-capacity result completed every request (100%) at
 concurrency 1, 4, 16, 32 and 64 and at concurrency 16 with 50% primary-server
 errors. Throughput was only 2.69-21.18 rps because the Windows host was
-contended; it is not a production capacity claim. SQLAlchemy checkout wait is
-now instrumented directly: p95 rose from 2.49 ms at concurrency 1 to 55.28 ms at
-16, 442.00 ms at 32 and 626.19 ms at 64, where the pool reached 30 checked out
-+ 20 overflow without a checkout timeout. A separate concurrency-32 degradation
-run failed at 55.68% success because the fallback providers' latency breakers
-also opened (attempt p95 437 ms over a 400 ms threshold); that failed run is
-retained rather than hidden. See `docs/service-capacity-v1.5.md`.
+contended; it is not a production capacity claim. The original concurrency-32
+degradation run failed at 55.68% (458 requests, 202
+`all_providers_unavailable`): the primary breaker opened as intended, but the
+fallback attempt p95 reached 437 ms against the 400 ms latency threshold, so a
+fallback breaker with a 0% observed error rate opened too and removed the last
+healthy capacity. That failed run is retained rather than hidden.
+
+The failure was a **policy cascade**, not a reason to raise the threshold. A
+pure latency breaker cannot distinguish a slow-but-successful fallback from a
+broken one when it is the only remaining provider. The breaker policy now opens
+on latency only when the observed error rate is at least 5% or p95 is at least
+twice the latency threshold; a slow success with low errors is recorded as
+`latency_guarded` and left closed. Error-rate opening, fast-fail, half-open
+probes and recovery are unchanged. A guarded replay completed 446/446 normal
+and 400/400 degraded requests; a deliberately slow fallback completed 442/442
+guarded versus 437 requests at 65.22% unguarded, where the fallback opened at
+p95 441.85 ms with error rate 0. The trade-off is higher tail latency while the
+fallback is slow: guarded degraded p95 was about 2.7-3.1 s. This is an
+availability choice for the local mock fleet, not proof that a commercial
+provider remained healthy.
+
+Pool instrumentation now separates pure wait from physical connection creation.
+The original checkout histogram measures the whole SQLAlchemy checkout. In the
+pool-split run, pure wait was about 0.095 ms at every staged concurrency, while
+connection creation was about 243 ms at c4/c8, 725 ms at c16 and 1,788 ms at
+c32; total checkout p95 was 24.4, 20.3, 96.5 and 876 ms respectively. The pool
+reached 30 checked out plus 20 overflow at c64 without a checkout timeout. Thus
+checkout latency was dominated by connection creation, not by waiting for a
+free slot; CPU and host contention still moved at the same time. See
+`docs/service-capacity-v1.5.md` and the c32/pool-split evidence.
 
 ## Alert rules versus notification delivery
 
@@ -145,15 +168,23 @@ managed PostgreSQL/Redis, external secret management, backups/restore drills,
 network policy, alert routing and independent monitoring. A fresh production
 database is intentionally not ready until a provider is registered.
 
-The HA reference stack is a **single-host multi-container simulation**, not
-multi-host HA. HAProxy health removal, TLS termination, PostgreSQL logical
-restore and Redis RDB restore are tested. There is no automatic PostgreSQL
-promotion, PITR, Redis Sentinel/failover, fencing/split-brain prevention,
-cross-host queue duplicate proof, secret-manager integration or internal mTLS
-between gateway and PostgreSQL/Redis. Historical queue recovery tests cover
-process restart and fenced leases, not a split-brain primary. Do not describe
-the local stack as highly available. See `docs/ha-tls-recovery.md` for the
-explicit A13 disposition.
+The replicated HA stack is still a **single-host multi-container simulation**,
+not multi-host HA. It now includes Patroni/etcd PostgreSQL promotion, Sentinel
+Redis promotion, gateway health removal and re-entry, ledger/idempotency
+durability probes, partition drills and two Redis AOF durability trials. It
+does **not** prove host or zone failure, power loss, external load-balancer
+failure, production discovery, PITR, formal fencing/STONITH, cross-host queue
+duplicates, secret-manager integration or internal mTLS between gateway and
+PostgreSQL/Redis. PostgreSQL promotion was observed at roughly 23-26 s and
+Redis promotion at roughly 20-25 s; a PostgreSQL partition still failed 24-32
+of 134 requests. Redis `appendfsync everysec` and asynchronous replication
+cannot guarantee zero loss; two clean 1,000-key trials are not an RPO=0 claim.
+A periodic lease sweep now recovers an expired running job without a gateway
+restart, and a synthetic stale job completed after a PostgreSQL promotion
+(`attempts=2`, one row). The probe injected the running row directly; HTTP
+acceptance across the failure and zero provider duplication are still not
+proven. Actual multi-host A13 remains **PARTIAL**. See
+`docs/ha-tls-recovery.md` for the explicit disposition.
 
 ## Backup and interruption drills are same-host
 

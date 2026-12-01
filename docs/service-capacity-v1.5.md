@@ -143,6 +143,68 @@ opened too. That is a real cascading-failure finding, not a reason to raise the
 threshold after the fact. The c16 degraded run is reported as the failover
 result; the c32 run is retained as a failed experiment.
 
+## c32 cascade: diagnosis and guard
+
+The failed run is `docs/evidence/service-capacity-20261130T220700Z.json`. Its
+458 requests produced 255 successes (55.68%), 202 `all_providers_unavailable`
+responses and one upstream server error. The primary breaker was open for
+errors as intended. The secondary breaker was also open with
+`open_reason=latency_p95_threshold`, `opened_p95_ms=441.85`, an observed error
+rate of 0.0 and only 12 samples. Opening a healthy fallback removed the last
+capacity; the client then received fast 503-like failures. This was a policy
+cascade, not evidence that the 400 ms threshold was too low in general.
+
+The fix is a latency guard in the distributed breaker, not a threshold change
+and not a fallback bypass. A latency-only opening now requires either an error
+rate of at least 5% or p95 at least twice the threshold. A slow success below
+that bar returns `latency_guarded` and leaves the breaker closed; error-rate
+openings, half-open probes, cooldowns and fast-fail are unchanged. The
+configuration is `SHG_BREAKER_LATENCY_MIN_ERROR_RATE=0.05` and
+`SHG_BREAKER_LATENCY_HARD_MULTIPLIER=2.0`, covered by
+`backend/tests/integration/test_breaker_policy.py` (slow success guarded,
+extreme latency still opens, slow provider with errors still opens, half-open
+failure reopens, concurrent failures produce one transition).
+
+Guarded c32 replay: `service-capacity-c32-guarded-20261130T230939Z.json`
+completed 446/446 normal requests (20.95 rps, p50 1,474.2 ms, p95 2,996.5 ms,
+p99 4,112.6 ms) and 400/400 degraded requests (18.73 rps, p50 1,637.6 ms, p95
+3,071.6 ms, p99 3,468.9 ms). The secondary stayed closed at p95 299 ms with
+zero errors; the primary was open with 73.3% errors. The controlled
+slow-secondary experiment separates the mechanism: unguarded
+`...slow-secondary-unguarded-20261130T231256Z.json` completed 437 requests at
+65.22%, opening the secondary at p95 441.85 ms with zero errors; guarded
+`...slow-secondary-20261130T231116Z.json` completed 442/442 (20.94 rps, p95
+2,742.6 ms) even though the secondary p95 was 654.17 ms. The tertiary stayed
+closed at p95 337 ms. The guard therefore preserves availability by accepting
+higher tail latency; it does not make the slow provider fast, and it should not
+be presented as a commercial-provider guarantee.
+
+The unguarded c32 diagnostic with no chaos (`...c32-diagnostic-...230436Z.json`)
+also completed 452/452 before the cascade, so the failure required the
+simultaneous primary-error condition rather than load alone.
+
+## Pool wait versus physical creation
+
+The checkout histogram covers the complete SQLAlchemy checkout path. A separate
+run (`service-capacity-pool-split-20261130T232234Z.json`) instruments pure
+queue wait in the pool and physical connection creation separately:
+
+| Concurrency | Requests | Success | RPS | p50 / p95 / p99 ms | Total checkout p95 ms | Pure wait p95 ms | Creation p95 ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 340 | 100% | 16.86 | 228.1 / 369.3 / 462.5 | 24.40 | 0.095 | 242.5 |
+| 8 | 542 | 100% | 26.88 | 243.1 / 474.4 / 692.1 | 20.28 | 0.095 | 238.8 |
+| 16 | 589 | 100% | 28.64 | 480.0 / 1,195.2 / 1,492.9 | 96.54 | 0.095 | 725.0 |
+| 32 | 522 | 100% | 25.21 | 910.5 / 3,018.6 / 4,047.3 | 876.00 | 0.095 | 1,788.2 |
+| 32, 50% primary errors | 533 | 100% | 24.61 | 1,029.1 / 2,612.1 / 3,446.3 | 604.17 | 0.095 | 1,673.7 |
+
+Pure wait stayed at about 0.095 ms while creation rose from about 243 ms to
+1,788 ms; the total checkout p95 rose to 876 ms at c32. The pool reached 30
+checked out plus 20 overflow at c64 in the earlier run, but this split run did
+not log a checkout timeout. The measured dominant term was connection creation,
+not a queue for a free pool slot. That is evidence against the claim that pool
+wait caused the latency; it is not proof that PostgreSQL was the only
+bottleneck, because host CPU, backend CPU and creation cost moved together.
+
 The lower RPS than run 3 (2.69 versus 4.98 at concurrency 1, 18.44 versus 32.95
 at 16) is consistent with the shared Windows host: unrelated containers from
 other projects were using a core during these runs, and backend CPU was not

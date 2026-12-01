@@ -1,31 +1,46 @@
-# HA, TLS and recovery in v1.5.0
+# HA, TLS and recovery in v1.5.x
 
 This document separates what was **tested locally on one host** from what a
 production deployment must supply. The gateway process is stateless apart from
-its PostgreSQL ledger and Redis coordination state; that is what makes the
-request path horizontally scalable, but it is not by itself a multi-host HA
+its PostgreSQL ledger and Redis coordination state. That makes the request path
+horizontally scalable in principle, but it is not by itself a multi-host HA
 guarantee.
 
-## Local reference topology
+## Local topologies
 
-`deploy/ha/docker-compose.yml` starts:
+Two deliberately separate Compose stacks exist:
+
+1. `deploy/ha/docker-compose.yml` - the original TLS/load-balancer reference
+   with one PostgreSQL and one Redis. It proves health removal and TLS, not
+   automatic database failover.
+2. `deploy/ha/replicated/docker-compose.yml` - the A13 single-host simulation:
+   two Patroni-managed PostgreSQL nodes with etcd3, one Redis primary plus two
+   replicas and three Sentinels, two gateways and HAProxy. This adds local
+   promotion, rejoin, partition and persistence drills.
+
+Both remain **single-host multi-container simulations**. A host reboot kills
+every process and the Docker network with them. Actual multi-host A13 remains
+**PARTIAL** because no independent host, power domain, network path or external
+load balancer was available.
+
+## Basic TLS/load-balancer reference
 
 ```
 client
   |
   | HTTPS 8443 (self-signed locally)
   v
-HAProxy 2.9  --- active GET /readyz every 2 s, fall 2 / rise 2
+HAProxy 2.9  --- active GET /healthz every 2 s, fall 2 / rise 2
   |                         |
   v                         v
 gateway-a:8000          gateway-b:8000
-  \_________________________/
-        shared PostgreSQL 16 + Redis 7
+   \_________________________/
+         shared PostgreSQL 16 + Redis 7
 ```
 
 - Both gateways run the same image, one worker each, and are independently
   health-checked.
-- HAProxy is the only public listener. Neither gateway publishes a host port.
+- HAProxy is the only public listener; neither gateway publishes a host port.
 - The HAProxy stats endpoint binds only to `127.0.0.1:8404`.
 - TLS terminates at HAProxy. The local certificate is self-signed and ignored
   by Git; production must use a managed certificate.
@@ -33,87 +48,198 @@ gateway-a:8000          gateway-b:8000
   deterministic mock providers. Production must use `production`, must not
   seed demo data, and must supply real provider credentials.
 
-Run it:
-
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File deploy\ha\generate-certs.ps1
 docker compose --env-file .env -f deploy/ha/docker-compose.yml up -d --build
 & backend\.venv\Scripts\python.exe scripts\ha_drill.py
 ```
 
-## What the local drill proves
-
-Final evidence: `docs/evidence/ha-tls-drill-20261130T035000Z.json`. Both
-containers reported v1.5.0; the earlier drill against the pre-release build is
-preserved at `docs/evidence/ha-tls-drill-20261130T030823Z.json`.
-
-| Check | Result |
-| --- | --- |
-| TLS listener serves `/healthz` | 200 |
-| Plaintext HTTP against the TLS port | rejected (`RemoteProtocolError`, no HTTP 200) |
-| Both gateways initially healthy | gateway-a UP, gateway-b UP |
-| Round-robin over 12 requests | 6 / 6 |
-| Stop gateway-b | HAProxy marks it DOWN after the active check (`L4TOUT`) |
-| 10 requests with one gateway down | 10/10 succeeded on gateway-a, 0 on b |
-| Restart gateway-b | HAProxy marks it UP again |
-| 12 requests after recovery | 6 / 6, no manual reload |
-| HTTP 5xx during the drill | 0 |
+The final basic drill evidence is
+`docs/evidence/ha-tls-drill-20261130T035000Z.json`: both containers reported
+v1.5.0, TLS health returned 200, plaintext against the TLS port was rejected,
+both gateways were initially UP, 12 requests split 6/6, stopping gateway-b made
+HAProxy mark it DOWN, 10/10 requests succeeded on gateway-a, restart made it UP,
+12 requests split 6/6 again, and there were 0 HTTP 5xx. The earlier pre-release
+drill is preserved at `docs/evidence/ha-tls-drill-20261130T030823Z.json`.
 
 The per-request `X-Gateway-Node` header comes from `SHG_NODE_NAME`. It is
 optional, contains no secret, and lets an operator attribute a response to the
 gateway chosen by the load balancer. It is not trusted for authorization.
 
+## Replicated PostgreSQL and Redis simulation
+
+```
+                       HAProxy :8443 / stats :8404
+                        /                    \
+                gateway-a                 gateway-b
+                   |  \                      /  |
+                   |   +---- PostgreSQL ------+   |
+                   |         Patroni x2           |
+                   |         etcd x3              |
+                   +--------- Redis ---------------+
+                             primary + 2 replicas
+                             Sentinel x3 (quorum 2)
+```
+
+### PostgreSQL
+
+Patroni 4.0.4 manages PostgreSQL 16 against a three-member etcd cluster. The
+local policy uses `synchronous_mode: true`, `ttl: 10`, `loop_wait: 3`,
+`retry_timeout: 5`, rewind and slots. HAProxy checks Patroni's `/primary`
+endpoint so only the writable leader receives application traffic. The former
+primary is expected to rejoin as a standby; a divergent timeline requires
+`patronictl reinit`, which is an operator action, not automatic repair.
+
+Measured locally:
+
+- Automatic promotion was observed at roughly 23-26 s from killing the leader
+  until a probe saw the new leader; the ledger drill recorded 26.375 s.
+- A request acknowledged before the kill remained in the ledger after
+  promotion. Replaying the same idempotency key returned the same request row.
+- A former primary rejoined as a sync standby with streaming lag 0 after the
+  explicit service aliases were restored. Without those aliases Docker exposed
+  only the container name and the former primary could not resolve its peer.
+- A network partition produced 102-107 successes out of 134 (76-80%) with
+  26-32 JSON 500 responses and one timeout. The first partition run is invalid
+  because the harness repeated disconnect actions; it is retained. The valid
+  runs still show a real availability gap, not a clean pass.
+
+Raw evidence: `ha-pg-primary-failure-20261130T235315Z.json`,
+`ha-pg-primary-failure-20261130T235531Z.json`,
+`ha-pg-primary-failure-20261201T000702Z.json`,
+`ha-pg-ledger-durability-20261201T002900Z.json`, and the partition files
+`ha-pg-network-partition-20261201T001024Z.json` (invalid harness repeat),
+`...001233Z`, `...001559Z`, `...002001Z`.
+
+### Redis
+
+The gateway discovers the current primary through three Sentinels
+(`SHG_REDIS_SENTINEL_HOSTS`, master name `shg-master`). Sentinel uses static
+container IPs, `resolve-hostnames no`, quorum 2, `down-after-milliseconds 5000`
+and `failover-timeout 60000`. The static addresses are a local workaround for
+Docker DNS disappearing during failover; they are not production discovery
+guidance. Hostname monitoring caused repeated `+tilt` states and blocked
+promotion in an earlier attempt.
+
+Measured locally:
+
+- Killing the actual Sentinel primary (`.12`) produced a new primary (`.10`)
+  between 20.375 and 25 s. The probe completed 125/134 requests (93.28%), with
+  9 JSON 500 responses and no silent success. The old primary restarted and was
+  demoted to a replica; both replicas reported link up.
+- An earlier run killed a replica by mistake, reported 100%, and is invalid
+  evidence; it is retained as `ha-redis-primary-failure-20261201T002416Z.json`.
+- An idempotency reservation survived a `.10` -> `.12` promotion: first request
+  200, immediate replay header true, post-promotion replay true, one ledger row.
+- Two 1,000-key durability trials observed no key loss after promotion. One
+  trial killed the master 437 ms after the write burst; `appendfsync everysec`
+  plus asynchronous replication still cannot guarantee zero loss. Do not turn
+  two clean trials into an RPO=0 claim.
+
+Raw evidence: `ha-redis-primary-failure-20261130T235730Z.json` and
+`ha-redis-primary-failure-20261201T000504Z.json` (earlier),
+`ha-redis-primary-failure-20261201T002624Z.json` (valid dynamic target),
+`ha-idempotency-redis-failover-20261201T002500Z.json`,
+`redis-durability-20261201T003200Z.json` and `...003500Z`.
+
+### Queue and deferred delivery
+
+Queue leases, fencing tokens, backoff and dead-letter behavior are covered by
+`backend/tests/integration/test_queue.py`: an active lease is not stolen, an
+expired lease is recovered, a job dead-letters after its attempts, and a stale
+owner cannot release a job reclaimed by a new owner. A worker now sweeps
+expired leases every `SHG_QUEUE_STALE_RECOVERY_SECONDS` (default 30 s), not
+only at process start; a test asserts the sweep runs without a restart.
+
+The first HA probe inserted a running job with a 45 s lease and killed the
+PostgreSQL leader. It failed: the promotion succeeded, but the job stayed
+`running` because only startup recovery existed. That failed evidence is
+retained. After adding the periodic sweep and rebuilding the gateways, the
+same probe completed: the new leader was observed at 26.9 s, the lease was
+recovered, the job finished at 60.5 s with `attempts=2`, a stored response and
+one row. The probe injects the running row directly rather than accepting an
+HTTP deferred request across the failure, so acceptance and provider-call
+duplication are still not proven. The delivery contract stays at-least-once.
+
+Raw evidence: `ha-queue-recovery-20261201T004427Z.json` (failed: no periodic
+sweep) and `ha-queue-recovery-20261201T005048Z.json` (passed).
+
+## Load-balancer health
+
+- HAProxy uses active checks against `/healthz`, interval 1 s, fall 2, rise 2.
+  `/healthz` is liveness plus process health; it does not depend on PostgreSQL
+  or Redis. `/readyz` remains dependency-aware and is the right probe for
+  orchestration and canaries, but it must not be the only LB check when both
+  gateways share a datastore: a database outage would remove every gateway and
+  replace the application's structured JSON 500 with an HTML 503.
+- Gateway failure drill: 120 requests, 119 success (99.17%), one
+  `RemoteProtocolError`; gateway-a disappeared from HAProxy about 18.45 s after
+  stop and returned about 40 s after restart. The longest in-flight request was
+  6,007 ms. No manual reload was needed.
+- The earlier `/readyz` LB drill was invalid for availability because both
+  gateways were drained during a database outage; it is preserved, not reused.
+
 ## TLS and secrets
 
-- Terminate TLS at the load balancer, not inside each application process. The
-  local HAProxy PEM is `deploy/ha/certs/server.pem`, generated only for the
-  drill and ignored by `.gitignore`.
+- Terminate client TLS at the load balancer, not inside each application
+  process. The local HAProxy PEM is `deploy/ha/certs/server.pem`, generated for
+  the drill and ignored by `.gitignore`.
 - Production certificates should come from a managed CA with automated
   rotation. Set HSTS only after every client is confirmed to use HTTPS.
 - `SHG_ADMIN_API_KEY`, `SHG_METRICS_TOKEN`, `SHG_BOOTSTRAP_API_KEY`,
-  `POSTGRES_PASSWORD` and provider keys belong in a secret manager or an
-  injected environment, never in an image, Compose file or repository.
+  `POSTGRES_PASSWORD`, Sentinel credentials and provider keys belong in a
+  secret manager or an injected environment, never in an image, Compose file or
+  repository. The local stack reads an ignored `.env`; this is not secret-
+  manager integration.
 - The API container runs as UID 10001 with `no-new-privileges`; the frontend
   nginx runs unprivileged. The HAProxy container does not publish the backend
   ports.
 - Rotate admin, metrics and bootstrap keys independently. Revoke a leaked API
   key through `DELETE /api/admin/tenants/{tenant_id}/keys/{key_id}`; do not
   rotate by editing a database row while traffic is live.
+- Internal traffic is plaintext on the Docker network: gateway-to-PostgreSQL,
+  gateway-to-Redis and HAProxy-to-gateway are not mTLS. Private network policy,
+  a service mesh or a managed service with enforced TLS is an external
+  prerequisite. The local stack does not implement internal encryption.
 
-## PostgreSQL recovery
+## PostgreSQL recovery beyond the local drill
 
-The local drills already recorded:
+The local drills recorded:
 
-- full logical backup: `pg_dump -Fc`, SHA-256 and a restore into a fresh
+- a full logical backup with `pg_dump -Fc`, SHA-256 and restore into a fresh
   database (`docs/evidence/backup-restore-20261129T182135Z.json`);
-- PostgreSQL interruption and recovery of the gateway process
-  (`docs/evidence/resilience-drills-20261129T233137Z.json`: 18.845 s).
+- PostgreSQL interruption and gateway recovery
+  (`docs/evidence/resilience-drills-20261129T233137Z.json`: 18.845 s);
+- Patroni promotion, former-primary rejoin and ledger/idempotency survival as
+  described above.
 
-A production runbook must add:
+A production runbook still must add:
 
-1. **Standby and promotion.** Use a managed PostgreSQL service with a
-   synchronous or asynchronous standby, or configure streaming replication and
-   a tested promotion command. Never promote by deleting the primary's data
+1. **A managed or formally operated standby.** Patroni/etcd is a credible
+   local mechanism, but production needs independent failure domains and a
+   tested promotion runbook. Never promote by deleting the primary's data
    directory.
 2. **PITR.** Archive WAL to object storage, set a retention window, and restore
    to a timestamp before the incident in an isolated environment. A logical
    dump alone cannot recover the last minutes.
-3. **Split-brain prevention.** Promotion needs a consensus/fencing mechanism or
-   the managed service's failover; two writable primaries corrupt the ledger.
-4. **Connection budget.** Size each gateway's pool against
-   `max_connections` across all pods. The local high-concurrency run used
-   60 + 20 per process only after proving 80 + 20 exhausted PostgreSQL's 100
-   connections. A production pool must leave headroom for migrations, backups
-   and operators.
+3. **Split-brain prevention and fencing.** Etcd quorum plus Patroni prevents
+   two leaders under normal operation, but a partitioned old primary can remain
+   alive briefly. Production needs STONITH/fencing or a managed service's
+   guarantee. This repository does not prove that the old primary is physically
+   fenced before the new leader accepts writes.
+4. **Connection budget.** Size each gateway's pool against `max_connections`
+   across all pods. The local high-concurrency run used 60 + 20 per process only
+   after proving 80 + 20 exhausted PostgreSQL's 100 connections. Leave
+   headroom for migrations, backups and operators.
 5. **Verification after failover.** `/readyz` must fail while the database is
    unavailable and recover without restarting the gateway. The 2 s readiness
    timeout is tested; do not replace it with an unbounded query.
 
-Recovery targets are deployment-specific. A reasonable starting point is RPO
-≤ 5 minutes with WAL archiving and RTO ≤ 30 minutes with a pre-warmed standby;
-those are operational objectives, not measured claims from this repository.
+Recovery targets are deployment-specific. RPO <= 5 minutes with WAL archiving
+and RTO <= 30 minutes with a pre-warmed standby are reasonable starting points,
+not measured claims from this repository.
 
-## Redis failover
+## Redis recovery beyond the local drill
 
 Redis holds rate-limit counters, rolling health samples, cache entries,
 idempotency markers and queue wakeups. The gateway treats Redis outages as
@@ -124,28 +250,15 @@ Production options:
 
 - a managed Redis with automatic failover and a stable endpoint;
 - Redis Sentinel with three sentinels and a client that discovers the current
-  primary;
+  primary (the local stack now does this, but with static container IPs);
 - Redis Cluster only if the key layout is hash-tag compatible; the current
   single-key operations are, but cluster behavior has not been load-tested.
 
-The local Compose stack uses a single Redis primary. It demonstrates recovery
-after interruption, **not** automatic promotion. Do not describe the local
-stack as Redis HA.
-
-## Load balancing and health removal
-
-- Use active health checks against `/readyz`, not merely a TCP connect. The
-  readiness probe verifies database access and provider configuration.
-- Drain a gateway before shutdown. The image uses a 40 s stop grace period and
-  uvicorn's graceful shutdown; in-flight requests get time to finish.
-- Keep the load balancer's failure threshold short enough to remove a bad
-  instance, but long enough to avoid flapping during a GC pause or a brief
-  database blip.
-- Alert on the number of healthy upstreams, not only on 5xx responses.
-
-The local HAProxy drill proves active removal and restoration for a stopped
-container. A real multi-host deployment must also test node failure, network
-partition, load-balancer failure and DNS failover.
+The local stack uses `appendonly yes` with `appendfsync everysec`. That can lose
+up to about one second of writes on a host crash, and asynchronous replication
+can lose writes that the old primary acknowledged but no replica received
+before promotion. Two 1,000-key trials observed no loss; that is not a
+transactional guarantee and Redis is not the authoritative ledger.
 
 ## Monitoring and alerting
 
@@ -153,13 +266,12 @@ The existing Prometheus rules, Alertmanager routes and receiver are documented
 in `docs/alerting.md`. `promtool` accepted all six rules
 (`docs/evidence/promtool-alerts-20261130T0309Z.json`). Two different drills are
 kept separate: the direct Alertmanager v2 API drill delivered and resolved all
-six, routed critical separately, suppressed a warning with a silence and
-observed the receiver-down failure counter go from 0 to 1 before recovery
-(`docs/evidence/alert-delivery-20261130T035106Z.json`); the newer real-lifecycle
-drill drove the production SHGProviderCircuitOpen rule through condition,
-pending, firing, delivery, recovery and resolved notification
-(`docs/evidence/alert-lifecycle-20261130T183608Z.json`). The latter proves one
-warning rule, not every rule or every route.
+six and exercised routing, silence and receiver failure
+(`docs/evidence/alert-delivery-20261130T035106Z.json`); the real-lifecycle drill
+drove production Prometheus rules through condition, pending, `for:`, firing,
+delivery, clearing, inactive and resolved
+(`docs/evidence/alert-six-rules-20261130T210039Z.json` and later fixed-budget
+runs).
 
 For HA, add:
 
@@ -172,12 +284,11 @@ For HA, add:
 - a synthetic canary through the public TLS endpoint, not only internal
   `/readyz`.
 
-The alert rules in this repository are loaded and evaluated by Prometheus in
-the Compose stack with production `for` durations. The delivery drill posts
-alerts through the Alertmanager v2 API so it can test routing and recovery
-deterministically; it does not wait for live Prometheus evaluation, so a
-`for: 5m`/`for: 10m` rule would not be exercised by the drill. Both boundaries
-are stated in the traceability matrix.
+None of those HA-specific rules is in the shipped six-rule set; dependency
+monitoring is **PARTIAL**. The rules in this repository are loaded and evaluated
+by Prometheus in the Compose stack with production `for` durations. The direct
+Alertmanager API drill posts alerts so routing can be tested deterministically;
+it does not exercise a live Prometheus `for:` window.
 
 ## Backup and restore checklist
 
@@ -191,34 +302,27 @@ are stated in the traceability matrix.
 5. Rehearse the restore on a schedule. The recorded local restore took 1.415 s
    for 6,385 requests; that is a tiny dataset, not a production RTO.
 
-## Production boundary
-
-The local evidence is single-host. It does not prove power-loss survival,
-multi-host networking, Kubernetes scheduling, cloud load-balancer behavior,
-managed PostgreSQL promotion or Redis Sentinel failover. Those require real
-infrastructure and are listed as external prerequisites in the traceability
-matrix rather than claimed as completed.
-
 ## A13 disposition (v1.5.1)
 
-This is an honest boundary statement, not a new claim of automatic HA.
+This is an honest boundary statement, not a claim of production HA.
 
 | Area | Status | Evidence / boundary |
 | --- | --- | --- |
 | Multiple gateway hosts | **SIMULATED** | Two gateway containers on one Docker host; HAProxy round robin and active health checks. Not a multi-host or multi-zone test. |
-| Load-balancer health removal | **TESTED LOCALLY** | Stop gateway-b: DOWN/L4TOUT; 10/10 requests on gateway-a; restart: UP and 6/6 round robin; 0 5xx. |
+| Load-balancer health removal | **TESTED LOCALLY** | Gateway failure drill: 119/120 success, removal about 18.45 s, re-entry about 40 s, one transport error, 6,007 ms longest in-flight request. The `ha_failover` gateway scenario is the primary evidence. |
 | TLS termination | **TESTED LOCALLY** | Self-signed HAProxy PEM; HTTPS health 200; plaintext rejected. Managed CA/rotation is external. |
-| PostgreSQL promotion/recovery | **PARTIAL / MANUAL** | Logical backup and restore proven (1.415 s on 6,385 requests); process recovery after interruption proven (18.845 s). No standby, automatic promotion, PITR or fencing was implemented or tested. |
-| Redis failover/persistence | **PARTIAL / SINGLE NODE** | RDB backup/restore proven (4.564 s); process interruption/recovery proven (10.171 s). No Sentinel, replication, automatic failover or eviction test. |
-| Fencing/split brain | **NOT IMPLEMENTED** | No consensus or fencing layer. Promotion must use a managed service or operator procedure. |
-| Queue recovery/duplicates | **TESTED FOR PROCESS RESTART, NOT HOST FAILURE** | Deferred queue uses leases, fencing tokens, backoff and dead-letter. `backend/tests/integration/test_queue.py` covers an active lease not being recovered, expired-lease recovery, dead-letter after attempts, and a stale owner failing to release a job reclaimed by a new owner (`test_stale_owner_cannot_release_a_reclaimed_job`). Duplicate delivery under a split-brain primary or multi-host clock skew is not proven. |
+| PostgreSQL promotion/recovery | **IMPLEMENTED AND TESTED LOCALLY / MULTI-HOST PARTIAL** | Patroni + etcd, synchronous standby, `/primary` checks; promotion observed roughly 23-26 s, ledger and idempotent replay survived, former primary rejoined at lag 0. A partition caused 24-32/134 failures. No independent host or fencing proof. |
+| Redis failover/persistence | **IMPLEMENTED AND TESTED LOCALLY / MULTI-HOST PARTIAL** | Sentinel quorum 2, static IPs, app discovery; primary kill produced 125/134 success and promotion in 20.375-25 s. Two 1,000-key AOF trials observed no loss, but zero loss is not guaranteed. |
+| Fencing/split brain | **PARTIAL** | Etcd quorum plus Patroni prevents two leaders in normal operation. A partitioned old primary is not physically fenced in the local test; no STONITH, no formal split-brain proof. |
+| Queue recovery/duplicates | **TESTED LOCALLY FOR LEASE SWEEP + PG PROMOTION; NOT HOST PARTITION** | Deferred queue uses leases, fencing tokens, backoff and dead-letter. Tests cover an active lease not being recovered, expired-lease recovery, dead-letter after attempts, a stale owner failing to release a job reclaimed by a new owner, and a periodic sweep without restart. A synthetic running job with an expired lease survived a PostgreSQL promotion and completed with `attempts=2` and one row; the injected-row method does not prove HTTP acceptance or zero provider duplication. |
 | Backup/restore | **TESTED LOCALLY** | PostgreSQL logical dump/restore and Redis RDB restore. Off-host, encrypted, PITR and restore-time objectives are external. |
-| Secrets | **PARTIAL** | Injected environment/secrets in production guidance; local Compose uses an ignored .env and generated ignored certs. No secret-manager integration is implemented. |
+| Secrets | **PARTIAL** | Injected environment/secrets in production guidance; local Compose uses an ignored `.env` and generated ignored certs. No secret-manager integration is implemented. |
 | Internal encryption | **NOT IMPLEMENTED LOCALLY** | Client-to-HAProxy TLS is tested. Gateway-to-PostgreSQL, gateway-to-Redis and HAProxy-to-gateway traffic are not mTLS in the local stack; private-network controls or a service mesh are deployment responsibilities. |
 | Dependency monitoring | **PARTIAL** | Prometheus rules and container health checks exist. There is no GatewayInstanceDown/TooFewHealthyGateways, replication-lag or Sentinel-quorum alert in the shipped rule set. |
 
-The local Compose topology is a **single-host multi-container simulation**. It
-demonstrates health removal, failover of traffic and recovery of a restarted
-process. It does not demonstrate host failure, network partition, automatic
-PostgreSQL promotion, Redis Sentinel failover or fencing. Those remain external
-prerequisites and must not be reported as implemented.
+The local topologies are **single-host multi-container simulations**. They
+demonstrate health removal, automatic Patroni promotion, Sentinel promotion,
+traffic failover and rejoin. They do not demonstrate host failure, power loss,
+network-zone partition, external load-balancer failure, managed-service
+behavior or production fencing. Actual multi-host A13 remains **PARTIAL** and
+must not be reported as completed.

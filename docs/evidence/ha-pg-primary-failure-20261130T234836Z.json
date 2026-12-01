@@ -1,0 +1,181 @@
+{
+  "generated_at": "2026-11-30T23:50:03.586638+00:00",
+  "scenario": "pg-primary",
+  "topology_scope": "single-host multi-container simulation; not production multi-host HA",
+  "url": "https://localhost:9443",
+  "duration_s": 85.0,
+  "interval_s": 0.1,
+  "failure_at_s": 15.0,
+  "restart_at_s": 40.0,
+  "target": "shg-ha-replicated-patroni-b-1",
+  "target_role": "patroni-b",
+  "request_count": 0,
+  "success_count": 0,
+  "failure_count": 0,
+  "success_rate": 0.0,
+  "status_counts": {},
+  "error_counts": {},
+  "latency_ms": {
+    "p50": null,
+    "p95": null,
+    "p99": null,
+    "max": null
+  },
+  "events": [
+    {
+      "at": "2026-11-30T23:48:38.216404+00:00",
+      "elapsed_s": 1.0,
+      "event": "probe_started",
+      "scenario": "pg-primary",
+      "target": "shg-ha-replicated-patroni-b-1",
+      "target_role": "patroni-b",
+      "url": "https://localhost:9443"
+    },
+    {
+      "at": "2026-11-30T23:48:52.632440+00:00",
+      "elapsed_s": 15.422,
+      "event": "container_killed",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "at": "2026-11-30T23:49:17.689017+00:00",
+      "elapsed_s": 40.468,
+      "event": "container_started",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "at": "2026-11-30T23:50:02.206784+00:00",
+      "elapsed_s": 85.0,
+      "event": "probe_finished"
+    }
+  ],
+  "topology": [
+    {
+      "at": "2026-11-30T23:48:38.216404+00:00",
+      "elapsed_s": 0.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Sync Standby",
+            "State": "streaming",
+            "TL": 4,
+            "Lag in MB": 0
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 4
+          }
+        ],
+        "leader": "patroni-b",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Sync Standby\", \"State\": \"streaming\", \"TL\": 4, \"Lag in MB\": 0}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 4}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "UP",
+        "patroni-b": "DOWN"
+      }
+    },
+    {
+      "at": "2026-11-30T23:48:52.632440+00:00",
+      "elapsed_s": 15.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Sync Standby",
+            "State": "streaming",
+            "TL": 4,
+            "Lag in MB": 0
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 4
+          }
+        ],
+        "leader": "patroni-b",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Sync Standby\", \"State\": \"streaming\", \"TL\": 4, \"Lag in MB\": 0}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 4}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "UP",
+        "patroni-b": "DOWN"
+      }
+    },
+    {
+      "at": "2026-11-30T23:49:17.689017+00:00",
+      "elapsed_s": 40.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Sync Standby",
+            "State": "running",
+            "TL": 4,
+            "Lag in MB": 0
+          }
+        ],
+        "leader": null,
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Sync Standby\", \"State\": \"running\", \"TL\": 4, \"Lag in MB\": 0}]\n"
+      },
+      "lb": {
+        "gateway-a": "DOWN",
+        "gateway-b": "DOWN",
+        "patroni-a": "DOWN",
+        "patroni-b": "DOWN"
+      }
+    },
+    {
+      "at": "2026-11-30T23:50:02.206784+00:00",
+      "elapsed_s": 85.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 5
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Sync Standby",
+            "State": "streaming",
+            "TL": 5,
+            "Lag in MB": 0
+          }
+        ],
+        "leader": "patroni-a",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 5}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Sync Standby\", \"State\": \"streaming\", \"TL\": 5, \"Lag in MB\": 0}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    }
+  ],
+  "samples": []
+}

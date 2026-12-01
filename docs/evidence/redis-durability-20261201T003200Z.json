@@ -1,0 +1,26 @@
+{
+  "generated_at": "2026-12-01T00:31:00.336943+00:00",
+  "topology_scope": "single-host multi-container simulation; not production multi-host HA",
+  "run": "1796085051861",
+  "keys_written": 1000,
+  "master_before": "10.250.250.10:6379",
+  "master_container": "shg-ha-replicated-redis-master-1",
+  "master_after": "10.250.250.12:6379",
+  "master_after_restart": "10.250.250.12:6379",
+  "write_elapsed_ms": 187.0,
+  "kill_elapsed_ms": 344.0,
+  "write_exit_code": 0,
+  "kill_exit_code": 0,
+  "persisted_before_kill": 1000,
+  "present_on_new_master": 1000,
+  "observed_lost_keys": 0,
+  "aof_appendfsync": "everysec",
+  "sentinel_down_after_ms": 5000,
+  "promotion_observed": true,
+  "checks": {
+    "write_completed": true,
+    "pre_kill_count_matches": true,
+    "promotion_observed": true,
+    "no_observed_loss": true
+  }
+}

@@ -1,0 +1,1780 @@
+{
+  "generated_at": "2026-11-30T23:54:42.205717+00:00",
+  "scenario": "pg-primary",
+  "topology_scope": "single-host multi-container simulation; not production multi-host HA",
+  "url": "https://localhost:9443",
+  "duration_s": 85.0,
+  "interval_s": 0.75,
+  "failure_at_s": 15.0,
+  "restart_at_s": 40.0,
+  "target": "shg-ha-replicated-patroni-b-1",
+  "target_role": "patroni-b",
+  "request_count": 114,
+  "success_count": 65,
+  "failure_count": 49,
+  "success_rate": 0.5702,
+  "status_counts": {
+    "200": 65,
+    "500": 49
+  },
+  "error_counts": {
+    "internal_error": 49
+  },
+  "latency_ms": {
+    "p50": 121.32,
+    "p95": 227.85,
+    "p99": 1474.81,
+    "max": 2930.72
+  },
+  "events": [
+    {
+      "at": "2026-11-30T23:53:17.308953+00:00",
+      "elapsed_s": 1.14,
+      "event": "probe_started",
+      "scenario": "pg-primary",
+      "target": "shg-ha-replicated-patroni-b-1",
+      "target_role": "patroni-b",
+      "url": "https://localhost:9443"
+    },
+    {
+      "at": "2026-11-30T23:53:31.622351+00:00",
+      "elapsed_s": 15.453,
+      "event": "container_killed",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "at": "2026-11-30T23:53:56.589937+00:00",
+      "elapsed_s": 40.422,
+      "event": "container_started",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "at": "2026-11-30T23:54:41.169525+00:00",
+      "elapsed_s": 85.0,
+      "event": "probe_finished"
+    }
+  ],
+  "topology": [
+    {
+      "at": "2026-11-30T23:53:17.308953+00:00",
+      "elapsed_s": 0.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Sync Standby",
+            "State": "streaming",
+            "TL": 6,
+            "Lag in MB": 0
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 6
+          }
+        ],
+        "leader": "patroni-b",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Sync Standby\", \"State\": \"streaming\", \"TL\": 6, \"Lag in MB\": 0}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 6}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-11-30T23:53:18.335759+00:00",
+      "elapsed_s": 2.156,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Sync Standby",
+            "State": "streaming",
+            "TL": 6,
+            "Lag in MB": 0
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 6
+          }
+        ],
+        "leader": "patroni-b",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Sync Standby\", \"State\": \"streaming\", \"TL\": 6, \"Lag in MB\": 0}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 6}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-11-30T23:53:22.386425+00:00",
+      "elapsed_s": 6.219,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Sync Standby",
+            "State": "streaming",
+            "TL": 6,
+            "Lag in MB": 0
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 6
+          }
+        ],
+        "leader": "patroni-b",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Sync Standby\", \"State\": \"streaming\", \"TL\": 6, \"Lag in MB\": 0}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 6}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-11-30T23:53:26.170738+00:00",
+      "elapsed_s": 10.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Sync Standby",
+            "State": "streaming",
+            "TL": 6,
+            "Lag in MB": 0
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 6
+          }
+        ],
+        "leader": "patroni-b",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Sync Standby\", \"State\": \"streaming\", \"TL\": 6, \"Lag in MB\": 0}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 6}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-11-30T23:53:31.622351+00:00",
+      "elapsed_s": 15.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Sync Standby",
+            "State": "streaming",
+            "TL": 6,
+            "Lag in MB": 0
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 6
+          }
+        ],
+        "leader": "patroni-b",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Sync Standby\", \"State\": \"streaming\", \"TL\": 6, \"Lag in MB\": 0}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 6}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-11-30T23:53:32.804830+00:00",
+      "elapsed_s": 15.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Sync Standby",
+            "State": "streaming",
+            "TL": 6,
+            "Lag in MB": 0
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 6
+          }
+        ],
+        "leader": "patroni-b",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Sync Standby\", \"State\": \"streaming\", \"TL\": 6, \"Lag in MB\": 0}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 6}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP 1/2"
+      }
+    },
+    {
+      "at": "2026-11-30T23:53:40.367125+00:00",
+      "elapsed_s": 24.187,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Sync Standby",
+            "State": "running",
+            "TL": 6,
+            "Lag in MB": 0
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 6
+          }
+        ],
+        "leader": "patroni-b",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Sync Standby\", \"State\": \"running\", \"TL\": 6, \"Lag in MB\": 0}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 6}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "DOWN"
+      }
+    },
+    {
+      "at": "2026-11-30T23:53:41.486444+00:00",
+      "elapsed_s": 25.312,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Sync Standby",
+            "State": "running",
+            "TL": 6,
+            "Lag in MB": 0
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 6
+          }
+        ],
+        "leader": "patroni-b",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Sync Standby\", \"State\": \"running\", \"TL\": 6, \"Lag in MB\": 0}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 6}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "DOWN"
+      }
+    },
+    {
+      "at": "2026-11-30T23:53:46.172387+00:00",
+      "elapsed_s": 30.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Sync Standby",
+            "State": "running",
+            "TL": 6,
+            "Lag in MB": 0
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 6
+          }
+        ],
+        "leader": "patroni-b",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Sync Standby\", \"State\": \"running\", \"TL\": 6, \"Lag in MB\": 0}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 6}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "DOWN"
+      }
+    },
+    {
+      "at": "2026-11-30T23:53:51.169649+00:00",
+      "elapsed_s": 35.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Sync Standby",
+            "State": "running",
+            "TL": 6,
+            "Lag in MB": 0
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 6
+          }
+        ],
+        "leader": "patroni-b",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Sync Standby\", \"State\": \"running\", \"TL\": 6, \"Lag in MB\": 0}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 6}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "DOWN"
+      }
+    },
+    {
+      "at": "2026-11-30T23:53:56.589937+00:00",
+      "elapsed_s": 40.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Sync Standby",
+            "State": "running",
+            "TL": 6,
+            "Lag in MB": 0
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 6
+          }
+        ],
+        "leader": "patroni-b",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Sync Standby\", \"State\": \"running\", \"TL\": 6, \"Lag in MB\": 0}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 6}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "DOWN"
+      }
+    },
+    {
+      "at": "2026-11-30T23:53:57.730042+00:00",
+      "elapsed_s": 40.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 6
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Replica",
+            "State": "stopped",
+            "Lag in MB": "unknown"
+          }
+        ],
+        "leader": "patroni-a",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 6}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Replica\", \"State\": \"stopped\", \"Lag in MB\": \"unknown\"}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN 1/2",
+        "patroni-b": "DOWN"
+      }
+    },
+    {
+      "at": "2026-11-30T23:54:01.166373+00:00",
+      "elapsed_s": 45.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 7
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Replica",
+            "State": "running",
+            "Lag in MB": "unknown"
+          }
+        ],
+        "leader": "patroni-a",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 7}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Replica\", \"State\": \"running\", \"Lag in MB\": \"unknown\"}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "UP",
+        "patroni-b": "DOWN"
+      }
+    },
+    {
+      "at": "2026-11-30T23:54:06.165928+00:00",
+      "elapsed_s": 50.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 7
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Replica",
+            "State": "streaming",
+            "TL": 7,
+            "Lag in MB": 0
+          }
+        ],
+        "leader": "patroni-a",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 7}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Replica\", \"State\": \"streaming\", \"TL\": 7, \"Lag in MB\": 0}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "UP",
+        "patroni-b": "DOWN"
+      }
+    },
+    {
+      "at": "2026-11-30T23:54:11.167292+00:00",
+      "elapsed_s": 55.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 7
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Sync Standby",
+            "State": "streaming",
+            "TL": 7,
+            "Lag in MB": 0
+          }
+        ],
+        "leader": "patroni-a",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 7}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Sync Standby\", \"State\": \"streaming\", \"TL\": 7, \"Lag in MB\": 0}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "UP",
+        "patroni-b": "DOWN"
+      }
+    },
+    {
+      "at": "2026-11-30T23:54:16.173919+00:00",
+      "elapsed_s": 60.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 7
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Sync Standby",
+            "State": "streaming",
+            "TL": 7,
+            "Lag in MB": 0
+          }
+        ],
+        "leader": "patroni-a",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 7}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Sync Standby\", \"State\": \"streaming\", \"TL\": 7, \"Lag in MB\": 0}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "UP",
+        "patroni-b": "DOWN"
+      }
+    },
+    {
+      "at": "2026-11-30T23:54:21.171140+00:00",
+      "elapsed_s": 65.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 7
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Sync Standby",
+            "State": "streaming",
+            "TL": 7,
+            "Lag in MB": 0
+          }
+        ],
+        "leader": "patroni-a",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 7}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Sync Standby\", \"State\": \"streaming\", \"TL\": 7, \"Lag in MB\": 0}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "UP",
+        "patroni-b": "DOWN"
+      }
+    },
+    {
+      "at": "2026-11-30T23:54:26.173763+00:00",
+      "elapsed_s": 70.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 7
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Sync Standby",
+            "State": "streaming",
+            "TL": 7,
+            "Lag in MB": 0
+          }
+        ],
+        "leader": "patroni-a",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 7}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Sync Standby\", \"State\": \"streaming\", \"TL\": 7, \"Lag in MB\": 0}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "UP",
+        "patroni-b": "DOWN"
+      }
+    },
+    {
+      "at": "2026-11-30T23:54:31.169006+00:00",
+      "elapsed_s": 75.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 7
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Sync Standby",
+            "State": "streaming",
+            "TL": 7,
+            "Lag in MB": 0
+          }
+        ],
+        "leader": "patroni-a",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 7}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Sync Standby\", \"State\": \"streaming\", \"TL\": 7, \"Lag in MB\": 0}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "UP",
+        "patroni-b": "DOWN"
+      }
+    },
+    {
+      "at": "2026-11-30T23:54:36.175224+00:00",
+      "elapsed_s": 80.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 7
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Sync Standby",
+            "State": "streaming",
+            "TL": 7,
+            "Lag in MB": 0
+          }
+        ],
+        "leader": "patroni-a",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 7}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Sync Standby\", \"State\": \"streaming\", \"TL\": 7, \"Lag in MB\": 0}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "UP",
+        "patroni-b": "DOWN"
+      }
+    },
+    {
+      "at": "2026-11-30T23:54:41.169525+00:00",
+      "elapsed_s": 85.0,
+      "pg": {
+        "rows": [
+          {
+            "Cluster": "shg",
+            "Member": "patroni-a",
+            "Host": "patroni-a",
+            "Role": "Leader",
+            "State": "running",
+            "TL": 7
+          },
+          {
+            "Cluster": "shg",
+            "Member": "patroni-b",
+            "Host": "patroni-b",
+            "Role": "Sync Standby",
+            "State": "streaming",
+            "TL": 7,
+            "Lag in MB": 0
+          }
+        ],
+        "leader": "patroni-a",
+        "output_tail": "[{\"Cluster\": \"shg\", \"Member\": \"patroni-a\", \"Host\": \"patroni-a\", \"Role\": \"Leader\", \"State\": \"running\", \"TL\": 7}, {\"Cluster\": \"shg\", \"Member\": \"patroni-b\", \"Host\": \"patroni-b\", \"Role\": \"Sync Standby\", \"State\": \"streaming\", \"TL\": 7, \"Lag in MB\": 0}]\n"
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "UP",
+        "patroni-b": "DOWN"
+      }
+    }
+  ],
+  "samples": [
+    {
+      "at": "2026-11-30T23:53:19.444689+00:00",
+      "elapsed_s": 2.156,
+      "status": 200,
+      "latency_ms": 2930.72,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "78dcf0f6-423a-44aa-86ec-423e2c5ed570"
+    },
+    {
+      "at": "2026-11-30T23:53:23.422802+00:00",
+      "elapsed_s": 6.219,
+      "status": 500,
+      "latency_ms": 82.28,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "5a42eb8b-0d08-45a5-9a65-c810a4a2b9c3"
+    },
+    {
+      "at": "2026-11-30T23:53:23.515841+00:00",
+      "elapsed_s": 7.344,
+      "status": 200,
+      "latency_ms": 129.84,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "6a64412c-e128-4957-97d0-302a3ccbca41"
+    },
+    {
+      "at": "2026-11-30T23:53:23.655995+00:00",
+      "elapsed_s": 7.484,
+      "status": 500,
+      "latency_ms": 126.36,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "092b0d7d-1358-4fca-b292-b8dc8952232a"
+    },
+    {
+      "at": "2026-11-30T23:53:23.792882+00:00",
+      "elapsed_s": 7.625,
+      "status": 200,
+      "latency_ms": 98.74,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "e0b7b103-b300-4fcc-8a79-47677c5cd937"
+    },
+    {
+      "at": "2026-11-30T23:53:23.901915+00:00",
+      "elapsed_s": 7.734,
+      "status": 500,
+      "latency_ms": 111.79,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "b6e9b7c2-9b65-4f8e-9f7b-1ca5ca9c5965"
+    },
+    {
+      "at": "2026-11-30T23:53:24.023985+00:00",
+      "elapsed_s": 7.859,
+      "status": 200,
+      "latency_ms": 93.65,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "5570fd2e-e037-4213-9e65-0010767a9bef"
+    },
+    {
+      "at": "2026-11-30T23:53:24.128179+00:00",
+      "elapsed_s": 7.953,
+      "status": 500,
+      "latency_ms": 103.65,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "8e28f759-74b5-498b-a933-5f85995dbf1c"
+    },
+    {
+      "at": "2026-11-30T23:53:24.242328+00:00",
+      "elapsed_s": 8.078,
+      "status": 200,
+      "latency_ms": 92.36,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "26886cad-2e1c-495e-97cc-73af5ee80fa8"
+    },
+    {
+      "at": "2026-11-30T23:53:24.344910+00:00",
+      "elapsed_s": 8.172,
+      "status": 500,
+      "latency_ms": 103.92,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "285128a3-f8e9-41ac-b1a9-d677480705bd"
+    },
+    {
+      "at": "2026-11-30T23:53:24.459028+00:00",
+      "elapsed_s": 8.281,
+      "status": 200,
+      "latency_ms": 96.92,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "762ebebe-5484-4cdd-aa8e-95e495dfb52e"
+    },
+    {
+      "at": "2026-11-30T23:53:24.566519+00:00",
+      "elapsed_s": 8.39,
+      "status": 200,
+      "latency_ms": 105.07,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "f6e01757-cae5-4883-a4ca-4d8016c47473"
+    },
+    {
+      "at": "2026-11-30T23:53:25.172837+00:00",
+      "elapsed_s": 9.0,
+      "status": 200,
+      "latency_ms": 222.3,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "579c5f18-4eed-473d-acd1-95fb006ceb20"
+    },
+    {
+      "at": "2026-11-30T23:53:25.914504+00:00",
+      "elapsed_s": 9.75,
+      "status": 500,
+      "latency_ms": 58.25,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "e5c62b20-2a0b-4038-b66b-90f1edf88717"
+    },
+    {
+      "at": "2026-11-30T23:53:27.274445+00:00",
+      "elapsed_s": 11.109,
+      "status": 200,
+      "latency_ms": 149.42,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "191a89eb-f316-4bb1-a8b5-ac0196a5eddf"
+    },
+    {
+      "at": "2026-11-30T23:53:27.434133+00:00",
+      "elapsed_s": 11.265,
+      "status": 500,
+      "latency_ms": 124.66,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "29775a10-41a3-4196-894f-ac6b54fc24ea"
+    },
+    {
+      "at": "2026-11-30T23:53:28.171751+00:00",
+      "elapsed_s": 12.0,
+      "status": 200,
+      "latency_ms": 94.58,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "32da0b4b-0fba-4bdd-be65-8bfd0ff49db0"
+    },
+    {
+      "at": "2026-11-30T23:53:28.914545+00:00",
+      "elapsed_s": 12.75,
+      "status": 500,
+      "latency_ms": 138.61,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "bf0a7332-74ac-44eb-a16d-ca2a2af353e2"
+    },
+    {
+      "at": "2026-11-30T23:53:29.665054+00:00",
+      "elapsed_s": 13.5,
+      "status": 200,
+      "latency_ms": 96.14,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "35d1dc12-e728-4a23-a53f-2fbe2ae1ac98"
+    },
+    {
+      "at": "2026-11-30T23:53:30.417753+00:00",
+      "elapsed_s": 14.25,
+      "status": 500,
+      "latency_ms": 30.84,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "9da08f68-bca9-4594-865d-9eb1208a7522"
+    },
+    {
+      "at": "2026-11-30T23:53:33.916951+00:00",
+      "elapsed_s": 15.0,
+      "status": 500,
+      "latency_ms": 6439.38,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "9cc3aab5-639a-412b-8a4b-4cca34ef175d"
+    },
+    {
+      "at": "2026-11-30T23:53:41.453447+00:00",
+      "elapsed_s": 24.187,
+      "status": 500,
+      "latency_ms": 22.68,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "dd0e9201-67a7-4790-8b95-d6c0cfda8ac2"
+    },
+    {
+      "at": "2026-11-30T23:53:42.598145+00:00",
+      "elapsed_s": 25.312,
+      "status": 500,
+      "latency_ms": 23.02,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "caf4f920-8f65-4698-bee1-1ccfa7b386d3"
+    },
+    {
+      "at": "2026-11-30T23:53:42.631691+00:00",
+      "elapsed_s": 26.453,
+      "status": 500,
+      "latency_ms": 23.73,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "d0be3745-1d7c-4c5b-ba32-8fef3732f6ec"
+    },
+    {
+      "at": "2026-11-30T23:53:42.666121+00:00",
+      "elapsed_s": 26.5,
+      "status": 500,
+      "latency_ms": 24.21,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "3657c144-8e40-4a48-9fd6-dbfbc0d97f8d"
+    },
+    {
+      "at": "2026-11-30T23:53:42.700626+00:00",
+      "elapsed_s": 26.531,
+      "status": 500,
+      "latency_ms": 28.55,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "f66471f7-99a4-4e93-8a14-edd314c35c1f"
+    },
+    {
+      "at": "2026-11-30T23:53:42.739785+00:00",
+      "elapsed_s": 26.562,
+      "status": 500,
+      "latency_ms": 22.97,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "0fb8dcc3-f349-4c42-ab8b-68c79a5bb692"
+    },
+    {
+      "at": "2026-11-30T23:53:42.773054+00:00",
+      "elapsed_s": 26.594,
+      "status": 500,
+      "latency_ms": 25.19,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "52989767-d363-431d-a859-4e8142d13f81"
+    },
+    {
+      "at": "2026-11-30T23:53:42.808949+00:00",
+      "elapsed_s": 26.64,
+      "status": 500,
+      "latency_ms": 22.29,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "8d9d0dd4-021a-4d1e-8db4-2b29bee1963e"
+    },
+    {
+      "at": "2026-11-30T23:53:42.841525+00:00",
+      "elapsed_s": 26.672,
+      "status": 500,
+      "latency_ms": 22.28,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "0c4200ba-ed42-463b-9344-d1c57f20f634"
+    },
+    {
+      "at": "2026-11-30T23:53:42.874235+00:00",
+      "elapsed_s": 26.703,
+      "status": 500,
+      "latency_ms": 22.49,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "31104cbf-78d6-4fc9-8ac2-82694e2a1c48"
+    },
+    {
+      "at": "2026-11-30T23:53:42.907007+00:00",
+      "elapsed_s": 26.734,
+      "status": 500,
+      "latency_ms": 22.55,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "ab160e31-ffbd-45b2-8267-e2f1d86473fe"
+    },
+    {
+      "at": "2026-11-30T23:53:42.939980+00:00",
+      "elapsed_s": 26.765,
+      "status": 500,
+      "latency_ms": 22.77,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "cf00b06b-0d72-4470-b699-d3fb90203074"
+    },
+    {
+      "at": "2026-11-30T23:53:42.973295+00:00",
+      "elapsed_s": 26.797,
+      "status": 500,
+      "latency_ms": 26.13,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "664a6694-71d5-4a90-a838-2c9e30ebf980"
+    },
+    {
+      "at": "2026-11-30T23:53:43.009699+00:00",
+      "elapsed_s": 26.844,
+      "status": 500,
+      "latency_ms": 22.58,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "0cb62c0e-6b9a-4387-87e5-d35ed0222f89"
+    },
+    {
+      "at": "2026-11-30T23:53:43.042957+00:00",
+      "elapsed_s": 26.875,
+      "status": 500,
+      "latency_ms": 22.2,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "46d85202-f413-43c6-961d-91369f4328b3"
+    },
+    {
+      "at": "2026-11-30T23:53:43.169190+00:00",
+      "elapsed_s": 27.0,
+      "status": 500,
+      "latency_ms": 22.27,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "bb1c864a-f1c0-4b06-90c9-494cca72b5a1"
+    },
+    {
+      "at": "2026-11-30T23:53:43.918745+00:00",
+      "elapsed_s": 27.75,
+      "status": 500,
+      "latency_ms": 50.97,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "3225da4e-10e3-4d11-958a-d848d2845237"
+    },
+    {
+      "at": "2026-11-30T23:53:44.674121+00:00",
+      "elapsed_s": 28.5,
+      "status": 500,
+      "latency_ms": 19.53,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "1cfb253c-23ff-4672-9369-bb643d51dbef"
+    },
+    {
+      "at": "2026-11-30T23:53:45.421483+00:00",
+      "elapsed_s": 29.25,
+      "status": 500,
+      "latency_ms": 35.86,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "40527806-0a1c-40f9-9871-72e669af97d5"
+    },
+    {
+      "at": "2026-11-30T23:53:47.286712+00:00",
+      "elapsed_s": 30.0,
+      "status": 500,
+      "latency_ms": 20.84,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "dfac6e80-34cb-4b86-bdef-8d433a12c47a"
+    },
+    {
+      "at": "2026-11-30T23:53:47.318212+00:00",
+      "elapsed_s": 31.14,
+      "status": 500,
+      "latency_ms": 24.6,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "57c3168a-38f8-472c-987f-626930a8cc81"
+    },
+    {
+      "at": "2026-11-30T23:53:47.667317+00:00",
+      "elapsed_s": 31.5,
+      "status": 500,
+      "latency_ms": 22.8,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "c9a82bd0-e86c-481d-8354-32547336b8ab"
+    },
+    {
+      "at": "2026-11-30T23:53:48.422918+00:00",
+      "elapsed_s": 32.25,
+      "status": 500,
+      "latency_ms": 23.42,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "396d4c38-2300-4856-850d-2fa7a8aaeeff"
+    },
+    {
+      "at": "2026-11-30T23:53:49.172500+00:00",
+      "elapsed_s": 33.0,
+      "status": 500,
+      "latency_ms": 22.52,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "478f5943-a4d9-447a-8969-7586666a4255"
+    },
+    {
+      "at": "2026-11-30T23:53:49.916482+00:00",
+      "elapsed_s": 33.75,
+      "status": 500,
+      "latency_ms": 22.85,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "28ff4651-8357-4413-870f-d6e2bc904d09"
+    },
+    {
+      "at": "2026-11-30T23:53:50.666232+00:00",
+      "elapsed_s": 34.5,
+      "status": 500,
+      "latency_ms": 21.61,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "76662ffc-3da9-4417-8d13-f5231ee86778"
+    },
+    {
+      "at": "2026-11-30T23:53:52.235635+00:00",
+      "elapsed_s": 36.062,
+      "status": 500,
+      "latency_ms": 22.86,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "80eebd4f-d906-490f-a4a5-86f550c83e2b"
+    },
+    {
+      "at": "2026-11-30T23:53:52.269153+00:00",
+      "elapsed_s": 36.094,
+      "status": 500,
+      "latency_ms": 25.05,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "2af39f6e-9d16-4848-bfc0-e33bce623f72"
+    },
+    {
+      "at": "2026-11-30T23:53:52.915274+00:00",
+      "elapsed_s": 36.75,
+      "status": 500,
+      "latency_ms": 23.1,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "3a0caa71-5b2f-4e69-a467-f13346ec17f8"
+    },
+    {
+      "at": "2026-11-30T23:53:53.669554+00:00",
+      "elapsed_s": 37.5,
+      "status": 500,
+      "latency_ms": 23.89,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "7caa9fc4-6617-4c91-8a02-ce56e381c101"
+    },
+    {
+      "at": "2026-11-30T23:53:54.423408+00:00",
+      "elapsed_s": 38.25,
+      "status": 500,
+      "latency_ms": 26.79,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "a162b9b9-e499-443d-bd7a-e6441e09a7e4"
+    },
+    {
+      "at": "2026-11-30T23:53:55.173470+00:00",
+      "elapsed_s": 39.0,
+      "status": 500,
+      "latency_ms": 23.59,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "bd106f9b-52af-406c-87df-cc7bf4b22943"
+    },
+    {
+      "at": "2026-11-30T23:53:55.923522+00:00",
+      "elapsed_s": 39.75,
+      "status": 500,
+      "latency_ms": 21.67,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "90e02c1a-030d-4a75-9a12-4d7ebbaff0f1"
+    },
+    {
+      "at": "2026-11-30T23:53:58.898150+00:00",
+      "elapsed_s": 42.719,
+      "status": 500,
+      "latency_ms": 24.69,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "bc06ec9d-4020-43c2-803a-fcce2af3195a"
+    },
+    {
+      "at": "2026-11-30T23:53:58.933155+00:00",
+      "elapsed_s": 42.765,
+      "status": 500,
+      "latency_ms": 22.93,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "c463c3c1-0ad2-4b4f-9993-7240891b6078"
+    },
+    {
+      "at": "2026-11-30T23:53:58.966493+00:00",
+      "elapsed_s": 42.797,
+      "status": 500,
+      "latency_ms": 21.43,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "9ff35d06-f59e-4842-a56a-bbdb715a874c"
+    },
+    {
+      "at": "2026-11-30T23:53:58.998519+00:00",
+      "elapsed_s": 42.828,
+      "status": 500,
+      "latency_ms": 22.42,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "28dca56b-9f6c-49f1-af03-d08a83d08f5d"
+    },
+    {
+      "at": "2026-11-30T23:53:59.666943+00:00",
+      "elapsed_s": 43.5,
+      "status": 500,
+      "latency_ms": 25.81,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "7b2c1486-76cb-4576-856e-5618ede619ec"
+    },
+    {
+      "at": "2026-11-30T23:54:00.420998+00:00",
+      "elapsed_s": 44.25,
+      "status": 500,
+      "latency_ms": 27.21,
+      "error": "internal_error",
+      "provider": null,
+      "request_id": "1d2b1c99-24c6-449b-82e9-198d5005ca9e"
+    },
+    {
+      "at": "2026-11-30T23:54:02.926351+00:00",
+      "elapsed_s": 45.0,
+      "status": 200,
+      "latency_ms": 227.85,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "943e20da-7ec6-4abb-a9e8-2dcc76dd811e"
+    },
+    {
+      "at": "2026-11-30T23:54:03.165247+00:00",
+      "elapsed_s": 47.0,
+      "status": 200,
+      "latency_ms": 163.37,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "ca8e8f1a-2436-4f0f-8cc0-62df4db92b80"
+    },
+    {
+      "at": "2026-11-30T23:54:03.339202+00:00",
+      "elapsed_s": 47.172,
+      "status": 200,
+      "latency_ms": 141.98,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "3223a215-7056-4e63-ab6e-b6e5010afd0b"
+    },
+    {
+      "at": "2026-11-30T23:54:03.491755+00:00",
+      "elapsed_s": 47.312,
+      "status": 200,
+      "latency_ms": 140.56,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "31a5511a-6062-4f3e-a2a6-57b0768a60b3"
+    },
+    {
+      "at": "2026-11-30T23:54:04.168423+00:00",
+      "elapsed_s": 48.0,
+      "status": 200,
+      "latency_ms": 86.49,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "792c21e6-9faa-454e-abb8-3b1fc4a11287"
+    },
+    {
+      "at": "2026-11-30T23:54:04.925165+00:00",
+      "elapsed_s": 48.75,
+      "status": 200,
+      "latency_ms": 80.47,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "aaf98888-7ec9-4c5e-b0bd-3bb53a92affa"
+    },
+    {
+      "at": "2026-11-30T23:54:05.666075+00:00",
+      "elapsed_s": 49.5,
+      "status": 200,
+      "latency_ms": 103.81,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "96ecbdb8-a33e-447d-acfd-065048c233a2"
+    },
+    {
+      "at": "2026-11-30T23:54:07.269806+00:00",
+      "elapsed_s": 51.094,
+      "status": 200,
+      "latency_ms": 121.32,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "18f180fa-9d60-4fac-a2ad-c122550e36a1"
+    },
+    {
+      "at": "2026-11-30T23:54:07.401832+00:00",
+      "elapsed_s": 51.234,
+      "status": 200,
+      "latency_ms": 98.18,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "f48eda0a-63a3-4c8d-af2c-e4268faf84f1"
+    },
+    {
+      "at": "2026-11-30T23:54:07.918039+00:00",
+      "elapsed_s": 51.75,
+      "status": 200,
+      "latency_ms": 121.38,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "cc52f7ae-e515-4563-ba7a-4ed45cefce95"
+    },
+    {
+      "at": "2026-11-30T23:54:08.665764+00:00",
+      "elapsed_s": 52.5,
+      "status": 200,
+      "latency_ms": 123.53,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "9e2b7129-0a37-4a83-9bd6-ac40e9cafb3d"
+    },
+    {
+      "at": "2026-11-30T23:54:09.422128+00:00",
+      "elapsed_s": 53.25,
+      "status": 200,
+      "latency_ms": 92.91,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "b88d3050-0276-4bf6-b1cb-785a90ebe7f4"
+    },
+    {
+      "at": "2026-11-30T23:54:10.170345+00:00",
+      "elapsed_s": 54.0,
+      "status": 200,
+      "latency_ms": 124.87,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "44367f92-07e6-477f-b459-d390bc83c195"
+    },
+    {
+      "at": "2026-11-30T23:54:10.917363+00:00",
+      "elapsed_s": 54.75,
+      "status": 200,
+      "latency_ms": 136.61,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "8782f820-fe04-48f7-8d48-391a00dd602a"
+    },
+    {
+      "at": "2026-11-30T23:54:12.367157+00:00",
+      "elapsed_s": 56.187,
+      "status": 200,
+      "latency_ms": 97.9,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "4cbcbdcd-6a5a-4053-bae0-41ff42d9728b"
+    },
+    {
+      "at": "2026-11-30T23:54:12.475585+00:00",
+      "elapsed_s": 56.297,
+      "status": 200,
+      "latency_ms": 122.23,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "c4ec8917-1234-4037-bd35-078d075e8284"
+    },
+    {
+      "at": "2026-11-30T23:54:13.171219+00:00",
+      "elapsed_s": 57.0,
+      "status": 200,
+      "latency_ms": 128.26,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "132c0384-92da-4839-b24b-4d8fab9ccc09"
+    },
+    {
+      "at": "2026-11-30T23:54:13.915818+00:00",
+      "elapsed_s": 57.75,
+      "status": 200,
+      "latency_ms": 134.5,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "7631b015-5701-4ea0-b7eb-f5fc1fd5e318"
+    },
+    {
+      "at": "2026-11-30T23:54:14.673726+00:00",
+      "elapsed_s": 58.5,
+      "status": 200,
+      "latency_ms": 157.05,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "8fded86f-f0a6-4f04-93da-4fd847f4e30b"
+    },
+    {
+      "at": "2026-11-30T23:54:15.420544+00:00",
+      "elapsed_s": 59.25,
+      "status": 200,
+      "latency_ms": 104.48,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "78421872-6683-4e6f-b8b5-78809424dfc3"
+    },
+    {
+      "at": "2026-11-30T23:54:17.223978+00:00",
+      "elapsed_s": 60.0,
+      "status": 200,
+      "latency_ms": 108.35,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "63d5f2a7-7c4f-4b43-8776-3ddb8f2b25d8"
+    },
+    {
+      "at": "2026-11-30T23:54:17.342885+00:00",
+      "elapsed_s": 61.172,
+      "status": 200,
+      "latency_ms": 91.55,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "b69385cc-9e75-4e63-9da4-3904d5a636ea"
+    },
+    {
+      "at": "2026-11-30T23:54:17.671692+00:00",
+      "elapsed_s": 61.5,
+      "status": 200,
+      "latency_ms": 116.78,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "09f879b3-af59-4ac2-9b75-384f65627dac"
+    },
+    {
+      "at": "2026-11-30T23:54:18.422136+00:00",
+      "elapsed_s": 62.25,
+      "status": 200,
+      "latency_ms": 120.08,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "47ff69b7-3a3b-4bbe-9902-6cb18f7a5f97"
+    },
+    {
+      "at": "2026-11-30T23:54:19.174249+00:00",
+      "elapsed_s": 63.0,
+      "status": 200,
+      "latency_ms": 316.8,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "9912c1ea-f7e6-403c-a2bd-b19d0c37c850"
+    },
+    {
+      "at": "2026-11-30T23:54:19.918966+00:00",
+      "elapsed_s": 63.75,
+      "status": 200,
+      "latency_ms": 103.03,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "c5e09a3e-4647-4040-a9ff-4d9bab4ab5bd"
+    },
+    {
+      "at": "2026-11-30T23:54:20.668680+00:00",
+      "elapsed_s": 64.5,
+      "status": 200,
+      "latency_ms": 161.18,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "0afccd58-6385-4834-915b-732746e01887"
+    },
+    {
+      "at": "2026-11-30T23:54:22.260302+00:00",
+      "elapsed_s": 66.094,
+      "status": 200,
+      "latency_ms": 136.78,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "1ac3b0b0-7677-4753-8c21-90a4c277f432"
+    },
+    {
+      "at": "2026-11-30T23:54:22.407355+00:00",
+      "elapsed_s": 66.234,
+      "status": 200,
+      "latency_ms": 108.62,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "b57f2fb2-628e-49e0-a36d-7893871c8ddc"
+    },
+    {
+      "at": "2026-11-30T23:54:22.921484+00:00",
+      "elapsed_s": 66.75,
+      "status": 200,
+      "latency_ms": 126.91,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "fed6e570-63f0-4dd7-8e83-a7c1e2c7a5b1"
+    },
+    {
+      "at": "2026-11-30T23:54:23.674988+00:00",
+      "elapsed_s": 67.5,
+      "status": 200,
+      "latency_ms": 101.07,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "c61cd971-62ee-4f48-bf87-f0c4b9474680"
+    },
+    {
+      "at": "2026-11-30T23:54:24.417605+00:00",
+      "elapsed_s": 68.25,
+      "status": 200,
+      "latency_ms": 142.71,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "f8b4eb91-3e9f-4642-88f4-3f974ed13627"
+    },
+    {
+      "at": "2026-11-30T23:54:25.168840+00:00",
+      "elapsed_s": 69.0,
+      "status": 200,
+      "latency_ms": 124.63,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "433914db-9ea5-46e5-8bdd-a23be23bde52"
+    },
+    {
+      "at": "2026-11-30T23:54:25.919110+00:00",
+      "elapsed_s": 69.75,
+      "status": 200,
+      "latency_ms": 120.39,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "e2266eb5-2238-4edf-af30-715fa25b7365"
+    },
+    {
+      "at": "2026-11-30T23:54:27.191806+00:00",
+      "elapsed_s": 71.015,
+      "status": 200,
+      "latency_ms": 128.34,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "f8d12e73-a52d-4725-bc6a-8c21c1633ec2"
+    },
+    {
+      "at": "2026-11-30T23:54:27.425162+00:00",
+      "elapsed_s": 71.25,
+      "status": 200,
+      "latency_ms": 127.51,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "f3f038bf-eb02-4e00-b347-57da0fe96cdd"
+    },
+    {
+      "at": "2026-11-30T23:54:28.174504+00:00",
+      "elapsed_s": 72.0,
+      "status": 200,
+      "latency_ms": 108.44,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "567f7292-fae9-4ede-9274-7d28fe3de4ed"
+    },
+    {
+      "at": "2026-11-30T23:54:28.917717+00:00",
+      "elapsed_s": 72.75,
+      "status": 200,
+      "latency_ms": 123.49,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "f2dea8f6-5c5a-4465-a736-285f76658d57"
+    },
+    {
+      "at": "2026-11-30T23:54:29.666409+00:00",
+      "elapsed_s": 73.5,
+      "status": 200,
+      "latency_ms": 117.91,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "e02aed18-6287-4b50-8d59-6216af633417"
+    },
+    {
+      "at": "2026-11-30T23:54:30.422305+00:00",
+      "elapsed_s": 74.25,
+      "status": 200,
+      "latency_ms": 124.69,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "8a047182-d324-46f4-90c3-faed2c692adb"
+    },
+    {
+      "at": "2026-11-30T23:54:32.225959+00:00",
+      "elapsed_s": 75.0,
+      "status": 200,
+      "latency_ms": 116.71,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "88d94476-2c88-493c-bd7c-aff51d3dafee"
+    },
+    {
+      "at": "2026-11-30T23:54:32.353464+00:00",
+      "elapsed_s": 76.187,
+      "status": 200,
+      "latency_ms": 98.36,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "5673a889-c387-4629-bcfd-a0d39c14d322"
+    },
+    {
+      "at": "2026-11-30T23:54:32.671790+00:00",
+      "elapsed_s": 76.5,
+      "status": 200,
+      "latency_ms": 89.89,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "f80d61b1-44c7-4204-bb3b-8b8cad301939"
+    },
+    {
+      "at": "2026-11-30T23:54:33.424658+00:00",
+      "elapsed_s": 77.25,
+      "status": 200,
+      "latency_ms": 102.21,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "afffc970-3ec0-4a6e-b913-f475276d0900"
+    },
+    {
+      "at": "2026-11-30T23:54:34.173713+00:00",
+      "elapsed_s": 78.0,
+      "status": 200,
+      "latency_ms": 99.7,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "4d864a94-59f1-4246-8fc9-638050bf5127"
+    },
+    {
+      "at": "2026-11-30T23:54:34.917678+00:00",
+      "elapsed_s": 78.75,
+      "status": 200,
+      "latency_ms": 95.38,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "902652b8-a1c0-4584-b8ab-7c522a9a3ffc"
+    },
+    {
+      "at": "2026-11-30T23:54:35.675455+00:00",
+      "elapsed_s": 79.5,
+      "status": 200,
+      "latency_ms": 126.03,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "b9ce2eeb-6d75-4d22-b85b-adefb077b743"
+    },
+    {
+      "at": "2026-11-30T23:54:37.206141+00:00",
+      "elapsed_s": 81.031,
+      "status": 200,
+      "latency_ms": 123.05,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "5de70ea8-f3fe-4a80-a3b3-4dc1ae8c3d3c"
+    },
+    {
+      "at": "2026-11-30T23:54:37.339611+00:00",
+      "elapsed_s": 81.172,
+      "status": 200,
+      "latency_ms": 118.04,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "f4b204a5-c743-433e-b508-f96c3ec4f1ab"
+    },
+    {
+      "at": "2026-11-30T23:54:37.925115+00:00",
+      "elapsed_s": 81.75,
+      "status": 200,
+      "latency_ms": 123.62,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "983a7c85-2c33-4d35-9f2e-124670540fe3"
+    },
+    {
+      "at": "2026-11-30T23:54:38.673018+00:00",
+      "elapsed_s": 82.5,
+      "status": 200,
+      "latency_ms": 125.75,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "f25c1d8a-9b7c-43f6-ad02-7cfb9386ae47"
+    },
+    {
+      "at": "2026-11-30T23:54:39.416939+00:00",
+      "elapsed_s": 83.25,
+      "status": 200,
+      "latency_ms": 1474.81,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "d27f49ce-f2d5-49b9-86b4-d12f50c7619b"
+    },
+    {
+      "at": "2026-11-30T23:54:40.902234+00:00",
+      "elapsed_s": 84.734,
+      "status": 200,
+      "latency_ms": 127.83,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "2db02583-a3e2-4468-bc99-fead62803d5e"
+    },
+    {
+      "at": "2026-11-30T23:54:41.040573+00:00",
+      "elapsed_s": 84.859,
+      "status": 200,
+      "latency_ms": 97.69,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "9fadd8af-211c-4fe1-bc95-1bc80abc1571"
+    }
+  ]
+}

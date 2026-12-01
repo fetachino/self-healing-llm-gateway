@@ -1,0 +1,10 @@
+﻿{
+    "generated_at":  "2026-12-01T01:03:12.3530643Z",
+    "command":  "python scripts/smoke.py (SHG_QUEUE_ENABLED=true, disposable PostgreSQL gateway_test and Redis DB 14)",
+    "git_head":  "459e9bb3d1277a2638bf4409bab07ee71ac4aa19",
+    "exit_code":  0,
+    "checks_passed":  34,
+    "checks_failed":  0,
+    "log":  "docs\\evidence\\smoke-20261201T010252Z.log",
+    "note":  "Captured stdout/stderr. The smoke script drops and recreates every table in the disposable test database; it does not touch the main gateway database."
+}

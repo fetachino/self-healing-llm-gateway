@@ -1,0 +1,105 @@
+{
+  "checks": {
+    "job_completed": true,
+    "job_inserted": true,
+    "promotion_observed": true,
+    "recovered_attempt": true,
+    "response_stored": true,
+    "single_row": true
+  },
+  "events": [
+    {
+      "at": "2026-12-01T00:50:52.835549+00:00",
+      "event": "stale_job_inserted",
+      "returncode": 0
+    },
+    {
+      "at": "2026-12-01T00:50:53.001462+00:00",
+      "event": "job_before_failure",
+      "row": "running|1|dead-worker"
+    },
+    {
+      "at": "2026-12-01T00:50:53.001462+00:00",
+      "event": "killing_leader",
+      "target": "patroni-b"
+    },
+    {
+      "at": "2026-12-01T00:50:53.353392+00:00",
+      "event": "leader_killed",
+      "returncode": 0
+    },
+    {
+      "at": "2026-12-01T00:51:17.422889+00:00",
+      "elapsed_s": 26.938,
+      "event": "new_leader_observed",
+      "leader": "patroni-a"
+    },
+    {
+      "at": "2026-12-01T00:51:53.386324+00:00",
+      "event": "job_after_promotion",
+      "row": "succeeded|2||t"
+    },
+    {
+      "at": "2026-12-01T00:51:53.977833+00:00",
+      "event": "old_leader_restarted"
+    }
+  ],
+  "final_status": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "content": "[mock-fast] Deterministic mock response 4343dd8d58e9. You said: queue",
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1796086309,
+    "deferred_status": "succeeded",
+    "gateway": {
+      "attempts": 1,
+      "billable_cost_usd": 1.62e-06,
+      "billable_tokens": 30,
+      "cache_hit": false,
+      "cost": {
+        "estimated": true,
+        "gateway_estimated_usd": 1.62e-06,
+        "hedge_usd": 0.0,
+        "note": "Estimated from configured list prices and gateway usage; not a provider invoice.",
+        "pricing_version": "2026-12-01",
+        "retry_usd": 0.0,
+        "source": "gateway_estimate",
+        "usd": 1.62e-06
+      },
+      "deferred": true,
+      "failovers": 0,
+      "feature": "default",
+      "hedge": null,
+      "latency_ms": 53.12,
+      "provider": "mock-fast",
+      "request_class": "default",
+      "request_id": "eb3ec12e-e3e1-4318-913a-abbc42c05b8c",
+      "routing_outcome": "primary",
+      "routing_reason": "class=default; selected=mock-fast; base-priority=10; candidate_rank=1",
+      "served_model": "mock-fast-v1"
+    },
+    "id": "5625e254-6a8a-4c80-830f-d04a36f62f1e",
+    "model": "fast-chat",
+    "object": "chat.completion",
+    "status_code": 200,
+    "usage": {
+      "completion_tokens": 17,
+      "prompt_tokens": 13,
+      "total_tokens": 30
+    }
+  },
+  "generated_at": "2026-12-01T00:51:53.977833+00:00",
+  "idempotency_key": "ha-queue-1796086250492",
+  "job_id": "5625e254-6a8a-4c80-830f-d04a36f62f1e",
+  "job_row": "succeeded|2||t",
+  "new_leader": "patroni-a",
+  "old_leader": "patroni-b",
+  "tenant_id": "37429689-1264-4d76-81d9-02de169e874f",
+  "topology_scope": "single-host multi-container simulation; not production multi-host HA"
+}

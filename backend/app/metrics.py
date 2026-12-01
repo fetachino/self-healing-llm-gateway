@@ -76,6 +76,12 @@ BREAKER_TRANSITIONS = Counter(
     ["provider", "from_state", "to_state"],
     registry=REGISTRY,
 )
+BREAKER_LATENCY_GUARDED = Counter(
+    "shg_circuit_breaker_latency_guarded_total",
+    "Slow-but-successful observations that did not open a breaker.",
+    ["provider"],
+    registry=REGISTRY,
+)
 PROVIDER_HEALTHY = Gauge(
     "shg_provider_healthy",
     "Whether a provider is currently eligible for traffic (1) or excluded (0).",
@@ -158,6 +164,36 @@ BUDGET_REJECTED = Counter(
 DB_POOL_CHECKOUT_SECONDS = Histogram(
     "shg_db_pool_checkout_seconds",
     "Time to acquire a database connection, including pool wait and physical connect.",
+    buckets=(0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30),
+    registry=REGISTRY,
+)
+DB_POOL_WAIT_SECONDS = Histogram(
+    "shg_db_pool_wait_seconds",
+    "Pure time waiting for a free pool slot, excluding physical connection creation.",
+    buckets=(
+        0.0001,
+        0.00025,
+        0.0005,
+        0.001,
+        0.0025,
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.1,
+        0.25,
+        0.5,
+        1,
+        2,
+        5,
+        10,
+        30,
+    ),
+    registry=REGISTRY,
+)
+DB_POOL_CONNECTION_CREATE_SECONDS = Histogram(
+    "shg_db_pool_connection_create_seconds",
+    "Time to create a physical database connection inside the pool.",
     buckets=(0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30),
     registry=REGISTRY,
 )
