@@ -1,0 +1,187 @@
+# Independent-VM HA validation (v1.5.1)
+
+Status: **PARTIAL**. This document records genuine separate VirtualBox guests,
+not a one-host container simulation. It also states exactly where the test
+stops: the guests share one physical Windows host, etcd is plaintext, HAProxy
+is single-instance, and backups are not off-host. Do not read this as a
+production HA or disaster-recovery certification.
+
+## 1. Environment and provenance
+
+| Item | Value |
+| --- | --- |
+| Host | Windows 11 Home 26300, 24 logical CPUs, 32 GB RAM, VirtualBox 7.2.16 |
+| Guests | `shg-node-a` 192.168.99.101, `shg-node-b` .102, `shg-node-c` .103 |
+| Guest runtime | Docker 19.03.12 on boot2docker; headless VirtualBox guests |
+| Database | PostgreSQL 16 in Patroni 4.0.4, synchronous mode, 3 etcd members |
+| Coordination | etcd v3.5.17; client/peer URLs are HTTP in this lab |
+| Cache/coordination | Redis 7.4.12, TLS-only listeners, 3 Sentinel members |
+| Proxy | HAProxy 2.9-alpine on guest C, HTTPS 8443 for gateways, TCP 5433 for PostgreSQL |
+| Gateway | `shg-backend:dist`, app 1.5.0, one worker per guest, uvicorn mTLS on 8000 |
+| Certificates | Test CA, 30-day server/gateway/replicator certificates; generated under the ignored `.generated/` directory |
+| Raw evidence | `docs/evidence/ha-distributed-*.json`, `fence-distributed-*.json`, `backup-restore-distributed-*.json`, `mtls-validation-*.json` |
+
+The three guests are separate OS instances with separate Docker daemons and
+separate failure at the guest level. They are **not** independent hardware,
+power feeds, disks or network paths: killing the Windows host kills all three.
+The test therefore proves more than a Compose simulation, but less than a
+multi-host production datacenter.
+
+## 2. Build and deployment procedure
+
+```powershell
+docker build -f docker/backend.Dockerfile -t shg-backend:dist .
+docker build -t shg-patroni:dist deploy/ha/distributed/patroni
+python deploy/ha/distributed/deploy.py
+python deploy/ha/distributed/validate.py
+python deploy/ha/distributed/backup_restore.py
+python deploy/ha/distributed/fence_test.py --node shg-node-a
+python benchmarks/mtls_validation.py
+```
+
+`deploy.py` prepares all three guests, loads images, starts etcd/Patroni/Redis/
+Sentinel/fence containers, seeds the ledger and starts gateways. It wipes the
+distributed lab data on a normal deployment; that is intentional for a
+reproducible lab and is not a production upgrade procedure.
+
+## 3. TLS and mTLS boundaries
+
+| Path | Result | Boundary |
+| --- | --- | --- |
+| Client to HAProxy 8443 | HTTPS 200 with the test CA | HAProxy terminates external TLS |
+| Plain HTTP to 8443 | Rejected (`RemoteProtocolError`) | No plaintext listener |
+| Gateway 8000 without client certificate | Rejected | uvicorn `--ssl-cert-reqs 2` |
+| Gateway 8000 with gateway certificate | 200 | mTLS succeeds |
+| PostgreSQL via HAProxy 5433 without client certificate | Rejected by PostgreSQL: `connection requires a valid client certificate` | HAProxy PG is TCP passthrough; PostgreSQL performs end-to-end mTLS |
+| PostgreSQL via HAProxy 5433 with gateway certificate | `SELECT 1` returned 1 | End-to-end database mTLS |
+| Redis 6379 without client certificate | TLS alert `certificate required` | Redis TLS-only with `tls-auth-clients yes` |
+| Redis 6379 with gateway certificate | `PONG` | Client certificate accepted |
+| etcd 2379/2380 | Plain HTTP | **Not mTLS**; explicit gap |
+
+HAProxy does not inspect the PostgreSQL client certificate. That is deliberate:
+the PostgreSQL frontend has no TLS termination, and PostgreSQL's
+`hostssl ... clientcert=verify-ca` policy enforces the certificate. This is
+accurate for the tested path; it is not a claim that HAProxy itself validates
+database clients.
+
+`benchmarks/mtls_validation.py` also starts real TLS-only PostgreSQL 16 and
+Redis 7 containers and runs the application's own DB/Redis code against them.
+The final run is `docs/evidence/mtls-validation-20261201T045035Z.json`; the
+earlier failed run `...024157Z.json` is retained and is not counted as a pass.
+
+## 4. Repeated failover drill
+
+Three complete runs used the same topology and the public `smart-chat` model:
+`ha-distributed-20261201T040356Z.json` (101.593 s),
+`...040705Z.json` (123.610 s) and `...040920Z.json` (110.512 s). The earlier
+`...035814Z.json` is retained as **INVALID**: it used the non-public
+`mock-primary-v1` model, produced 404s, and its HAProxy stats parser returned
+empty timing fields. It is not used in any table below.
+
+| Measurement | Run 1 (040356) | Run 2 (040705) | Run 3 (040920) |
+| --- | ---: | ---: | ---: |
+| Gateway stop to HAProxy DOWN | 1.500 s | 0.531 s | 1.859 s |
+| Gateway restart to `/readyz` | 12.328 s | 17.344 s | 11.750 s |
+| Gateway re-entry to HAProxy UP | 1.453 s | 1.984 s | 0.484 s |
+| Requests during gateway removal | 40/40 | 40/40 | 40/40 |
+| PostgreSQL old primary | C | A | B |
+| PostgreSQL new primary | A | B | C |
+| PostgreSQL promotion observation | 0.015 s* | 2.016 s | 2.047 s |
+| Former primary rejoin | 2.610 s | 2.156 s | 2.516 s |
+| PostgreSQL traffic success during failover | 6/17 (35.29%) | 9/21 (42.86%) | 8/17 (47.06%) |
+| Redis old master | A | C | A |
+| Redis new master | C | A | C |
+| Redis Sentinel promotion | 6.140 s | 6.047 s | 6.922 s |
+| Redis traffic success during failover | 6/65 (9.23%) | 8/64 (12.50%) | 9/61 (14.75%) |
+| Deferred queue completion | 51.453 s | 64.734 s | 62.063 s |
+| Queue final state / attempts / one row | succeeded / 2 / true | succeeded / 2 / true | succeeded / 2 / true |
+
+* The 0.015 s value is the interval from the return of `docker stop` to the
+first successful `/primary` poll. Patroni may have completed the election while
+the stop command was still returning, so this is not a promotion latency and is
+excluded from the 2.016-2.047 s range. All three runs ended with exactly one
+primary.
+
+Every valid run also checked: idempotency row count was 1 before and after
+failure, the replay was accepted with `replayed=true`, the former PostgreSQL
+primary reached `/replica`, and the former Redis master reported `slave`.
+Those checks passed in all three runs. Traffic dropped during promotion and
+Sentinel election; this document does not claim zero failed requests.
+
+## 5. Deferred queue and ledger
+
+The queue drill inserts a running job with an expired lease directly in
+PostgreSQL, then observes the periodic sweep and worker recovery. In all three
+valid runs the job finished `succeeded`, `attempts=2`, one row, `duplicate_rows=1`,
+and replay was true. Completion times were 51.453-64.734 s, longer than the
+one-host runs because the worker had to reconnect to the promoted database.
+The injected-row method proves lease recovery and idempotent ledger behavior;
+it does not prove that no provider-side side effect occurred before the crash.
+
+## 6. Backup and restore
+
+`backup_restore.py` produced `backup-restore-distributed-20261201T041131Z.json`:
+
+| Check | Result |
+| --- | --- |
+| PostgreSQL `pg_dump -Fc` | 108,690 bytes, 0.75 s, 295 requests before |
+| Restore into fresh database `gateway_restore_041131` | 3.782 s, 295 requests after, count matches |
+| Redis BGSAVE | 111,062 bytes, 211 keys, `redis-check-rdb` exit 0, checksum OK |
+| Redis TLS-only reload on port 6381 | DBSIZE 211, count matches |
+
+This is a logical dump plus RDB check, not PITR, not an off-host copy, and not
+an RTO/RPO proof. The restored PostgreSQL database was dropped after counting.
+
+## 7. Explicit fencing
+
+The fence is a privileged `redis:7-alpine` container with `--pid=host` running
+`/fence.sh`. It polls all three etcd endpoints; after 10 consecutive failures it
+runs `sync` and `poweroff -f`. The host-PID option was required: without it the
+container's `poweroff` did not stop the guest.
+
+| Run | Blocked | Guest stopped | Surviving DB primary | LB `/readyz` | Replay rows | Restart to SSH/gateway |
+| --- | ---: | ---: | --- | --- | ---: | --- |
+| `...042357Z` | etcd 2379 on A | 80.94 s | C | 200 | 1 | 64.19 s / ready |
+| `...044146Z` | etcd 2379 on A | 79.28 s | C | 200 | 1 | 72.02 s / ready |
+
+The failed earlier attempt `fence-distributed-20261201T041238Z.json` installed
+the same iptables rule but the guest did not stop within 120.23 s (the fence
+container lacked host PID). It is retained, not relabelled as a pass. The two
+passing runs stopped A, a replica; PostgreSQL leader promotion is covered by the
+three Patroni failover runs above, not by this fence drill.
+
+This is a lab STONITH-equivalent, not a managed power controller. It does not
+protect against a failed Docker daemon, a host that never schedules the fence
+container, or a network partition that also prevents the fence from reaching
+the guest. Etcd quorum plus Patroni still provides the normal single-leader
+path.
+
+## 8. Limitations and non-claims
+
+1. **Same physical host.** All guests share one Windows kernel host, CPU, RAM,
+   disk and virtual switch. A host/power/disk failure is a total outage; this
+   is not independent-host or multi-zone validation.
+2. **Etcd is plaintext HTTP.** Client and peer traffic is not mTLS. This is an
+   A13 security gap, even though PostgreSQL, Redis, gateway and external
+   HAProxy paths use mTLS.
+3. **HAProxy is single-instance on C.** Gateways use `C:5433` for PostgreSQL and
+   `C:8443` is the public entry point. A C failure removes both the proxy and
+   the only load-balancer path; this was not tested as an independent LB failure.
+4. **No off-host backup, encryption-at-rest test, PITR, or secret manager.**
+   Backups and certificates are lab-local; rotation is manual.
+5. **No zero-loss claim.** PostgreSQL synchronous mode reduces loss but does not
+   make RPO=0. Redis persistence is asynchronous and no AOF/RDB loss guarantee
+   is claimed.
+6. **No formal split-brain proof.** The fence is exercised, and the runs ended
+   with one primary, but no adversarial network partition plus power-controller
+   test was performed.
+7. **Mock providers only.** All traffic uses the deterministic mock fleet. No
+   commercial-provider call, invoice or billing evidence was produced.
+
+## 9. Overall result
+
+The independent-VM paths for gateway removal/re-entry, PostgreSQL promotion and
+rejoin, Redis Sentinel promotion, deferred-queue recovery, logical backup/restore
+and explicit fencing are implemented and measured. The feature-domain caveats
+above keep A13 **PARTIAL**, not COMPLETE. The earlier one-host results remain in
+`docs/v1.5.0-requirements-traceability.md` and are not replaced by this document.

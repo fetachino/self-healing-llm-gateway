@@ -1,0 +1,1670 @@
+{
+  "started_at": "2026-12-01T04:07:05.382051+00:00",
+  "topology": "three VirtualBox guests on one Windows host; separate failure domains, not independent hardware/power",
+  "endpoints": {
+    "load_balancer": "https://192.168.99.103:8443",
+    "nodes": {
+      "shg-node-a": "192.168.99.101",
+      "shg-node-b": "192.168.99.102",
+      "shg-node-c": "192.168.99.103"
+    }
+  },
+  "tls": {
+    "external_https": {
+      "ok": true,
+      "seconds": 0.062,
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "external_plaintext": {
+      "rejected": true,
+      "error": "RemoteProtocolError"
+    },
+    "gateway_without_client_cert": {
+      "rejected": true,
+      "error": "RemoteProtocolError"
+    },
+    "gateway_with_client_cert": {
+      "rejected": false,
+      "status": 200
+    },
+    "postgres_via_haproxy_without_client_cert": {
+      "connected": false,
+      "error": "InvalidAuthorizationSpecificationError: connection requires a valid client certificate"
+    },
+    "postgres_via_haproxy_with_client_cert": {
+      "connected": true,
+      "value": 1
+    },
+    "redis_without_client_cert": {
+      "connected": false,
+      "error": "ConnectionError: Error while reading from 192.168.99.103:6379 : (1, '[SSL: TLSV13_ALERT_CERTIFICATE_REQUIRED] tlsv13 alert certificate required (_ssl.c:2580)')"
+    },
+    "redis_with_client_cert": {
+      "connected": true,
+      "pong": true
+    }
+  },
+  "gateway_removal": {
+    "baseline": [
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "de70107a-428a-432a-9052-07aa197254ad",
+        "latency_ms": 313.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "b5e2a87d-f05d-41bb-8c0f-284b8525c4e4",
+        "latency_ms": 344.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "311aa1c5-b9aa-4246-a7f2-56c096ca965c",
+        "latency_ms": 391.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "a9b6424d-6dbf-4cef-a299-2720e3d7c968",
+        "latency_ms": 438.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "f2cb1f97-1e8a-440b-bd14-8154726a69c1",
+        "latency_ms": 281.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "e09f750c-88e3-4b37-9c14-efad8a91a4ca",
+        "latency_ms": 281.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "6fb6cd06-1b24-4d26-b649-aeb8bba3352f",
+        "latency_ms": 281.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "daf5dd84-1f78-4064-bbf7-3d3e29a5eb40",
+        "latency_ms": 265.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "a87fa3ad-c43f-4d0f-a803-faf5c41ab90e",
+        "latency_ms": 281.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "ae09f808-ad58-449d-915c-7a2f8e383d9f",
+        "latency_ms": 297.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "8a510ce2-bfca-41f3-a163-83942d26a965",
+        "latency_ms": 297.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "86eb91cf-fb0b-4bd1-89ae-8c00685dbe8a",
+        "latency_ms": 328.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "2780987d-ae55-4ce9-ba69-c058d2022a1c",
+        "latency_ms": 281.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "b5626503-6426-473d-a2dc-6696535ca5cf",
+        "latency_ms": 312.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "330ae415-2fdd-4059-91ff-8d79ba477961",
+        "latency_ms": 312.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "2f1bf829-aec0-4051-b903-bbdaed50b4d1",
+        "latency_ms": 344.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "b1943fae-2f33-488f-8e45-a5a81f3d5bdb",
+        "latency_ms": 360.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "0327d6bf-53cd-4437-a95d-a4558d8d11dc",
+        "latency_ms": 329.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "a94e6c22-41b3-48c1-9306-4bab72a9c425",
+        "latency_ms": 313.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "bc3e9d43-0848-45b9-adfc-196b6c4d1fe1",
+        "latency_ms": 281.0,
+        "body": ""
+      }
+    ],
+    "before": {
+      "gateway-a": "UP",
+      "gateway-b": "UP"
+    },
+    "removed": {
+      "server": "gateway-a",
+      "wanted": "DOWN",
+      "seconds": 0.531,
+      "status": {
+        "gateway-a": "DOWN",
+        "gateway-b": "UP"
+      }
+    },
+    "during": [
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "7ca6e61d-3ae0-498e-add0-4fb92ef6c6eb",
+        "latency_ms": 406.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "1e1c1e19-8bed-4d27-8c34-f78d3136ddf9",
+        "latency_ms": 469.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "a6dbfe8d-1dac-487c-a9a0-2036314e5898",
+        "latency_ms": 562.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "13073112-1f4d-45ee-896b-5073585f0d85",
+        "latency_ms": 609.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "2c8ac0bf-0c32-4e59-bc17-7a6b3c23963c",
+        "latency_ms": 344.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "0f0660d4-9eca-43be-b826-1e024fd439e9",
+        "latency_ms": 343.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "4ee1cb66-d4ba-4e77-b960-3a4ce897593a",
+        "latency_ms": 328.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "9cf2dbda-93be-486f-84a0-01730fd24e83",
+        "latency_ms": 344.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "7a3d95e6-0239-43e8-a559-14d1aa34a7c1",
+        "latency_ms": 328.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "2e16e089-367c-492d-a574-7d8937b4f1ab",
+        "latency_ms": 329.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "ffbbb51b-01f0-4493-9e5d-54599498ae5a",
+        "latency_ms": 313.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "cb677d43-062b-4ce3-a41f-c0ed347c0f64",
+        "latency_ms": 391.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "a3a124b8-e599-464a-9b32-a8eb5bb71b9e",
+        "latency_ms": 328.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "ad0ce93a-0067-4f73-8528-9847110095f5",
+        "latency_ms": 359.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "0fde4bab-e538-4ffb-a055-39b93aef08ce",
+        "latency_ms": 375.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "5e0c8ffd-5a1b-4403-959d-190cef6dd235",
+        "latency_ms": 359.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "1db367a8-2734-41c5-b840-28bd04eff64c",
+        "latency_ms": 360.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "c80951d2-7f15-4205-983e-ac2dca3e9d96",
+        "latency_ms": 375.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "db99181e-8443-4928-8256-10556c762274",
+        "latency_ms": 343.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "45259d43-a94b-47c1-9d8b-95705eda7791",
+        "latency_ms": 406.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "877e97d7-2495-4bc0-9b96-5834bb92f71c",
+        "latency_ms": 390.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "1cdaaf0c-552f-4585-aa12-663c991e0f83",
+        "latency_ms": 391.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "3a1ce9ef-d0ee-4bda-bd80-e14a6eff3438",
+        "latency_ms": 344.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "5a48ed38-18f8-41c0-bba5-0edd389eed3e",
+        "latency_ms": 375.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "46263fba-2f04-4abd-aa4a-88b679d8c4d1",
+        "latency_ms": 391.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "fecc3980-ba7e-4fac-a525-91e64a3d9f4b",
+        "latency_ms": 328.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "fe0cc297-54a0-46ca-af45-7df07f09c556",
+        "latency_ms": 375.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "14c396ff-d883-4275-a99b-3b70599fa5ca",
+        "latency_ms": 328.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "764227d1-c164-4c34-8d14-888517aeaa77",
+        "latency_ms": 328.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "987c4d4b-507f-4557-b917-abf6d546e34e",
+        "latency_ms": 359.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "606bcf13-2c8c-4fe5-8ee0-10ea31ee5b33",
+        "latency_ms": 328.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "61c2b4cc-fe1f-451e-9081-122a8cb69595",
+        "latency_ms": 344.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "ecc7428c-5eb8-4f0c-b30b-f082587d1434",
+        "latency_ms": 328.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "a26db419-3a8a-4f01-ae48-beec78ce12c2",
+        "latency_ms": 328.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "d9e0464c-7f30-4bad-812b-8e46426dc34f",
+        "latency_ms": 360.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "dc5ea7c3-cc30-4fbe-ae0f-b6fae7ac9ecd",
+        "latency_ms": 344.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "22ade2ba-05b3-4341-862b-ff756894a33f",
+        "latency_ms": 406.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "d9295616-4406-4c7d-b0ba-230745592991",
+        "latency_ms": 422.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "4cdde175-ff3e-4521-8953-af59bfb3f0df",
+        "latency_ms": 390.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "2c90b3a3-3062-451b-95de-718eee7af374",
+        "latency_ms": 297.0,
+        "body": ""
+      }
+    ],
+    "restart_ready": true,
+    "restart_ready_seconds": 17.344,
+    "reentry": {
+      "server": "gateway-a",
+      "wanted": "UP",
+      "seconds": 1.984,
+      "status": {
+        "gateway-a": "UP",
+        "gateway-b": "UP"
+      }
+    },
+    "after": [
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "6379614b-2058-435e-95ed-e0e55491c922",
+        "latency_ms": 406.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "b4fa263b-5c3c-4ba5-9f09-4208855aacc1",
+        "latency_ms": 563.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "383ffeca-7470-4346-b87c-a6a7d51602f8",
+        "latency_ms": 984.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "b3efe639-ec8b-44d3-8710-c570927ebd24",
+        "latency_ms": 672.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "d72757d0-0c43-4e1c-97ec-c21d76224142",
+        "latency_ms": 1141.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "84a454ed-ed18-4d49-b168-4ddacc09564b",
+        "latency_ms": 718.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "67f5a751-fcc2-4853-8302-05ae766236e2",
+        "latency_ms": 360.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "f8e0d3e1-a16d-427b-8717-ebfca3e8639a",
+        "latency_ms": 360.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "571e6592-7bf3-47de-8069-9afd934757ba",
+        "latency_ms": 328.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "840de7bf-474e-4c74-87bd-2f922f4c303a",
+        "latency_ms": 297.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "e965ee0a-19bb-49d6-8f3d-17b146773eeb",
+        "latency_ms": 281.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "a9eacab1-30ee-4ad3-9ba8-0a4f4e47b018",
+        "latency_ms": 296.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "7de432b9-1f85-451a-8a66-e2eb1c0c3c18",
+        "latency_ms": 281.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "1db4b8bb-85e9-4f96-b839-1647d06621a8",
+        "latency_ms": 281.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "44fdd807-179e-4834-98b6-c510b25bf5a5",
+        "latency_ms": 297.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "6143f891-29b4-4bb8-a3f3-9d279088a2fd",
+        "latency_ms": 266.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "d683cfec-e999-4be8-b3b4-a72e40e675e9",
+        "latency_ms": 266.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "0b2d21e2-1d71-43e7-a449-6efd5d400588",
+        "latency_ms": 329.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "97058090-b5a4-49ce-81f1-4b751d045ae3",
+        "latency_ms": 312.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "8ffb157b-3f18-467a-941e-8249861adeb6",
+        "latency_ms": 297.0,
+        "body": ""
+      }
+    ],
+    "after_status": {
+      "gateway-a": "UP",
+      "gateway-b": "UP"
+    },
+    "stop_to_down_seconds": 0.531,
+    "restart_to_up_seconds": 1.984
+  },
+  "postgres_failover": {
+    "old_primary": "shg-node-a",
+    "new_primary": "shg-node-b",
+    "promotion_seconds": 2.016,
+    "total_seconds": 11.391,
+    "ready_after_promotion": {
+      "ok": true,
+      "seconds": 2.14,
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "durable_request": {
+      "ok": true,
+      "status": 200,
+      "node": "",
+      "replayed": "",
+      "request_id": "ea407e00-a4e1-47e1-adfd-2eb666ea8513",
+      "latency_ms": 94.0,
+      "body": ""
+    },
+    "replay": {
+      "ok": true,
+      "status": 200,
+      "node": "",
+      "replayed": "true",
+      "request_id": "eed52e6b-472f-4237-8256-9de48788b3a7",
+      "latency_ms": 47.0,
+      "body": ""
+    },
+    "idempotency_rows_before": 1,
+    "idempotency_rows_after": 1,
+    "idempotency_one_row": true,
+    "traffic": [
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "ae8fb8cc-84ea-466e-bc6c-b8fd83245f2c",
+        "latency_ms": 266.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "3b07b067-0448-4640-89d3-cd1a57d151a9",
+        "latency_ms": 250.0,
+        "body": ""
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 203.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"ef8e125a-414e-46ed-9da2-d8069d747ab2\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 3093.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"f584a5ea-993e-4fb4-a0a9-08d5646b828d\"}}"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 62.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "81b86695-3eeb-4ed1-8c23-852db19c9590",
+        "latency_ms": 406.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "607f21b7-41f2-4a70-a137-3612fc05cc01",
+        "latency_ms": 328.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "66159364-12f1-461e-b4b5-b858fd06e344",
+        "latency_ms": 329.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "5c07332b-6a47-497b-b031-cc438999c082",
+        "latency_ms": 266.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "33204024-47b4-4186-9e2a-615e76dc9a91",
+        "latency_ms": 344.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "3db7e866-5900-4c82-9ca0-b7e37701a887",
+        "latency_ms": 297.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "d3730ed8-3efb-4fec-8f6f-be812da8f86c",
+        "latency_ms": 312.0,
+        "body": ""
+      }
+    ],
+    "traffic_success_rate": 0.4286,
+    "former_primary_ready": true,
+    "former_primary_rejoin_seconds": 2.156
+  },
+  "redis_failover": {
+    "old_master": "shg-node-c",
+    "new_master": "shg-node-a",
+    "promotion_seconds": 6.047,
+    "total_seconds": 13.391,
+    "ready_after_promotion": {
+      "ok": true,
+      "seconds": 2.109,
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "durable_request": {
+      "ok": true,
+      "status": 200,
+      "node": "",
+      "replayed": "",
+      "request_id": "b668bce6-3b24-403f-9d37-1514c6289687",
+      "latency_ms": 141.0,
+      "body": ""
+    },
+    "replay": {
+      "ok": true,
+      "status": 200,
+      "node": "",
+      "replayed": "true",
+      "request_id": "62fdb77c-8b9e-4d79-b777-c0dd86c119ed",
+      "latency_ms": 62.0,
+      "body": ""
+    },
+    "idempotency_rows_before": 1,
+    "idempotency_rows_after": 1,
+    "idempotency_one_row": true,
+    "traffic": [
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "22dd3c54-bb29-4ac7-a6aa-6b1bcb401209",
+        "latency_ms": 313.0,
+        "body": ""
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 1063.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"642d31fe-cc5b-4e79-b742-e7a87b659874\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 156.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"4d7a1e79-8118-4f48-aaff-c2ed8b96cda1\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 109.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"e6cc0fa6-7ef9-4fa4-b0bd-39751efba56f\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"e3e3b97c-26d0-438f-a4c5-a264eac8a776\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"bd4d4e5a-6ac2-42dc-ab52-c1956221ff80\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 110.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"562cac0c-168b-430e-819b-706aec20f015\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 110.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"fe5e84b7-16f1-4e58-857b-7eab64578d8a\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"6b016070-7fad-4825-89e7-86310e6514b1\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 188.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"ea24d82f-9039-464d-817c-03bb417bcbff\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"70557e5a-c101-4205-9d13-6ba2200827de\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 109.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"3416881a-3a7f-4f82-9cd7-0ce999ac2974\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"736f0612-5a7b-450c-af97-16542c148eb2\"}}"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 0.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 32.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 0.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 32.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 32.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 32.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 47.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 94.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "7dfb084d-a0e1-4331-bae5-14c16989fe47",
+        "latency_ms": 328.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "fd6165e6-81ea-48d8-8e2e-cee05c88b16a",
+        "latency_ms": 265.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "72d59af2-a128-4eeb-8132-a239deb65be9",
+        "latency_ms": 265.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "cbf95e02-824c-40f0-b299-ac159d41aa32",
+        "latency_ms": 250.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "56790f2c-7c68-43e5-b706-a006af7ec546",
+        "latency_ms": 266.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "ff34c3e4-24b5-4e3c-b6db-f3b1d9ba72a3",
+        "latency_ms": 281.0,
+        "body": ""
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "332a9a7d-6166-4a57-8aa0-68d639f2ae88",
+        "latency_ms": 437.0,
+        "body": ""
+      }
+    ],
+    "traffic_success_rate": 0.125,
+    "former_master_role": "slave"
+  },
+  "initial_ready": {
+    "ok": true,
+    "seconds": 0.078,
+    "status": 200,
+    "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+  },
+  "initial_status": {
+    "gateway-a": "UP",
+    "gateway-b": "UP"
+  },
+  "queue_recovery": {
+    "primary": "shg-node-b",
+    "inserted_stdout": "INSERT 0 1",
+    "completion_seconds": 64.734,
+    "final": {
+      "status": 200,
+      "deferred_status": "succeeded"
+    },
+    "row": "succeeded,2,true",
+    "duplicate_rows": 1,
+    "passed": true
+  },
+  "finished_at": "2026-12-01T04:09:08.992274+00:00",
+  "elapsed_seconds": 123.61
+}

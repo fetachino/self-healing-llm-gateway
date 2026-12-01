@@ -18,10 +18,37 @@ Two deliberately separate Compose stacks exist:
    replicas and three Sentinels, two gateways and HAProxy. This adds local
    promotion, rejoin, partition and persistence drills.
 
-Both remain **single-host multi-container simulations**. A host reboot kills
-every process and the Docker network with them. Actual multi-host A13 remains
-**PARTIAL** because no independent host, power domain, network path or external
-load balancer was available.
+These two stacks are retained as **single-host multi-container simulations**.
+A third topology, `deploy/ha/distributed/`, runs on three separate VirtualBox
+guests with static addresses, Patroni/etcd, Redis Sentinel, HAProxy and two
+gateways. It is documented in `docs/independent-host-validation.md`. The guests
+are separate failure domains at the guest level, but they share one physical
+Windows host, CPU, disk and virtual switch, so this is **not** independent
+hardware, power or network-path validation. A13 remains **PARTIAL** for that
+reason and for the security gaps listed in the disposition below.
+
+## Independent-VM validation (new in v1.5.1)
+
+The distributed lab is built by `deploy/ha/distributed/deploy.py` and drilled by
+`validate.py`, `fence_test.py` and `backup_restore.py`. Three VirtualBox guests
+(A/B/C at 192.168.99.101/102/103) run Patroni 4.0.4 with PostgreSQL 16, three
+etcd members, Redis 7 with three Sentinels, HAProxy on C and gateways on A/B.
+
+The full method, raw results, failed runs and non-claims are in
+`docs/independent-host-validation.md`. In brief, three valid repeated runs
+measured gateway removal/re-entry 0.53-1.86 s / 0.48-1.98 s, PostgreSQL
+promotion 2.02-2.05 s (one run's 0.015 s is not a promotion latency; see that
+document), former-primary rejoin 2.16-2.61 s, Redis Sentinel promotion
+6.05-6.92 s, and deferred-queue recovery 51.45-64.73 s. Two explicit fencing
+runs stopped the guest after 80.94 s and 79.28 s; a failed earlier fencing
+attempt is retained. Logical PostgreSQL restore matched 295 requests and a
+TLS-only Redis RDB reload matched 211 keys.
+
+This does not close A13. The guests share one physical host, etcd client/peer
+traffic is plaintext HTTP, HAProxy exists only on C, the gateway database URL is
+pinned to C:5433, secrets are generated locally rather than supplied by a
+secret manager, and backups/PITR are not off-host. Those are explicit
+limitations, not hidden assumptions.
 
 ## Basic TLS/load-balancer reference
 
@@ -299,8 +326,9 @@ it does not exercise a live Prometheus `for:` window.
 3. Store backups off-host, encrypt them, and record checksums.
 4. Restore into an isolated database, run Alembic to the expected revision,
    verify request/attempt counts and then switch traffic.
-5. Rehearse the restore on a schedule. The recorded local restore took 1.415 s
-   for 6,385 requests; that is a tiny dataset, not a production RTO.
+5. Rehearse the restore on a schedule. The earlier local restore took 1.415 s
+   for 6,385 requests. The distributed lab restore took 3.782 s for 295 requests
+   and matched 295/295 rows; those are tiny datasets, not a production RTO.
 
 ## A13 disposition (v1.5.1)
 
@@ -308,21 +336,21 @@ This is an honest boundary statement, not a claim of production HA.
 
 | Area | Status | Evidence / boundary |
 | --- | --- | --- |
-| Multiple gateway hosts | **SIMULATED** | Two gateway containers on one Docker host; HAProxy round robin and active health checks. Not a multi-host or multi-zone test. |
-| Load-balancer health removal | **TESTED LOCALLY** | Gateway failure drill: 119/120 success, removal about 18.45 s, re-entry about 40 s, one transport error, 6,007 ms longest in-flight request. The `ha_failover` gateway scenario is the primary evidence. |
-| TLS termination | **TESTED LOCALLY** | Self-signed HAProxy PEM; HTTPS health 200; plaintext rejected. Managed CA/rotation is external. |
-| PostgreSQL promotion/recovery | **IMPLEMENTED AND TESTED LOCALLY / MULTI-HOST PARTIAL** | Patroni + etcd, synchronous standby, `/primary` checks; promotion observed roughly 23-26 s, ledger and idempotent replay survived, former primary rejoined at lag 0. A partition caused 24-32/134 failures. No independent host or fencing proof. |
-| Redis failover/persistence | **IMPLEMENTED AND TESTED LOCALLY / MULTI-HOST PARTIAL** | Sentinel quorum 2, static IPs, app discovery; primary kill produced 125/134 success and promotion in 20.375-25 s. Two 1,000-key AOF trials observed no loss, but zero loss is not guaranteed. |
-| Fencing/split brain | **PARTIAL** | Etcd quorum plus Patroni prevents two leaders in normal operation. A partitioned old primary is not physically fenced in the local test; no STONITH, no formal split-brain proof. |
-| Queue recovery/duplicates | **TESTED LOCALLY FOR LEASE SWEEP + PG PROMOTION; NOT HOST PARTITION** | Deferred queue uses leases, fencing tokens, backoff and dead-letter. Tests cover an active lease not being recovered, expired-lease recovery, dead-letter after attempts, a stale owner failing to release a job reclaimed by a new owner, and a periodic sweep without restart. A synthetic running job with an expired lease survived a PostgreSQL promotion and completed with `attempts=2` and one row; the injected-row method does not prove HTTP acceptance or zero provider duplication. |
-| Backup/restore | **TESTED LOCALLY** | PostgreSQL logical dump/restore and Redis RDB restore. Off-host, encrypted, PITR and restore-time objectives are external. |
-| Secrets | **PARTIAL** | Injected environment/secrets in production guidance; local Compose uses an ignored `.env` and generated ignored certs. No secret-manager integration is implemented. |
-| Internal encryption | **NOT IMPLEMENTED LOCALLY** | Client-to-HAProxy TLS is tested. Gateway-to-PostgreSQL, gateway-to-Redis and HAProxy-to-gateway traffic are not mTLS in the local stack; private-network controls or a service mesh are deployment responsibilities. |
-| Dependency monitoring | **PARTIAL** | Prometheus rules and container health checks exist. There is no GatewayInstanceDown/TooFewHealthyGateways, replication-lag or Sentinel-quorum alert in the shipped rule set. |
+| Multiple gateway guests | **TESTED ON SEPARATE VMs / A13 PARTIAL** | Two gateways on VirtualBox guests A/B, HAProxy on guest C. Not independent hardware, power or network path. |
+| Load-balancer health removal | **TESTED ON SEPARATE VMs** | Three valid runs: gateway stopped 1.500/0.531/1.859 s, restart-ready 12.328/17.344/11.750 s, re-entry 1.453/1.984/0.484 s; 40/40 requests succeeded during each removal. HAProxy itself is single-instance on C. |
+| TLS termination | **TESTED ON SEPARATE VMs** | HTTPS health 200; plaintext, gateway-without-client-cert, PostgreSQL-without-client-cert and Redis-without-client-cert probes rejected. |
+| PostgreSQL promotion/recovery | **TESTED ON SEPARATE VMs** | Patroni 4.0.4 + PostgreSQL 16 synchronous mode; clean promotion observations 2.016 and 2.047 s, former-primary rejoin 2.156/2.516/2.610 s. One run reported 0.015 s from stop-return to the first `/primary`; that is an observation boundary, not a promotion latency. Traffic during promotion was 35.29-47.06%. |
+| Redis failover/persistence | **TESTED ON SEPARATE VMs** | Sentinel quorum promotion 6.047/6.140/6.922 s; former master became a slave; successful traffic during the window 9.23-14.75%. No zero-loss claim. |
+| Fencing/split brain | **TESTED WITH EXPLICIT LAB FENCE / PARTIAL** | Privileged `--pid=host` fence container stopped the guest after 80.94 s and 79.28 s; the surviving cluster stayed ready and idempotency stayed at one row. A failed earlier attempt (no host PID) is retained. This is a lab fence, not a managed power controller; etcd is still plaintext and no independent power/network fault was injected. |
+| Queue recovery/duplicates | **TESTED ON SEPARATE VMs** | 51.453/64.734/62.063 s; each finished `succeeded`, one row, duplicate_rows 1, and replay true. This does not prove zero provider-side duplication. |
+| Backup/restore | **TESTED, LOGICAL/RDB ONLY** | PostgreSQL `pg_dump -Fc` restore matched 295 requests; Redis RDB TLS reload matched 211 keys and `redis-check-rdb` passed. Off-host, encrypted, PITR and RTO/RPO objectives are external. |
+| Secrets | **PARTIAL** | Generated local secrets and 30-day test certificates are ignored by Git. No secret-manager integration or automated rotation. |
+| Internal encryption | **PARTIAL** | PostgreSQL, Redis, gateway and HAProxy paths use mTLS as tested. Etcd client/peer traffic is plaintext HTTP. HAProxy PostgreSQL is TCP passthrough, so PostgreSQL, not HAProxy, verifies the client certificate. |
+| Dependency monitoring | **PARTIAL** | Six rules and local alert lifecycle evidence exist. No GatewayInstanceDown/TooFewHealthyGateways, replication-lag or Sentinel-quorum rule in the shipped set. |
 
-The local topologies are **single-host multi-container simulations**. They
-demonstrate health removal, automatic Patroni promotion, Sentinel promotion,
-traffic failover and rejoin. They do not demonstrate host failure, power loss,
-network-zone partition, external load-balancer failure, managed-service
-behavior or production fencing. Actual multi-host A13 remains **PARTIAL** and
-must not be reported as completed.
+The distributed guests share one physical Windows host and virtual switch. They
+are genuine separate guests, not one-host container simulations, but they do
+not prove host failure, power loss, network-zone partition, independent storage,
+external load-balancer failure or managed-service behavior. A13 remains
+**PARTIAL** and must not be reported as completed. The earlier single-host
+measurements are retained in the v1.5 traceability matrix and raw evidence.

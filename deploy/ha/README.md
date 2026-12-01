@@ -1,18 +1,21 @@
 # Local HA reference stacks
 
-These stacks are **single-host multi-container simulations**, not a claim of
-multi-host production HA. They exist to exercise the request path that a real
-deployment must preserve: independent gateways, an active load balancer,
+The two Compose stacks below are **single-host multi-container simulations**,
+not a claim of production HA. They exist to exercise the request path that a
+real deployment must preserve: independent gateways, an active load balancer,
 PostgreSQL promotion/rejoin, Redis primary discovery and recovery under
-failure. Actual host, power, network and zone failure remains an external
-prerequisite and is reported as **PARTIAL** in the traceability matrix.
+failure. A third lab, `deploy/ha/distributed/`, runs three separate VirtualBox
+guests and is documented in `docs/independent-host-validation.md`. All three
+still share one physical host here, so actual hardware, power, network and zone
+failure remains an external prerequisite and A13 is **PARTIAL**.
 
-Two Compose files are kept deliberately separate:
+Three topologies are kept deliberately separate:
 
 | Stack | Path | Purpose |
 | --- | --- | --- |
 | Basic TLS/LB reference | `deploy/ha/docker-compose.yml` | Two gateways behind HAProxy, one PostgreSQL and one Redis. Demonstrates TLS termination, active health removal and re-entry. It does **not** promote PostgreSQL or Redis. |
 | Replicated simulation | `deploy/ha/replicated/docker-compose.yml` | Patroni + etcd PostgreSQL primary/standby, Redis primary + two replicas + three Sentinels, two gateways and HAProxy. Adds local automatic promotion, rejoin, partition and persistence drills. |
+| Independent-VM lab | `deploy/ha/distributed/` | Three separate VirtualBox guests, Patroni/etcd, Redis Sentinel, HAProxy and two mTLS gateways; repeated failover, fence, backup/restore and mTLS probes. Same physical host, so A13 remains PARTIAL. |
 
 ## Basic TLS/LB reference
 
@@ -68,7 +71,7 @@ Topology (fixed addresses on `shg-ha-replicated-net`, `10.250.250.0/24`):
 | Redis | `.10`, `.11`, `.12` | Static container addresses. Sentinel monitors `10.250.250.10`; explicit service aliases keep container DNS resolvable after disconnect/reconnect. |
 | Sentinel | `.20`, `.21`, `.22` | Quorum 2, `down-after-milliseconds 5000`, `failover-timeout 60000`, `resolve-hostnames no`. |
 | Gateways | `gateway-a`, `gateway-b` | Both use `SHG_REDIS_SENTINEL_HOSTS`; no host port is published. |
-| HAProxy | `load-balancer` | TLS termination, `/healthz` gateway checks, `/primary` PostgreSQL checks, 1 s interval, fall 2 / rise 2, `init-addr none`. |
+| HAProxy | `load-balancer` | TLS termination, `/readyz` gateway checks, `/primary` PostgreSQL checks, 1 s interval, fall 2 / rise 2, `init-addr none`. |
 
 Why these choices:
 
@@ -80,11 +83,13 @@ Why these choices:
   `docker network disconnect/connect`; without aliases the former PostgreSQL
   primary could not resolve `patroni-a`/`patroni-b` and could not rejoin. Both
   names are explicit Compose aliases and were verified with `getent hosts`.
-- **HAProxy checks `/healthz`, not `/readyz`.** A PostgreSQL outage makes both
-  gateways unready at the same time. Draining both produced HTML 503 responses
-  (the client failed to parse JSON) during an early drill. `/healthz` keeps a
-  gateway in rotation while it returns a structured JSON 500, so it can recover
-  without a second outage. `/readyz` remains dependency-aware for orchestration.
+- **HAProxy checks `/readyz`, not liveness.** Readiness includes the database,
+  Redis, provider and worker checks. A critical PostgreSQL outage therefore
+  drains both gateways instead of routing traffic to a process that cannot
+  serve it; the load balancer returns its own 503 until a gateway is ready
+  again. This is deliberate fail-closed behavior, not a promise that every
+  outage produces an OpenAI-shaped JSON error. The distributed drill measures
+  removal and re-entry separately.
 - **Patroni/etcd owns PostgreSQL promotion.** A Prometheus rule or a shell loop
   is not a split-brain-safe promotion mechanism. `synchronous_mode` and the
   `/primary` check make the local drill meaningful, but a real deployment still

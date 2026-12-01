@@ -1,0 +1,99 @@
+{
+  "started_at": "2026-12-01T04:41:46.360683+00:00",
+  "node": "shg-node-a",
+  "topology": "three VirtualBox guests on one Windows host; separate failure domains, not independent hardware/power",
+  "method": "block outbound etcd port 2379 on the guest; privileged host-PID fence container must reset or power off the guest after consecutive failed etcd probes",
+  "fence_mechanism": "privileged redis:7-alpine with --pid=host running /fence.sh; poweroff -f",
+  "before": {
+    "primary": "shg-node-c",
+    "machine": "Running",
+    "boot_id": "ac97cf79-0ff3-4fad-973e-e59669cecbb3",
+    "requests": 1,
+    "lb_ready": {
+      "ok": true,
+      "seconds": 0.031,
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    }
+  },
+  "fence": {
+    "rule": "sudo iptables -I OUTPUT -p tcp --dport 2379 -j DROP",
+    "install_returncode": 0,
+    "install_stderr": "",
+    "fenced": true,
+    "stopped": true,
+    "rebooted": false,
+    "seconds": 79.28,
+    "observations": [
+      "8.03s:Running:ac97cf79",
+      "10.55s:Running:ac97cf79",
+      "13.03s:Running:ac97cf79",
+      "15.56s:Running:ac97cf79",
+      "18.08s:Running:ac97cf79",
+      "20.59s:Running:ac97cf79",
+      "23.09s:Running:ac97cf79",
+      "25.61s:Running:ac97cf79",
+      "28.12s:Running:ac97cf79",
+      "30.64s:Running:ac97cf79",
+      "33.16s:Running:ac97cf79",
+      "35.7s:Running:ac97cf79",
+      "38.2s:Running:ac97cf79",
+      "40.77s:Running:ac97cf79",
+      "43.28s:Running:ac97cf79",
+      "45.81s:Running:ac97cf79",
+      "48.38s:Running:ac97cf79",
+      "50.77s:Running:ac97cf79",
+      "53.19s:Running:ac97cf79",
+      "55.61s:Running:ac97cf79",
+      "58.05s:Running:ac97cf79",
+      "60.48s:Running:ac97cf79",
+      "62.88s:Running:ac97cf79",
+      "65.27s:Running:ac97cf79",
+      "67.64s:Running:ac97cf79",
+      "69.98s:Running:ac97cf79",
+      "72.36s:Running:ac97cf79",
+      "74.73s:Running:ac97cf79",
+      "77.11s:Running:ac97cf79",
+      "79.28s:Stopped:"
+    ]
+  },
+  "after": {
+    "primary_while_fenced": "shg-node-c",
+    "lb_ready_while_fenced": {
+      "ok": true,
+      "seconds": 0.047,
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "replay": {
+      "ok": true,
+      "status": 200,
+      "node": "",
+      "replayed": "true",
+      "request_id": "82445c60-16ed-465f-b397-0d1dc3885070",
+      "latency_ms": 62.0,
+      "body": ""
+    },
+    "rows_after": 1,
+    "idempotency_one_row": true,
+    "start_returncode": 0,
+    "start_stderr": "",
+    "ssh_ready": true,
+    "ssh_seconds": 0.34,
+    "cleanup_returncode": 1,
+    "gateway_ready": true,
+    "patroni_member_ready": true,
+    "restart_seconds": 72.02
+  },
+  "durable_request": {
+    "ok": true,
+    "status": 200,
+    "node": "",
+    "replayed": "",
+    "request_id": "79090ea5-2a24-4b34-8e78-dd1b8dd305d8",
+    "latency_ms": 438.0,
+    "body": ""
+  },
+  "passed": true,
+  "finished_at": "2026-12-01T04:44:22.408699+00:00"
+}

@@ -1,0 +1,55 @@
+{
+  "started_at": "2026-12-01T02:43:22.977016+00:00",
+  "method": "real PostgreSQL 16 and Redis 7 containers with TLS-only listeners and client certificates",
+  "host": "TIDIANEDESKTOP",
+  "ports": {
+    "postgres": 55433,
+    "redis": 56380
+  },
+  "results": {
+    "mtls_connection": {
+      "passed": true,
+      "exit_code": 0,
+      "stdout": "{\"database\": \"mtls-ok\", \"redis\": \"mtls-ok\"}\n",
+      "stderr": ""
+    },
+    "plaintext_rejected": {
+      "passed": true,
+      "exit_code": 1,
+      "stderr": "ut\n    fairy = _ConnectionRecord.checkout(pool)\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\.venv\\Lib\\site-packages\\sqlalchemy\\pool\\base.py\", line 712, in checkout\n    rec = pool._do_get()\n          ^^^^^^^^^^^^^^\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\app\\db.py\", line 96, in _do_get\n    with util.safe_reraise():\n         ^^^^^^^^^^^^^^^^^^^\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\.venv\\Lib\\site-packages\\sqlalchemy\\util\\langhelpers.py\", line 146, in __exit__\n    raise exc_value.with_traceback(exc_tb)\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\app\\db.py\", line 94, in _do_get\n    return self._create_connection()\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\app\\db.py\", line 104, in _create_connection\n    return super()._create_connection()\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\.venv\\Lib\\site-packages\\sqlalchemy\\pool\\base.py\", line 390, in _create_connection\n    return _ConnectionRecord(self)\n           ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\.venv\\Lib\\site-packages\\sqlalchemy\\pool\\base.py\", line 674, in __init__\n    self.__connect()\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\.venv\\Lib\\site-packages\\sqlalchemy\\pool\\base.py\", line 900, in __connect\n    with util.safe_reraise():\n         ^^^^^^^^^^^^^^^^^^^\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\.venv\\Lib\\site-packages\\sqlalchemy\\util\\langhelpers.py\", line 146, in __exit__\n    raise exc_value.with_traceback(exc_tb)\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\.venv\\Lib\\site-packages\\sqlalchemy\\pool\\base.py\", line 896, in __connect\n    self.dbapi_connection = connection = pool._invoke_creator(self)\n                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\.venv\\Lib\\site-packages\\sqlalchemy\\engine\\create.py\", line 643, in connect\n    return dialect.connect(*cargs, **cparams)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\.venv\\Lib\\site-packages\\sqlalchemy\\engine\\default.py\", line 621, in connect\n    return self.loaded_dbapi.connect(*cargs, **cparams)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\.venv\\Lib\\site-packages\\sqlalchemy\\dialects\\postgresql\\asyncpg.py\", line 949, in connect\n    await_only(creator_fn(*arg, **kw)),\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\.venv\\Lib\\site-packages\\sqlalchemy\\util\\_concurrency_py3k.py\", line 132, in await_only\n    return current.parent.switch(awaitable)  # type: ignore[no-any-return,attr-defined] # noqa: E501\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\.venv\\Lib\\site-packages\\sqlalchemy\\util\\_concurrency_py3k.py\", line 196, in greenlet_spawn\n    value = await result\n            ^^^^^^^^^^^^\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\.venv\\Lib\\site-packages\\asyncpg\\connection.py\", line 2421, in connect\n    return await connect_utils._connect(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\.venv\\Lib\\site-packages\\asyncpg\\connect_utils.py\", line 1049, in _connect\n    conn = await _connect_addr(\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\.venv\\Lib\\site-packages\\asyncpg\\connect_utils.py\", line 891, in _connect_addr\n    return await __connect_addr(params_retry, False, *args)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\backend\\.venv\\Lib\\site-packages\\asyncpg\\connect_utils.py\", line 934, in __connect_addr\n    await connected\nasyncpg.exceptions.InvalidAuthorizationSpecificationError: pg_hba.conf rejects connection for host \"172.17.0.1\", user \"gateway\", database \"gateway\", no encryption\n"
+    },
+    "certificate_fingerprints": {
+      "ca.crt": "3f7bd99cd1b6d997462c3b91a44880f743f0183f7057c532be3bfe411c877fda",
+      "server.crt": "0cf81f61ca08518bd2829d261526bbb34995a5ee1c439b6c42ae51b0d5e095cc",
+      "gateway.crt": "ffdde58b11963cfd1bd529f56849c93046d4d1e12857a1628928c33797b6b0b7",
+      "replicator.crt": "299d66886fbe78b350a788577b61fa5112f13b1fb819029e2a3c6b0406d9e2c0"
+    }
+  },
+  "logs": {
+    "postgres": "syncing data to disk ... ok\n\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /var/lib/postgresql/data -l logfile start\n\nwaiting for server to start....2026-12-01 02:43:33.063 UTC [59] LOG:  starting PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit\n2026-12-01 02:43:33.067 UTC [59] LOG:  listening on Unix socket \"/var/run/postgresql/.s.PGSQL.5432\"\n2026-12-01 02:43:33.080 UTC [62] LOG:  database system was shut down at 2026-12-01 02:43:32 UTC\n2026-12-01 02:43:33.093 UTC [59] LOG:  database system is ready to accept connections\n done\nserver started\nCREATE DATABASE\n\n\n/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*\n\nwaiting for server to shut down...2026-12-01 02:43:33.260 UTC [59] LOG:  received fast shutdown request\n.2026-12-01 02:43:33.263 UTC [59] LOG:  aborting any active transactions\n2026-12-01 02:43:33.268 UTC [59] LOG:  background worker \"logical replication launcher\" (PID 65) exited with exit code 1\n2026-12-01 02:43:33.268 UTC [60] LOG:  shutting down\n2026-12-01 02:43:33.271 UTC [60] LOG:  checkpoint starting: shutdown immediate\n2026-12-01 02:43:33.477 UTC [60] LOG:  checkpoint complete: wrote 926 buffers (5.7%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.032 s, sync=0.163 s, total=0.210 s; sync files=301, longest=0.006 s, average=0.001 s; distance=4283 kB, estimate=4283 kB; lsn=0/1925D58, redo lsn=0/1925D58\n2026-12-01 02:43:33.488 UTC [59] LOG:  database system is shut down\n done\nserver stopped\n\nPostgreSQL init process complete; ready for start up.\n\n",
+    "redis": "1:C 01 Dec 2026 02:43:30.328 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo\n1:C 01 Dec 2026 02:43:30.328 * Redis version=7.4.10, bits=64, commit=00000000, modified=0, pid=1, just started\n1:C 01 Dec 2026 02:43:30.328 * Configuration loaded\n1:M 01 Dec 2026 02:43:30.329 * monotonic clock: POSIX clock_gettime\n1:M 01 Dec 2026 02:43:30.331 * Running mode=standalone, port=6380.\n1:M 01 Dec 2026 02:43:30.335 * Server initialized\n1:M 01 Dec 2026 02:43:30.335 * Ready to accept connections tls\n1:M 01 Dec 2026 02:43:34.180 # Error accepting a client connection: error:0A000126:SSL routines::unexpected eof while reading (addr=172.17.0.1:51738 laddr=172.17.0.6:6380)\n"
+  },
+  "certificate_generation": {
+    "generated_at": "2026-12-01T02:43:24.342285+00:00",
+    "not_after": "2026-12-31T02:43:24+00:00",
+    "san_dns": [
+      "localhost",
+      "haproxy",
+      "patroni-a",
+      "patroni-b",
+      "redis-master",
+      "redis-replica",
+      "sentinel-1",
+      "sentinel-2",
+      "sentinel-3"
+    ],
+    "san_ip": [
+      "127.0.0.1",
+      "127.0.0.1"
+    ],
+    "server_serial": "4a392afb2a35265b6c52f96443297309d6a6b1a",
+    "ca_sha256": "df10ee2b033a8c4b2e954cd1ece1f3ec730a2f9f63871289d19fb32409afe8a2"
+  },
+  "passed": true,
+  "finished_at": "2026-12-01T02:43:38.992603+00:00"
+}
