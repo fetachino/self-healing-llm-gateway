@@ -325,12 +325,87 @@ def _pool_quantiles(
         float(snapshot.get("checkouts_total") or 0.0)
         - float(baseline.get("checkouts_total") or 0.0),
     )
+    wait_current = snapshot.get("wait_buckets") or {}
+    wait_before = baseline.get("wait_buckets") or {}
+    wait_delta = {
+        key: max(
+            0.0, float(wait_current.get(key, 0.0)) - float(wait_before.get(key, 0.0))
+        )
+        for key in set(wait_current) | set(wait_before)
+    }
+    create_current = snapshot.get("create_buckets") or {}
+    create_before = baseline.get("create_buckets") or {}
+    create_delta = {
+        key: max(
+            0.0,
+            float(create_current.get(key, 0.0)) - float(create_before.get(key, 0.0)),
+        )
+        for key in set(create_current) | set(create_before)
+    }
     return {
         "checkout_p50_ms": _histogram_quantile(delta, 0.50),
         "checkout_p95_ms": _histogram_quantile(delta, 0.95),
         "checkout_p99_ms": _histogram_quantile(delta, 0.99),
         "checkouts_level": total,
+        "wait_p50_ms": _histogram_quantile(wait_delta, 0.50),
+        "wait_p95_ms": _histogram_quantile(wait_delta, 0.95),
+        "wait_p99_ms": _histogram_quantile(wait_delta, 0.99),
+        "waits_level": max(
+            0.0,
+            float(snapshot.get("waits_total") or 0.0)
+            - float(baseline.get("waits_total") or 0.0),
+        ),
+        "create_p50_ms": _histogram_quantile(create_delta, 0.50),
+        "create_p95_ms": _histogram_quantile(create_delta, 0.95),
+        "create_p99_ms": _histogram_quantile(create_delta, 0.99),
+        "creations_level": max(
+            0.0,
+            float(snapshot.get("creations_total") or 0.0)
+            - float(baseline.get("creations_total") or 0.0),
+        ),
+        "checkout_timeouts_level": max(
+            0.0,
+            float(snapshot.get("checkout_timeouts_total") or 0.0)
+            - float(baseline.get("checkout_timeouts_total") or 0.0),
+        ),
+        "connections_created_level": max(
+            0.0,
+            float(snapshot.get("connections_created_total") or 0.0)
+            - float(baseline.get("connections_created_total") or 0.0),
+        ),
+        "connections_invalidated_level": max(
+            0.0,
+            float(snapshot.get("connections_invalidated_total") or 0.0)
+            - float(baseline.get("connections_invalidated_total") or 0.0),
+        ),
     }
+
+
+async def _provider_state(client: httpx.AsyncClient) -> dict[str, Any] | None:
+    try:
+        response = await client.get("/api/admin/providers", headers=ADMIN)
+        if response.status_code != 200:
+            return None
+        rows = {}
+        for row in response.json().get("providers", []):
+            health = row.get("health") or {}
+            breaker = row.get("breaker") or {}
+            raw = health.get("raw") or {}
+            rows[row["name"]] = {
+                "health_status": health.get("status"),
+                "sample_count": raw.get("sample_count"),
+                "error_rate": raw.get("error_rate"),
+                "p95_ms": raw.get("p95_ms"),
+                "breaker_state": breaker.get("state"),
+                "open_reason": breaker.get("open_reason"),
+                "opened_p95_ms": breaker.get("opened_p95_ms"),
+                "opened_samples": breaker.get("opened_samples"),
+                "cooldown_ms": breaker.get("cooldown_ms"),
+                "escalations": breaker.get("escalations"),
+            }
+        return rows
+    except (httpx.HTTPError, ValueError, KeyError):
+        return None
 
 
 async def _provider_latency() -> dict[str, Any]:
@@ -362,6 +437,16 @@ async def _pool_snapshot() -> dict[str, Any]:
             "sum by (le) (shg_db_pool_checkout_seconds_bucket)"
         ),
         "checkouts_total": await _prom_query("sum(shg_db_pool_checkout_seconds_count)"),
+        "wait_buckets": await _prom_series(
+            "sum by (le) (shg_db_pool_wait_seconds_bucket)"
+        ),
+        "waits_total": await _prom_query("sum(shg_db_pool_wait_seconds_count)"),
+        "create_buckets": await _prom_series(
+            "sum by (le) (shg_db_pool_connection_create_seconds_bucket)"
+        ),
+        "creations_total": await _prom_query(
+            "sum(shg_db_pool_connection_create_seconds_count)"
+        ),
         "checkout_timeouts_total": await _prom_query(
             "sum(shg_db_pool_checkout_timeouts_total)"
         ),
@@ -413,6 +498,8 @@ async def _arm(
     mode: str,
     rate: float,
     duration: float,
+    *,
+    latency_ms: int = 0,
 ) -> None:
     response = await client.post(
         "/internal/chaos",
@@ -421,6 +508,7 @@ async def _arm(
             "provider": provider,
             "mode": mode,
             "rate": rate,
+            "latency_ms": latency_ms,
             "duration_seconds": max(1, int(duration) + 60),
         },
     )
@@ -547,8 +635,23 @@ def _aggregate(samples: dict[str, Any]) -> dict[str, Any]:
             "max_checkout_p95_ms": max(
                 (row.get("checkout_p95_ms") or 0 for row in pool_rows), default=0
             ),
+            "max_wait_p95_ms": max(
+                (row.get("wait_p95_ms") or 0 for row in pool_rows), default=0
+            ),
+            "max_create_p95_ms": max(
+                (row.get("create_p95_ms") or 0 for row in pool_rows), default=0
+            ),
             "checkouts_during_level": (
                 pool_rows[-1].get("checkouts_level") if pool_rows else None
+            ),
+            "waits_during_level": (
+                pool_rows[-1].get("waits_level") if pool_rows else None
+            ),
+            "creations_during_level": (
+                pool_rows[-1].get("creations_level") if pool_rows else None
+            ),
+            "checkout_timeouts_during_level": (
+                pool_rows[-1].get("checkout_timeouts_level") if pool_rows else None
             ),
             "checkout_timeouts_total": (
                 pool_rows[-1].get("checkout_timeouts_total") if pool_rows else None
@@ -681,6 +784,8 @@ async def _level(
     end_pool = await _pool_snapshot()
     end_pool.update(_pool_quantiles(end_pool, pool_baseline))
     end_pool.pop("buckets", None)
+    end_pool.pop("wait_buckets", None)
+    end_pool.pop("create_buckets", None)
     return {
         "concurrency": concurrency,
         "target_duration_seconds": duration,
@@ -716,6 +821,7 @@ async def _level(
         "latency_ms_success": distribution(success_latencies),
         **_aggregate(samples),
         "provider_latency": await _provider_latency(),
+        "provider_state": await _provider_state(client),
         "db_pool_end_of_level": end_pool,
         "queue_depth": await _queue_depth(client),
     }
@@ -802,6 +908,18 @@ async def main() -> int:
                 )
                 await _reset(client)
             await _arm(client, "mock-primary", "server_error", 0.5, args.duration)
+            slow_secondary_ms = int(
+                os.environ.get("SHG_CAPACITY_SLOW_SECONDARY_MS", "0")
+            )
+            if slow_secondary_ms > 0:
+                await _arm(
+                    client,
+                    "mock-secondary",
+                    "slow",
+                    1.0,
+                    args.duration,
+                    latency_ms=slow_secondary_ms,
+                )
             degraded = await _level(
                 client,
                 DEGRADED_CONCURRENCY,
@@ -809,7 +927,19 @@ async def main() -> int:
                 f"{feature_base}-degraded-{DEGRADED_CONCURRENCY}",
                 args.timeout,
             )
-            degraded["scenario"] = "provider_degradation_50pct_primary"
+            degraded["scenario"] = (
+                "provider_degradation_50pct_primary_plus_slow_secondary"
+                if slow_secondary_ms > 0
+                else "provider_degradation_50pct_primary"
+            )
+            degraded["chaos"] = {
+                "primary": {"mode": "server_error", "rate": 0.5},
+                "secondary": (
+                    {"mode": "slow", "latency_ms": slow_secondary_ms}
+                    if slow_secondary_ms > 0
+                    else None
+                ),
+            }
             report["levels"].append(degraded)
             await _reset(client)
             report["passed"] = all(

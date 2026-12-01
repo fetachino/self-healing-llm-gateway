@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     # --- persistence ----------------------------------------------------
     database_url: str = "postgresql+asyncpg://gateway:gateway@localhost:5432/gateway"
     redis_url: str = "redis://localhost:6379/0"
+    # Optional Redis Sentinel discovery. When hosts are set, redis_url is only
+    # used for its database number and authentication defaults.
+    redis_sentinel_hosts: str = ""
+    redis_sentinel_master: str = "shg-master"
+    redis_sentinel_password: str = ""
+    redis_sentinel_socket_timeout_seconds: float = Field(default=1.0, gt=0.0)
     db_echo: bool = False
     # Per-process SQLAlchemy pool. The default fits a small deployment; raise
     # both values together for high-concurrency workers, staying below the
@@ -75,6 +81,12 @@ class Settings(BaseSettings):
     # failure count is only used when both rolling thresholds are disabled.
     breaker_error_rate_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
     breaker_p95_latency_ms: float = Field(default=0.0, ge=0.0)
+    # A latency-only breaker must not turn a slow-but-successful fleet into a
+    # total outage under shared CPU pressure. Require either an error signal or
+    # a severe latency excursion before opening on p95 alone. This preserves
+    # fast-fail for real failures and still trips on extreme latency.
+    breaker_latency_min_error_rate: float = Field(default=0.05, ge=0.0, le=1.0)
+    breaker_latency_hard_multiplier: float = Field(default=2.0, ge=1.0)
     breaker_min_observations: int = Field(default=10, ge=1)
     health_window_seconds: float = Field(default=300.0, gt=0.0)
     health_max_samples: int = Field(default=512, ge=1, le=100000)
@@ -112,6 +124,9 @@ class Settings(BaseSettings):
     # the Redis index is rebuilt from it after a Redis restart.
     queue_redis_key: str = "shg:queue:due"
     queue_redis_reconcile_seconds: float = 5.0
+    # A crashed worker must not strand a running job until process restart.
+    # The sweep re-checks lease expiry under a conditional UPDATE.
+    queue_stale_recovery_seconds: float = 30.0
 
     # --- request classes ------------------------------------------------
     # Optional JSON file loaded at startup and upserted into request_classes.

@@ -154,6 +154,20 @@ was rebuilt after that fix and a live tenant creation then exposed both
 rebuild, so its second 402 is retained as part of the historical run; a future
 drill against the fixed image does not need it.
 
+A fixed-image rerun on 2026-12-01 (`alert-six-rules-fixed-budget-20261201T003534Z.json`)
+passed the budget check with exactly one real 402 and a counter that moved from
+0 to 1, but failed the suite 5/6: `SHGNoSuccessfulRequests` never became inactive.
+The recovery request succeeded, but it created a new success series; one sample
+has no `rate()`, so the numerator stayed at zero until the old failing traffic
+aged out of the 10-minute denominator, beyond the harness wait. This is a
+harness defect, not an application alert failure. The recovery probe now sends
+two successes separated by more than a scrape interval. The complete rerun
+(`alert-six-rules-fixed-budget-20261201T012137Z.json`) passed 6/6: the budget
+rule saw exactly one real 402 and the daily counter move 0→1, the no-success
+rule cleared 48.72 s after the two healthy requests, all six delivered and
+resolved, `/critical` was used for the critical rule, and the circuit group had
+2 alerts. The failed JSON is retained and is not counted as a pass.
+
 ### Grouping, duplicates and repeat
 
 The receiver recorded one grouped circuit webhook containing four distinct

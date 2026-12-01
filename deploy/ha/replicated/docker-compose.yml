@@ -1,0 +1,314 @@
+name: shg-ha-replicated
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-gateway-env: &gateway-env
+  SHG_ENVIRONMENT: development
+  SHG_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-gateway}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@load-balancer:5433/${POSTGRES_DB:-gateway}
+  SHG_REDIS_URL: redis://redis-master:6379/0
+  SHG_REDIS_SENTINEL_HOSTS: sentinel-1:26379,sentinel-2:26379,sentinel-3:26379
+  SHG_REDIS_SENTINEL_MASTER: shg-master
+  SHG_ADMIN_API_KEY: ${SHG_ADMIN_API_KEY:?set SHG_ADMIN_API_KEY}
+  SHG_METRICS_TOKEN: ${SHG_METRICS_TOKEN:?set SHG_METRICS_TOKEN}
+  SHG_BOOTSTRAP_API_KEY: ${SHG_BOOTSTRAP_API_KEY:?set SHG_BOOTSTRAP_API_KEY}
+  SHG_BOOTSTRAP_TENANT_NAME: ${SHG_BOOTSTRAP_TENANT_NAME:-Demo Workspace}
+  SHG_SEED_DEMO_DATA: "true"
+  SHG_CHAOS_ENABLED: "false"
+  SHG_LOG_JSON: "true"
+  SHG_LOG_LEVEL: INFO
+  SHG_TRUST_PROXY_HEADERS: "true"
+  SHG_WEB_WORKERS: "1"
+  SHG_WEB_LIMIT_CONCURRENCY: "2000"
+  SHG_WEB_BACKLOG: "4096"
+  SHG_DB_POOL_SIZE: "20"
+  SHG_DB_MAX_OVERFLOW: "20"
+  SHG_DB_POOL_TIMEOUT: "30"
+  SHG_REQUEST_TIMING_ENABLED: "true"
+  SHG_QUEUE_WORKER_CONCURRENCY: "1"
+  SHG_BREAKER_P95_LATENCY_MS: ${SHG_BREAKER_P95_LATENCY_MS:-0}
+  SHG_BREAKER_LATENCY_MIN_ERROR_RATE: ${SHG_BREAKER_LATENCY_MIN_ERROR_RATE:-0.05}
+  SHG_BREAKER_LATENCY_HARD_MULTIPLIER: ${SHG_BREAKER_LATENCY_HARD_MULTIPLIER:-2}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+
+x-gateway: &gateway
+  build:
+    context: ../../..
+    dockerfile: docker/backend.Dockerfile
+  restart: unless-stopped
+  stop_grace_period: 40s
+  mem_limit: 1g
+  cpus: 1.0
+  logging: *default-logging
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.17
+    networks:
+      default:
+        aliases:
+          - etcd
+    command:
+      - /usr/local/bin/etcd
+      - --name=etcd
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd:2379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://etcd:2380
+      - --initial-cluster=etcd=http://etcd:2380
+      - --initial-cluster-state=new
+    volumes:
+      - etcddata:/etcd-data
+    healthcheck:
+      test: ["CMD", "etcdctl", "--endpoints=http://127.0.0.1:2379", "endpoint", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+
+  patroni-a: &patroni
+    build:
+      context: ./patroni
+    networks:
+      default:
+        aliases:
+          - patroni-a
+    environment:
+      PATRONI_NAME: patroni-a
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      REPLICATION_PASSWORD: ${POSTGRES_REPLICATION_PASSWORD:-replication-dev-password}
+    volumes:
+      - patroni-a-data:/var/lib/postgresql/data
+    depends_on:
+      etcd:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8008/liveness && pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 20
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1.0
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+
+  patroni-b:
+    <<: *patroni
+    networks:
+      default:
+        aliases:
+          - patroni-b
+    environment:
+      PATRONI_NAME: patroni-b
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      REPLICATION_PASSWORD: ${POSTGRES_REPLICATION_PASSWORD:-replication-dev-password}
+    volumes:
+      - patroni-b-data:/var/lib/postgresql/data
+
+  redis-master:
+    image: redis:7-alpine
+    networks:
+      default:
+        ipv4_address: 10.250.250.10
+        aliases:
+          - redis-master
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - redis-master-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+
+  redis-replica-1: &redis-replica
+    image: redis:7-alpine
+    networks:
+      default:
+        ipv4_address: 10.250.250.11
+        aliases:
+          - redis-replica-1
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--replicaof", "redis-master", "6379"]
+    volumes:
+      - redis-replica-1-data:/data
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+
+  redis-replica-2:
+    <<: *redis-replica
+    networks:
+      default:
+        ipv4_address: 10.250.250.12
+        aliases:
+          - redis-replica-2
+    volumes:
+      - redis-replica-2-data:/data
+
+  sentinel-1: &sentinel
+    image: redis:7-alpine
+    networks:
+      default:
+        ipv4_address: 10.250.250.20
+        aliases:
+          - sentinel-1
+    command: ["sh", "-c", "cp /config/sentinel.conf /data/sentinel.conf && exec redis-sentinel /data/sentinel.conf"]
+    volumes:
+      - ./sentinel/sentinel-1.conf:/config/sentinel.conf:ro
+      - sentinel-1-data:/data
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-replica-1:
+        condition: service_healthy
+      redis-replica-2:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "26379", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 128m
+    cpus: 0.25
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+
+  sentinel-2:
+    <<: *sentinel
+    networks:
+      default:
+        ipv4_address: 10.250.250.21
+        aliases:
+          - sentinel-2
+    volumes:
+      - ./sentinel/sentinel-2.conf:/config/sentinel.conf:ro
+      - sentinel-2-data:/data
+
+  sentinel-3:
+    <<: *sentinel
+    networks:
+      default:
+        ipv4_address: 10.250.250.22
+        aliases:
+          - sentinel-3
+    volumes:
+      - ./sentinel/sentinel-3.conf:/config/sentinel.conf:ro
+      - sentinel-3-data:/data
+
+  load-balancer:
+    image: haproxy:2.9-alpine
+    networks:
+      default:
+        aliases:
+          - load-balancer
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - ../certs:/usr/local/etc/haproxy/certs:ro
+    ports:
+      - "127.0.0.1:${SHG_HA_REPLICATED_TLS_PORT:-9443}:8443"
+      - "127.0.0.1:${SHG_HA_REPLICATED_STATS_PORT:-9404}:8404"
+      - "127.0.0.1:${SHG_HA_PG_PORT:-5433}:5433"
+    depends_on:
+      patroni-a:
+        condition: service_healthy
+      patroni-b:
+        condition: service_healthy
+    restart: unless-stopped
+    mem_limit: 64m
+    cpus: 0.25
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+
+  gateway-a:
+    <<: *gateway
+    networks:
+      default:
+        aliases:
+          - gateway-a
+    environment:
+      <<: *gateway-env
+      SHG_NODE_NAME: gateway-a
+    depends_on:
+      load-balancer:
+        condition: service_started
+      sentinel-1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3).status == 200 else 1)"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 20
+
+  gateway-b:
+    <<: *gateway
+    networks:
+      default:
+        aliases:
+          - gateway-b
+    environment:
+      <<: *gateway-env
+      SHG_NODE_NAME: gateway-b
+    depends_on:
+      gateway-a:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3).status == 200 else 1)"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 20
+
+networks:
+  default:
+    name: shg-ha-replicated-net
+    ipam:
+      config:
+        - subnet: 10.250.250.0/24
+
+volumes:
+  etcddata:
+  patroni-a-data:
+  patroni-b-data:
+  redis-master-data:
+  redis-replica-1-data:
+  redis-replica-2-data:
+  sentinel-1-data:
+  sentinel-2-data:
+  sentinel-3-data:

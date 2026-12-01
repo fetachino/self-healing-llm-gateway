@@ -1,0 +1,788 @@
+{
+  "circuit": {
+    "cleared_at": "2026-12-01T00:38:13.583342+00:00",
+    "condition_started_at": "2026-12-01T00:35:51.288990+00:00",
+    "delays": {
+      "clear_to_inactive_s": 42.73,
+      "condition_to_firing_s": 127.21,
+      "condition_to_pending_s": 66.69,
+      "firing_to_delivery_s": 0.06,
+      "inactive_to_resolved_s": 0.02
+    },
+    "delivered_at": "2026-12-01T00:37:58.553754+00:00",
+    "firing_at": "2026-12-01T00:37:58.496830+00:00",
+    "firing_groups": [
+      {
+        "alerts": [
+          {
+            "annotations": {
+              "description": "A provider breaker has remained open for at least one minute.",
+              "summary": "Circuit breaker open for mock-primary"
+            },
+            "endsAt": "0001-01-01T00:00:00Z",
+            "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=max+by+%28provider%29+%28shg_circuit_breaker_state%29+%3E%3D+2&g0.tab=1",
+            "labels": {
+              "alertname": "SHGProviderCircuitOpen",
+              "provider": "mock-primary",
+              "service": "self-healing-llm-gateway",
+              "severity": "warning"
+            },
+            "startsAt": "2026-12-01T00:37:28.201Z",
+            "status": "firing"
+          },
+          {
+            "annotations": {
+              "description": "A provider breaker has remained open for at least one minute.",
+              "summary": "Circuit breaker open for mock-secondary"
+            },
+            "endsAt": "0001-01-01T00:00:00Z",
+            "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=max+by+%28provider%29+%28shg_circuit_breaker_state%29+%3E%3D+2&g0.tab=1",
+            "labels": {
+              "alertname": "SHGProviderCircuitOpen",
+              "provider": "mock-secondary",
+              "service": "self-healing-llm-gateway",
+              "severity": "warning"
+            },
+            "startsAt": "2026-12-01T00:37:28.201Z",
+            "status": "firing"
+          }
+        ],
+        "commonLabels": {
+          "alertname": "SHGProviderCircuitOpen",
+          "service": "self-healing-llm-gateway",
+          "severity": "warning"
+        },
+        "externalURL": "http://127.0.0.1:9093",
+        "groupKey": "{}/{severity=~\"warning|info\"}:{alertname=\"SHGProviderCircuitOpen\", service=\"self-healing-llm-gateway\"}",
+        "groupLabels": {
+          "alertname": "SHGProviderCircuitOpen",
+          "service": "self-healing-llm-gateway"
+        },
+        "path": "/alerts",
+        "received_at": "2026-12-01T00:37:56.524070+00:00"
+      }
+    ],
+    "for_seconds": 60.0,
+    "grouping": {
+      "group_by": [
+        "alertname",
+        "service"
+      ],
+      "group_count": 1,
+      "max_alerts_in_group": 2
+    },
+    "inactive_at": "2026-12-01T00:38:56.933182+00:00",
+    "passed": true,
+    "pending_at": "2026-12-01T00:36:57.969643+00:00",
+    "providers": [
+      "mock-primary",
+      "mock-secondary"
+    ],
+    "resolved_delivered_at": "2026-12-01T00:38:56.941282+00:00",
+    "resolved_groups": [
+      {
+        "alerts": [
+          {
+            "annotations": {
+              "description": "A provider breaker has remained open for at least one minute.",
+              "summary": "Circuit breaker open for mock-primary"
+            },
+            "endsAt": "2026-12-01T00:38:28.201Z",
+            "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=max+by+%28provider%29+%28shg_circuit_breaker_state%29+%3E%3D+2&g0.tab=1",
+            "labels": {
+              "alertname": "SHGProviderCircuitOpen",
+              "provider": "mock-primary",
+              "service": "self-healing-llm-gateway",
+              "severity": "warning"
+            },
+            "startsAt": "2026-12-01T00:37:28.201Z",
+            "status": "resolved"
+          },
+          {
+            "annotations": {
+              "description": "A provider breaker has remained open for at least one minute.",
+              "summary": "Circuit breaker open for mock-secondary"
+            },
+            "endsAt": "2026-12-01T00:38:28.201Z",
+            "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=max+by+%28provider%29+%28shg_circuit_breaker_state%29+%3E%3D+2&g0.tab=1",
+            "labels": {
+              "alertname": "SHGProviderCircuitOpen",
+              "provider": "mock-secondary",
+              "service": "self-healing-llm-gateway",
+              "severity": "warning"
+            },
+            "startsAt": "2026-12-01T00:37:28.201Z",
+            "status": "resolved"
+          }
+        ],
+        "commonLabels": {
+          "alertname": "SHGProviderCircuitOpen",
+          "service": "self-healing-llm-gateway",
+          "severity": "warning"
+        },
+        "externalURL": "http://127.0.0.1:9093",
+        "groupKey": "{}/{severity=~\"warning|info\"}:{alertname=\"SHGProviderCircuitOpen\", service=\"self-healing-llm-gateway\"}",
+        "groupLabels": {
+          "alertname": "SHGProviderCircuitOpen",
+          "service": "self-healing-llm-gateway"
+        },
+        "path": "/alerts",
+        "received_at": "2026-12-01T00:38:56.523411+00:00"
+      }
+    ],
+    "rule": "SHGProviderCircuitOpen",
+    "traffic": [
+      {
+        "finished_at": "2026-12-01T00:38:13.814714+00:00",
+        "first_error": "{\"error\": {\"message\": \"Chaos: provider mock-secondary returned 500\", \"type\": \"upstream_server_error\", \"code\": \"upstream_server_error\", \"class\": \"server_error\", \"retryable\": true, \"request_id\": \"a6cf0521-d167-430e-a78f-e39eee3b0014\", \"details\": {\"provider\": \"mock-secondary\", \"chaos\": true, \"attempts\": [{\"provider\": \"mock-secondary\", \"attempt\": 1, \"outcome\": \"error\", \"error_class\": \"server_error\", \"latency_ms\": 0.27, \"chaos\": true, \"is_hedge\": false, \"detail\": \"Chaos: provider mock-secondary retur",
+        "requests": 281,
+        "started_at": "2026-12-01T00:35:51.153919+00:00",
+        "status_counts": {
+          "200": 271,
+          "500": 10
+        }
+      },
+      {
+        "finished_at": "2026-12-01T00:38:13.827436+00:00",
+        "first_error": "{\"error\": {\"message\": \"Chaos: provider mock-primary returned 500\", \"type\": \"upstream_server_error\", \"code\": \"upstream_server_error\", \"class\": \"server_error\", \"retryable\": true, \"request_id\": \"a4fb5735-c3bd-46c9-b997-8933a9df4540\", \"details\": {\"provider\": \"mock-primary\", \"chaos\": true, \"attempts\": [{\"provider\": \"mock-primary\", \"attempt\": 1, \"outcome\": \"error\", \"error_class\": \"server_error\", \"latency_ms\": 0.25, \"chaos\": true, \"is_hedge\": false, \"detail\": \"Chaos: provider mock-primary returned 500\"",
+        "requests": 281,
+        "started_at": "2026-12-01T00:35:51.288394+00:00",
+        "status_counts": {
+          "200": 271,
+          "500": 10
+        }
+      }
+    ]
+  },
+  "conditions": {
+    "budget_rejection": {
+      "counter_after": {
+        "daily": 1.0,
+        "monthly": 0.0
+      },
+      "counter_before": {
+        "daily": 0.0,
+        "monthly": 0.0
+      },
+      "payload": "{'error': {'message': 'Day spending limit reached for this tenant', 'type': 'budget_exceeded', 'code': 'budget_exceeded', 'class': 'bad_request', 'retryable': False, 'request_id': 'acc50030-64e7-4307-a248-f577bbb27227', 'details': {'scope': 'daily', 'limit_usd': 1e-06, 'spent_usd': 0.0, 'reserved_usd': 0.0}}}",
+      "rejection_count": 1,
+      "status": 402
+    },
+    "budget_rejection_ok": true,
+    "rules": {
+      "SHGBudgetRejections": {
+        "cleared_at": "2026-12-01T00:55:31.839380+00:00",
+        "condition_started_at": "2026-12-01T00:38:57.362544+00:00",
+        "delays": {
+          "clear_to_inactive_s": 357.09,
+          "condition_to_firing_s": 840.38,
+          "condition_to_pending_s": 541.21,
+          "firing_to_delivery_s": 0.14,
+          "inactive_to_resolved_s": 0.33
+        },
+        "delivered_at": "2026-12-01T00:52:57.887644+00:00",
+        "firing_at": "2026-12-01T00:52:57.752514+00:00",
+        "firing_groups": [
+          {
+            "alerts": [
+              {
+                "annotations": {
+                  "description": "At least one request per ten minutes is being rejected by a tenant or feature budget.",
+                  "summary": "Budget admission rejections are occurring"
+                },
+                "endsAt": "0001-01-01T00:00:00Z",
+                "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=sum%28rate%28shg_budget_rejected_total%5B10m%5D%29%29+%3E+0&g0.tab=1",
+                "labels": {
+                  "alertname": "SHGBudgetRejections",
+                  "service": "self-healing-llm-gateway",
+                  "severity": "info"
+                },
+                "startsAt": "2026-12-01T00:52:28.201Z",
+                "status": "firing"
+              }
+            ],
+            "commonLabels": {
+              "alertname": "SHGBudgetRejections",
+              "service": "self-healing-llm-gateway",
+              "severity": "info"
+            },
+            "externalURL": "http://127.0.0.1:9093",
+            "groupKey": "{}/{severity=~\"warning|info\"}:{alertname=\"SHGBudgetRejections\", service=\"self-healing-llm-gateway\"}",
+            "groupLabels": {
+              "alertname": "SHGBudgetRejections",
+              "service": "self-healing-llm-gateway"
+            },
+            "path": "/alerts",
+            "received_at": "2026-12-01T00:52:56.433225+00:00"
+          }
+        ],
+        "for_seconds": 300.0,
+        "inactive_at": "2026-12-01T01:01:28.063591+00:00",
+        "passed": true,
+        "pending_at": "2026-12-01T00:47:28.2012217Z",
+        "resolved_delivered_at": "2026-12-01T01:01:28.398554+00:00",
+        "resolved_groups": [
+          {
+            "alerts": [
+              {
+                "annotations": {
+                  "description": "At least one request per ten minutes is being rejected by a tenant or feature budget.",
+                  "summary": "Budget admission rejections are occurring"
+                },
+                "endsAt": "2026-12-01T00:56:58.201Z",
+                "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=sum%28rate%28shg_budget_rejected_total%5B10m%5D%29%29+%3E+0&g0.tab=1",
+                "labels": {
+                  "alertname": "SHGBudgetRejections",
+                  "service": "self-healing-llm-gateway",
+                  "severity": "info"
+                },
+                "startsAt": "2026-12-01T00:52:28.201Z",
+                "status": "resolved"
+              }
+            ],
+            "commonLabels": {
+              "alertname": "SHGBudgetRejections",
+              "service": "self-healing-llm-gateway",
+              "severity": "info"
+            },
+            "externalURL": "http://127.0.0.1:9093",
+            "groupKey": "{}/{severity=~\"warning|info\"}:{alertname=\"SHGBudgetRejections\", service=\"self-healing-llm-gateway\"}",
+            "groupLabels": {
+              "alertname": "SHGBudgetRejections",
+              "service": "self-healing-llm-gateway"
+            },
+            "path": "/alerts",
+            "received_at": "2026-12-01T00:57:26.448623+00:00"
+          }
+        ],
+        "rule": "SHGBudgetRejections"
+      },
+      "SHGHighErrorRatio": {
+        "cleared_at": "2026-12-01T00:55:31.839380+00:00",
+        "condition_started_at": "2026-12-01T00:38:57.362544+00:00",
+        "delays": {
+          "clear_to_inactive_s": 357.02,
+          "condition_to_firing_s": 361.19,
+          "condition_to_pending_s": 60.18,
+          "firing_to_delivery_s": 0.07,
+          "inactive_to_resolved_s": 0.26
+        },
+        "delivered_at": "2026-12-01T00:44:58.622304+00:00",
+        "firing_at": "2026-12-01T00:44:58.553610+00:00",
+        "firing_groups": [
+          {
+            "alerts": [
+              {
+                "annotations": {
+                  "description": "The gateway has returned errors for more than 5% of requests over five minutes.",
+                  "summary": "Gateway client error ratio above 5%"
+                },
+                "endsAt": "0001-01-01T00:00:00Z",
+                "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=sum%28rate%28shg_requests_total%7Bstatus%21%3D%22success%22%7D%5B5m%5D%29%29+%2F+clamp_min%28sum%28rate%28shg_requests_total%5B5m%5D%29%29%2C+1e-09%29+%3E+0.05&g0.tab=1",
+                "labels": {
+                  "alertname": "SHGHighErrorRatio",
+                  "service": "self-healing-llm-gateway",
+                  "severity": "warning"
+                },
+                "startsAt": "2026-12-01T00:44:28.201Z",
+                "status": "firing"
+              }
+            ],
+            "commonLabels": {
+              "alertname": "SHGHighErrorRatio",
+              "service": "self-healing-llm-gateway",
+              "severity": "warning"
+            },
+            "externalURL": "http://127.0.0.1:9093",
+            "groupKey": "{}/{severity=~\"warning|info\"}:{alertname=\"SHGHighErrorRatio\", service=\"self-healing-llm-gateway\"}",
+            "groupLabels": {
+              "alertname": "SHGHighErrorRatio",
+              "service": "self-healing-llm-gateway"
+            },
+            "path": "/alerts",
+            "received_at": "2026-12-01T00:44:56.471078+00:00"
+          }
+        ],
+        "for_seconds": 300.0,
+        "inactive_at": "2026-12-01T01:01:27.995083+00:00",
+        "passed": true,
+        "pending_at": "2026-12-01T00:39:28.2012217Z",
+        "resolved_delivered_at": "2026-12-01T01:01:28.253626+00:00",
+        "resolved_groups": [
+          {
+            "alerts": [
+              {
+                "annotations": {
+                  "description": "The gateway has returned errors for more than 5% of requests over five minutes.",
+                  "summary": "Gateway client error ratio above 5%"
+                },
+                "endsAt": "2026-12-01T01:00:58.201Z",
+                "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=sum%28rate%28shg_requests_total%7Bstatus%21%3D%22success%22%7D%5B5m%5D%29%29+%2F+clamp_min%28sum%28rate%28shg_requests_total%5B5m%5D%29%29%2C+1e-09%29+%3E+0.05&g0.tab=1",
+                "labels": {
+                  "alertname": "SHGHighErrorRatio",
+                  "service": "self-healing-llm-gateway",
+                  "severity": "warning"
+                },
+                "startsAt": "2026-12-01T00:44:28.201Z",
+                "status": "resolved"
+              }
+            ],
+            "commonLabels": {
+              "alertname": "SHGHighErrorRatio",
+              "service": "self-healing-llm-gateway",
+              "severity": "warning"
+            },
+            "externalURL": "http://127.0.0.1:9093",
+            "groupKey": "{}/{severity=~\"warning|info\"}:{alertname=\"SHGHighErrorRatio\", service=\"self-healing-llm-gateway\"}",
+            "groupLabels": {
+              "alertname": "SHGHighErrorRatio",
+              "service": "self-healing-llm-gateway"
+            },
+            "path": "/alerts",
+            "received_at": "2026-12-01T01:01:26.550015+00:00"
+          }
+        ],
+        "rule": "SHGHighErrorRatio"
+      },
+      "SHGHighP95Latency": {
+        "cleared_at": "2026-12-01T00:55:31.839380+00:00",
+        "condition_started_at": "2026-12-01T00:38:57.362544+00:00",
+        "delays": {
+          "clear_to_inactive_s": 357.06,
+          "condition_to_firing_s": 990.18,
+          "condition_to_pending_s": 270.76,
+          "firing_to_delivery_s": 0.03,
+          "inactive_to_resolved_s": 0.32
+        },
+        "delivered_at": "2026-12-01T00:55:27.575244+00:00",
+        "firing_at": "2026-12-01T00:55:27.548123+00:00",
+        "firing_groups": [
+          {
+            "alerts": [
+              {
+                "annotations": {
+                  "description": "p95 end-to-end latency has exceeded five seconds for ten minutes.",
+                  "summary": "Gateway p95 latency above five seconds"
+                },
+                "endsAt": "0001-01-01T00:00:00Z",
+                "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=histogram_quantile%280.95%2C+sum+by+%28le%29+%28rate%28shg_request_duration_seconds_bucket%5B5m%5D%29%29%29+%3E+5&g0.tab=1",
+                "labels": {
+                  "alertname": "SHGHighP95Latency",
+                  "service": "self-healing-llm-gateway",
+                  "severity": "warning"
+                },
+                "startsAt": "2026-12-01T00:54:58.201Z",
+                "status": "firing"
+              }
+            ],
+            "commonLabels": {
+              "alertname": "SHGHighP95Latency",
+              "service": "self-healing-llm-gateway",
+              "severity": "warning"
+            },
+            "externalURL": "http://127.0.0.1:9093",
+            "groupKey": "{}/{severity=~\"warning|info\"}:{alertname=\"SHGHighP95Latency\", service=\"self-healing-llm-gateway\"}",
+            "groupLabels": {
+              "alertname": "SHGHighP95Latency",
+              "service": "self-healing-llm-gateway"
+            },
+            "path": "/alerts",
+            "received_at": "2026-12-01T00:55:26.422303+00:00"
+          }
+        ],
+        "for_seconds": 600.0,
+        "inactive_at": "2026-12-01T01:01:28.033809+00:00",
+        "passed": true,
+        "pending_at": "2026-12-01T00:42:58.2012217Z",
+        "resolved_delivered_at": "2026-12-01T01:01:28.350342+00:00",
+        "resolved_groups": [
+          {
+            "alerts": [
+              {
+                "annotations": {
+                  "description": "p95 end-to-end latency has exceeded five seconds for ten minutes.",
+                  "summary": "Gateway p95 latency above five seconds"
+                },
+                "endsAt": "2026-12-01T01:00:58.201Z",
+                "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=histogram_quantile%280.95%2C+sum+by+%28le%29+%28rate%28shg_request_duration_seconds_bucket%5B5m%5D%29%29%29+%3E+5&g0.tab=1",
+                "labels": {
+                  "alertname": "SHGHighP95Latency",
+                  "service": "self-healing-llm-gateway",
+                  "severity": "warning"
+                },
+                "startsAt": "2026-12-01T00:54:58.201Z",
+                "status": "resolved"
+              }
+            ],
+            "commonLabels": {
+              "alertname": "SHGHighP95Latency",
+              "service": "self-healing-llm-gateway",
+              "severity": "warning"
+            },
+            "externalURL": "http://127.0.0.1:9093",
+            "groupKey": "{}/{severity=~\"warning|info\"}:{alertname=\"SHGHighP95Latency\", service=\"self-healing-llm-gateway\"}",
+            "groupLabels": {
+              "alertname": "SHGHighP95Latency",
+              "service": "self-healing-llm-gateway"
+            },
+            "path": "/alerts",
+            "received_at": "2026-12-01T01:01:26.461068+00:00"
+          }
+        ],
+        "rule": "SHGHighP95Latency"
+      },
+      "SHGQueueBacklog": {
+        "cleared_at": "2026-12-01T00:55:31.839380+00:00",
+        "condition_started_at": "2026-12-01T00:38:57.362544+00:00",
+        "delays": {
+          "clear_to_inactive_s": 357.12,
+          "condition_to_firing_s": 661.11,
+          "condition_to_pending_s": 60.36,
+          "firing_to_delivery_s": 0.12,
+          "inactive_to_resolved_s": 0.4
+        },
+        "delivered_at": "2026-12-01T00:49:58.600366+00:00",
+        "firing_at": "2026-12-01T00:49:58.480305+00:00",
+        "firing_groups": [
+          {
+            "alerts": [
+              {
+                "annotations": {
+                  "description": "The pending deferred queue has exceeded 100 jobs for ten minutes.",
+                  "summary": "Deferred queue backlog above 100 pending jobs"
+                },
+                "endsAt": "0001-01-01T00:00:00Z",
+                "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=max%28shg_queue_depth%7Bstate%3D%22pending%22%7D%29+%3E+100&g0.tab=1",
+                "labels": {
+                  "alertname": "SHGQueueBacklog",
+                  "service": "self-healing-llm-gateway",
+                  "severity": "warning"
+                },
+                "startsAt": "2026-12-01T00:49:28.201Z",
+                "status": "firing"
+              }
+            ],
+            "commonLabels": {
+              "alertname": "SHGQueueBacklog",
+              "service": "self-healing-llm-gateway",
+              "severity": "warning"
+            },
+            "externalURL": "http://127.0.0.1:9093",
+            "groupKey": "{}/{severity=~\"warning|info\"}:{alertname=\"SHGQueueBacklog\", service=\"self-healing-llm-gateway\"}",
+            "groupLabels": {
+              "alertname": "SHGQueueBacklog",
+              "service": "self-healing-llm-gateway"
+            },
+            "path": "/alerts",
+            "received_at": "2026-12-01T00:49:56.445528+00:00"
+          }
+        ],
+        "for_seconds": 600.0,
+        "inactive_at": "2026-12-01T01:01:28.094167+00:00",
+        "passed": true,
+        "pending_at": "2026-12-01T00:39:28.2012217Z",
+        "resolved_delivered_at": "2026-12-01T01:01:28.495697+00:00",
+        "resolved_groups": [
+          {
+            "alerts": [
+              {
+                "annotations": {
+                  "description": "The pending deferred queue has exceeded 100 jobs for ten minutes.",
+                  "summary": "Deferred queue backlog above 100 pending jobs"
+                },
+                "endsAt": "2026-12-01T00:55:58.201Z",
+                "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=max%28shg_queue_depth%7Bstate%3D%22pending%22%7D%29+%3E+100&g0.tab=1",
+                "labels": {
+                  "alertname": "SHGQueueBacklog",
+                  "service": "self-healing-llm-gateway",
+                  "severity": "warning"
+                },
+                "startsAt": "2026-12-01T00:49:28.201Z",
+                "status": "resolved"
+              }
+            ],
+            "commonLabels": {
+              "alertname": "SHGQueueBacklog",
+              "service": "self-healing-llm-gateway",
+              "severity": "warning"
+            },
+            "externalURL": "http://127.0.0.1:9093",
+            "groupKey": "{}/{severity=~\"warning|info\"}:{alertname=\"SHGQueueBacklog\", service=\"self-healing-llm-gateway\"}",
+            "groupLabels": {
+              "alertname": "SHGQueueBacklog",
+              "service": "self-healing-llm-gateway"
+            },
+            "path": "/alerts",
+            "received_at": "2026-12-01T00:56:26.475361+00:00"
+          }
+        ],
+        "rule": "SHGQueueBacklog"
+      }
+    },
+    "traffic": [
+      {
+        "finished_at": "2026-12-01T00:55:27.822498+00:00",
+        "first_error": "{\"error\": {\"message\": \"Chaos: provider mock-primary returned 500\", \"type\": \"upstream_server_error\", \"code\": \"upstream_server_error\", \"class\": \"server_error\", \"retryable\": true, \"request_id\": \"a144c4d8-b46f-480e-8715-7507cab6ed83\", \"details\": {\"provider\": \"mock-primary\", \"chaos\": true, \"attempts\": [{\"provider\": \"mock-primary\", \"attempt\": 1, \"outcome\": \"error\", \"error_class\": \"server_error\", \"latency_ms\": 0.26, \"chaos\": true, \"is_hedge\": false, \"detail\": \"Chaos: provider mock-primary returned 500\"",
+        "requests": 1947,
+        "started_at": "2026-12-01T00:38:57.967317+00:00",
+        "status_counts": {
+          "500": 19,
+          "503": 1928
+        }
+      },
+      {
+        "finished_at": "2026-12-01T00:55:27.822498+00:00",
+        "first_error": "{\"error\": {\"message\": \"Chaos: provider mock-primary returned 500\", \"type\": \"upstream_server_error\", \"code\": \"upstream_server_error\", \"class\": \"server_error\", \"retryable\": true, \"request_id\": \"c038c0f4-5228-465c-a560-9260eb79fe8f\", \"details\": {\"provider\": \"mock-primary\", \"chaos\": true, \"attempts\": [{\"provider\": \"mock-primary\", \"attempt\": 1, \"outcome\": \"error\", \"error_class\": \"server_error\", \"latency_ms\": 0.25, \"chaos\": true, \"is_hedge\": false, \"detail\": \"Chaos: provider mock-primary returned 500\"",
+        "requests": 1948,
+        "started_at": "2026-12-01T00:38:57.967317+00:00",
+        "status_counts": {
+          "500": 20,
+          "503": 1928
+        }
+      },
+      {
+        "finished_at": "2026-12-01T00:55:30.575277+00:00",
+        "first_error": "{\"error\": {\"message\": \"No healthy provider is currently eligible for this model\", \"type\": \"all_providers_unavailable\", \"code\": \"all_providers_unavailable\", \"class\": \"unavailable\", \"retryable\": true, \"request_id\": \"e97442e0-ad94-41c8-9adb-5880b0e23d77\", \"details\": {\"attempts\": [{\"provider\": \"mock-fast\", \"attempt\": 1, \"outcome\": \"breaker_open\", \"error_class\": null, \"latency_ms\": null, \"chaos\": false, \"is_hedge\": false, \"detail\": \"state=open\", \"model\": null, \"usage\": null, \"cost\": null}]}}}",
+        "requests": 4319,
+        "started_at": "2026-12-01T00:38:57.967908+00:00",
+        "status_counts": {
+          "200": 13,
+          "503": 4306
+        }
+      },
+      {
+        "finished_at": "2026-12-01T00:55:30.732201+00:00",
+        "first_error": "{\"error\": {\"message\": \"No healthy provider is currently eligible for this model\", \"type\": \"all_providers_unavailable\", \"code\": \"all_providers_unavailable\", \"class\": \"unavailable\", \"retryable\": true, \"request_id\": \"816e9b9b-47a6-421e-b6c0-67bc1665df0d\", \"details\": {\"attempts\": [{\"provider\": \"mock-fast\", \"attempt\": 1, \"outcome\": \"breaker_open\", \"error_class\": null, \"latency_ms\": null, \"chaos\": false, \"is_hedge\": false, \"detail\": \"state=open\", \"model\": null, \"usage\": null, \"cost\": null}]}}}",
+        "requests": 4241,
+        "started_at": "2026-12-01T00:38:57.968504+00:00",
+        "status_counts": {
+          "200": 15,
+          "503": 4226
+        }
+      },
+      {
+        "finished_at": "2026-12-01T00:55:30.893343+00:00",
+        "first_error": "{\"error\": {\"message\": \"No healthy provider is currently eligible for this model\", \"type\": \"all_providers_unavailable\", \"code\": \"all_providers_unavailable\", \"class\": \"unavailable\", \"retryable\": true, \"request_id\": \"7afedc77-55e7-49dc-895b-c051be1a54a8\", \"details\": {\"attempts\": [{\"provider\": \"mock-fast\", \"attempt\": 1, \"outcome\": \"breaker_open\", \"error_class\": null, \"latency_ms\": null, \"chaos\": false, \"is_hedge\": false, \"detail\": \"state=open\", \"model\": null, \"usage\": null, \"cost\": null}]}}}",
+        "requests": 4268,
+        "started_at": "2026-12-01T00:38:57.968504+00:00",
+        "status_counts": {
+          "200": 15,
+          "503": 4253
+        }
+      },
+      {
+        "finished_at": "2026-12-01T00:55:30.974623+00:00",
+        "first_error": "{\"error\": {\"message\": \"No healthy provider is currently eligible for this model\", \"type\": \"all_providers_unavailable\", \"code\": \"all_providers_unavailable\", \"class\": \"unavailable\", \"retryable\": true, \"request_id\": \"4aac2ce5-5906-47a6-98ce-6ddb801c2c12\", \"details\": {\"attempts\": [{\"provider\": \"mock-fast\", \"attempt\": 1, \"outcome\": \"breaker_open\", \"error_class\": null, \"latency_ms\": null, \"chaos\": false, \"is_hedge\": false, \"detail\": \"state=open\", \"model\": null, \"usage\": null, \"cost\": null}]}}}",
+        "requests": 4323,
+        "started_at": "2026-12-01T00:38:57.969044+00:00",
+        "status_counts": {
+          "200": 13,
+          "503": 4310
+        }
+      }
+    ]
+  },
+  "direct_alertmanager_api_post": false,
+  "finished_at": "2026-12-01T01:19:29.412383+00:00",
+  "interphase_wait": {
+    "clean": true,
+    "seconds": 0.0
+  },
+  "lifecycles": [
+    {
+      "delays": {
+        "clear_to_inactive_s": 42.73,
+        "condition_to_firing_s": 127.21,
+        "condition_to_pending_s": 66.69,
+        "firing_to_delivery_s": 0.06,
+        "inactive_to_resolved_s": 0.02
+      },
+      "error": null,
+      "passed": true,
+      "rule": "SHGProviderCircuitOpen"
+    },
+    {
+      "delays": {
+        "clear_to_inactive_s": 357.02,
+        "condition_to_firing_s": 361.19,
+        "condition_to_pending_s": 60.18,
+        "firing_to_delivery_s": 0.07,
+        "inactive_to_resolved_s": 0.26
+      },
+      "error": null,
+      "passed": true,
+      "rule": "SHGHighErrorRatio"
+    },
+    {
+      "delays": {
+        "clear_to_inactive_s": 357.06,
+        "condition_to_firing_s": 990.18,
+        "condition_to_pending_s": 270.76,
+        "firing_to_delivery_s": 0.03,
+        "inactive_to_resolved_s": 0.32
+      },
+      "error": null,
+      "passed": true,
+      "rule": "SHGHighP95Latency"
+    },
+    {
+      "delays": {
+        "clear_to_inactive_s": 357.09,
+        "condition_to_firing_s": 840.38,
+        "condition_to_pending_s": 541.21,
+        "firing_to_delivery_s": 0.14,
+        "inactive_to_resolved_s": 0.33
+      },
+      "error": null,
+      "passed": true,
+      "rule": "SHGBudgetRejections"
+    },
+    {
+      "delays": {
+        "clear_to_inactive_s": 357.12,
+        "condition_to_firing_s": 661.11,
+        "condition_to_pending_s": 60.36,
+        "firing_to_delivery_s": 0.12,
+        "inactive_to_resolved_s": 0.4
+      },
+      "error": null,
+      "passed": true,
+      "rule": "SHGQueueBacklog"
+    },
+    {
+      "delays": {
+        "condition_to_firing_s": 897.38,
+        "condition_to_pending_s": 296.53,
+        "firing_to_delivery_s": 0.03
+      },
+      "error": "rule did not become inactive after clearance",
+      "passed": false,
+      "rule": "SHGNoSuccessfulRequests"
+    }
+  ],
+  "method": "real gateway conditions -> Prometheus evaluation -> Alertmanager webhook -> receiver -> clear -> inactive -> resolved",
+  "no_success": {
+    "cleared_at": "2026-12-01T01:16:27.484771+00:00",
+    "condition_started_at": "2026-12-01T01:01:29.970117+00:00",
+    "critical_paths": [
+      "/critical"
+    ],
+    "critical_routing_ok": true,
+    "delays": {
+      "condition_to_firing_s": 897.38,
+      "condition_to_pending_s": 296.53,
+      "firing_to_delivery_s": 0.03
+    },
+    "delivered_at": "2026-12-01T01:16:27.390323+00:00",
+    "error": "rule did not become inactive after clearance",
+    "firing_at": "2026-12-01T01:16:27.358244+00:00",
+    "firing_groups": [
+      {
+        "alerts": [
+          {
+            "annotations": {
+              "description": "Requests are arriving, but none has succeeded for ten minutes.",
+              "summary": "Gateway is serving traffic but no request succeeds"
+            },
+            "endsAt": "0001-01-01T00:00:00Z",
+            "generatorURL": "http://ac143b7a1cad:9090/graph?g0.expr=sum%28rate%28shg_requests_total%7Bstatus%3D%22success%22%7D%5B10m%5D%29%29+%3D%3D+0+and+sum%28rate%28shg_requests_total%5B10m%5D%29%29+%3E+0&g0.tab=1",
+            "labels": {
+              "alertname": "SHGNoSuccessfulRequests",
+              "service": "self-healing-llm-gateway",
+              "severity": "critical"
+            },
+            "startsAt": "2026-12-01T01:15:58.201Z",
+            "status": "firing"
+          }
+        ],
+        "commonLabels": {
+          "alertname": "SHGNoSuccessfulRequests",
+          "service": "self-healing-llm-gateway",
+          "severity": "critical"
+        },
+        "externalURL": "http://127.0.0.1:9093",
+        "groupKey": "{}/{severity=\"critical\"}:{alertname=\"SHGNoSuccessfulRequests\", service=\"self-healing-llm-gateway\"}",
+        "groupLabels": {
+          "alertname": "SHGNoSuccessfulRequests",
+          "service": "self-healing-llm-gateway"
+        },
+        "path": "/critical",
+        "received_at": "2026-12-01T01:16:26.329832+00:00"
+      }
+    ],
+    "for_seconds": 600.0,
+    "inactive_at": null,
+    "pending_at": "2026-12-01T01:06:26.515983+00:00",
+    "resolved_delivered_at": null,
+    "rule": "SHGNoSuccessfulRequests",
+    "states": [
+      {
+        "alerts": [
+          {
+            "activeAt": "2026-12-01T01:05:58.2012217Z",
+            "labels": {
+              "alertname": "SHGNoSuccessfulRequests",
+              "service": "self-healing-llm-gateway",
+              "severity": "critical"
+            },
+            "state": "firing"
+          }
+        ],
+        "health": "ok",
+        "lastEvaluation": "2026-12-01T01:19:26.312908053Z",
+        "state": "firing"
+      }
+    ],
+    "traffic": [
+      {
+        "finished_at": "2026-12-01T01:16:27.484771+00:00",
+        "first_error": "{\"error\": {\"message\": \"Chaos: provider mock-primary returned 500\", \"type\": \"upstream_server_error\", \"code\": \"upstream_server_error\", \"class\": \"server_error\", \"retryable\": true, \"request_id\": \"9868f0bd-d1c9-438b-a60c-05beac3dfcb8\", \"details\": {\"provider\": \"mock-primary\", \"chaos\": true, \"attempts\": [{\"provider\": \"mock-primary\", \"attempt\": 1, \"outcome\": \"error\", \"error_class\": \"server_error\", \"latency_ms\": 0.41, \"chaos\": true, \"is_hedge\": false, \"detail\": \"Chaos: provider mock-primary returned 500\"",
+        "requests": 1766,
+        "started_at": "2026-12-01T01:01:29.969590+00:00",
+        "status_counts": {
+          "500": 20,
+          "503": 1746
+        }
+      },
+      {
+        "finished_at": "2026-12-01T01:16:27.484771+00:00",
+        "first_error": "{\"error\": {\"message\": \"Chaos: provider mock-primary returned 500\", \"type\": \"upstream_server_error\", \"code\": \"upstream_server_error\", \"class\": \"server_error\", \"retryable\": true, \"request_id\": \"65e7a485-9034-4222-b60e-18d9f995ea87\", \"details\": {\"provider\": \"mock-primary\", \"chaos\": true, \"attempts\": [{\"provider\": \"mock-primary\", \"attempt\": 1, \"outcome\": \"error\", \"error_class\": \"server_error\", \"latency_ms\": 0.58, \"chaos\": true, \"is_hedge\": false, \"detail\": \"Chaos: provider mock-primary returned 500\"",
+        "requests": 1766,
+        "started_at": "2026-12-01T01:01:29.969590+00:00",
+        "status_counts": {
+          "500": 16,
+          "503": 1750
+        }
+      }
+    ]
+  },
+  "passed": false,
+  "rules": {
+    "SHGBudgetRejections": {
+      "expr": "sum(rate(shg_budget_rejected_total[10m])) > 0",
+      "for": "5m"
+    },
+    "SHGHighErrorRatio": {
+      "expr": "sum(rate(shg_requests_total{status!=\"success\"}[5m]))\n/\nclamp_min(sum(rate(shg_requests_total[5m])), 1e-9) > 0.05\n",
+      "for": "5m"
+    },
+    "SHGHighP95Latency": {
+      "expr": "histogram_quantile(\n  0.95,\n  sum by (le) (rate(shg_request_duration_seconds_bucket[5m]))\n) > 5\n",
+      "for": "10m"
+    },
+    "SHGNoSuccessfulRequests": {
+      "expr": "sum(rate(shg_requests_total{status=\"success\"}[10m])) == 0\nand\nsum(rate(shg_requests_total[10m])) > 0\n",
+      "for": "10m"
+    },
+    "SHGProviderCircuitOpen": {
+      "expr": "max by (provider) (shg_circuit_breaker_state) >= 2",
+      "for": "1m"
+    },
+    "SHGQueueBacklog": {
+      "expr": "max(shg_queue_depth{state=\"pending\"}) > 100",
+      "for": "10m"
+    }
+  },
+  "scenario": "six_production_prometheus_rules_real_lifecycle",
+  "started_at": "2026-12-01T00:35:50.603075+00:00"
+}

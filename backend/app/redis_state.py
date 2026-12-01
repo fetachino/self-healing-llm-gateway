@@ -9,8 +9,10 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlparse
 
 import redis.asyncio as redis
+from redis.asyncio.sentinel import Sentinel
 
 from app.config import get_settings
 from app.stats import percentile
@@ -188,8 +190,36 @@ class StateStore:
 
     @classmethod
     def from_settings(cls) -> StateStore:
+        settings = get_settings()
+        sentinel_hosts = settings.redis_sentinel_hosts.strip()
+        if sentinel_hosts:
+            parsed = urlparse(settings.redis_url)
+            hosts: list[tuple[str, int]] = []
+            for item in sentinel_hosts.split(","):
+                host, _, port = item.strip().partition(":")
+                if host:
+                    hosts.append((host, int(port or "26379")))
+            if not hosts:
+                raise ValueError("SHG_REDIS_SENTINEL_HOSTS contains no usable host")
+            sentinel = Sentinel(
+                hosts,
+                socket_timeout=settings.redis_sentinel_socket_timeout_seconds,
+                sentinel_kwargs=(
+                    {"password": settings.redis_sentinel_password}
+                    if settings.redis_sentinel_password
+                    else None
+                ),
+            )
+            sentinel_client = sentinel.master_for(
+                settings.redis_sentinel_master,
+                db=int(parsed.path.lstrip("/") or 0),
+                password=parsed.password or None,
+                encoding="utf-8",
+                decode_responses=True,
+            )
+            return cls(sentinel_client)
         client: redis.Redis = redis.from_url(  # type: ignore[assignment]
-            get_settings().redis_url, encoding="utf-8", decode_responses=True
+            settings.redis_url, encoding="utf-8", decode_responses=True
         )
         return cls(client)
 

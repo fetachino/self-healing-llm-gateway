@@ -1,0 +1,105 @@
+{
+  "generated_at": "2026-12-01T00:29:49.018644+00:00",
+  "topology_scope": "single-host multi-container simulation; not production multi-host HA",
+  "old_leader": "patroni-b",
+  "new_leader": "patroni-a",
+  "idempotency_key": "ha-pg-ledger-1796084958387",
+  "request_id": "a26e486e-fd95-4631-b020-ba6130c462bf",
+  "request_status": 200,
+  "ledger_before": {
+    "event": "ledger_before_failure",
+    "at": "2026-12-01T00:29:20.583376+00:00",
+    "leader": "patroni-b",
+    "count": 1,
+    "ids": [
+      "a26e486e-fd95-4631-b020-ba6130c462bf"
+    ],
+    "statuses": [
+      "success"
+    ],
+    "stderr": ""
+  },
+  "ledger_after": {
+    "leader": "patroni-a",
+    "count": 1,
+    "ids": [
+      "a26e486e-fd95-4631-b020-ba6130c462bf"
+    ],
+    "statuses": [
+      "success"
+    ],
+    "stderr": ""
+  },
+  "replay": {
+    "status": 200,
+    "replayed": "true",
+    "request_id": "a26e486e-fd95-4631-b020-ba6130c462bf"
+  },
+  "events": [
+    {
+      "event": "request_acknowledged",
+      "at": "2026-12-01T00:29:20.583376+00:00",
+      "status": 200
+    },
+    {
+      "event": "ledger_before_failure",
+      "at": "2026-12-01T00:29:20.583376+00:00",
+      "leader": "patroni-b",
+      "count": 1,
+      "ids": [
+        "a26e486e-fd95-4631-b020-ba6130c462bf"
+      ],
+      "statuses": [
+        "success"
+      ],
+      "stderr": ""
+    },
+    {
+      "event": "killing_leader",
+      "at": "2026-12-01T00:29:21.899613+00:00",
+      "target": "patroni-b"
+    },
+    {
+      "event": "leader_killed",
+      "at": "2026-12-01T00:29:22.261731+00:00",
+      "returncode": 0
+    },
+    {
+      "event": "new_leader_observed",
+      "at": "2026-12-01T00:29:44.765098+00:00",
+      "leader": "patroni-a",
+      "elapsed_s": 26.375
+    },
+    {
+      "event": "ledger_after_promotion",
+      "at": "2026-12-01T00:29:46.196744+00:00",
+      "leader": "patroni-a",
+      "count": 1,
+      "ids": [
+        "a26e486e-fd95-4631-b020-ba6130c462bf"
+      ],
+      "statuses": [
+        "success"
+      ],
+      "stderr": ""
+    },
+    {
+      "event": "replay_after_promotion",
+      "at": "2026-12-01T00:29:48.515403+00:00",
+      "status": 200,
+      "replayed": "true",
+      "request_id": "a26e486e-fd95-4631-b020-ba6130c462bf"
+    },
+    {
+      "event": "old_leader_restarted",
+      "at": "2026-12-01T00:29:49.018644+00:00"
+    }
+  ],
+  "checks": {
+    "acknowledged": true,
+    "promotion_observed": true,
+    "row_survived": true,
+    "same_row_id": true,
+    "replay_header": true
+  }
+}

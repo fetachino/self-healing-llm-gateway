@@ -76,6 +76,21 @@ steal a live lease. A job whose owner disappears is reclaimed and its attempt
 count reflects the new claim. A job that exhausts attempts while its owner is
 lost is dead-lettered during recovery rather than retried forever.
 
+Recovery runs at startup and every `SHG_QUEUE_STALE_RECOVERY_SECONDS` (default
+30). The periodic sweep matters when a worker dies but the gateway process stays
+up: startup-only recovery would strand the job until the next restart. The
+conditional update re-checks lease expiry, so a worker that renews after the
+scan keeps ownership.
+
+The HA probe inserted a synthetic `running` job with an expired 45 s lease and
+killed the PostgreSQL leader. The first run exposed the startup-only gap and
+left the job `running`; it is retained as failed evidence. After the periodic
+sweep was added, the next run observed promotion at 26.938 s, recovered the
+lease with `attempts = 2`, stored the response and left exactly one row, with
+the job `succeeded` about 60.5 s after insertion. The probe injects the row
+directly, so it proves lease recovery and fenced completion, not HTTP acceptance
+across promotion or exactly-once provider delivery.
+
 ## Delivery guarantee
 
 **At-least-once, not exactly-once.** If a worker is paused past its lease and

@@ -793,6 +793,17 @@ def _reset(admin: dict[str, str], chaos: dict[str, str]) -> None:
     _reset_breakers(admin)
 
 
+def _budget_counter(tenant_name: str) -> dict[str, float]:
+    """Read the labelled rejection counter; absent series are not zero evidence."""
+    rows = _prom('shg_budget_rejected_total{tenant="' + tenant_name + '"}')
+    result: dict[str, float] = {}
+    for row in rows:
+        scope = (row.get("metric") or {}).get("scope")
+        if scope:
+            result[scope] = float(row["value"][1])
+    return result
+
+
 def _conditions_phase_v2(
     admin: dict[str, str],
     chaos: dict[str, str],
@@ -841,8 +852,9 @@ def _conditions_phase_v2(
             thread.start()
             threads.append(thread)
 
+        budget_tenant_name = f"alert-budget-{run_id}"
         budget_tenant, budget_key = _create_tenant(
-            admin, budget=0.000001, name=f"alert-budget-{run_id}"
+            admin, budget=0.000001, name=budget_tenant_name
         )
         queue_tenant, _ = _create_tenant(
             admin, budget=None, name=f"alert-queue-{run_id}"
@@ -858,6 +870,7 @@ def _conditions_phase_v2(
         )
 
         def reject_once() -> None:
+            budget_result["counter_before"] = _budget_counter(budget_tenant_name)
             body = {
                 "model": "smart-chat",
                 "messages": [{"role": "user", "content": "alert budget rejection"}],
@@ -865,24 +878,34 @@ def _conditions_phase_v2(
                 "feature": f"alert-budget-{run_id}",
                 "cache": False,
             }
+            # Exactly one real rejection. The labelled counter is created at
+            # zero during tenant creation, so the first increment is observable
+            # and the alert drill must not depend on a second rejection.
             status, payload = _request(
                 "POST",
                 f"{GATEWAY}/v1/chat/completions",
                 body,
                 {"X-API-Key": budget_key},
             )
-            # A per-tenant counter is born at its first increment, so Prometheus
-            # cannot see that first event as a rate increase. The gateway now
-            # pre-creates the series at tenant creation; a second real rejection
-            # keeps this drill observable even against an older deployment.
-            time.sleep(3.0)
-            status, payload = _request(
-                "POST",
-                f"{GATEWAY}/v1/chat/completions",
-                body,
-                {"X-API-Key": budget_key},
+            before = budget_result.get("counter_before") or {}
+            after = _budget_counter(budget_tenant_name)
+            waited = 0.0
+            # Prometheus scrapes every 10 s; poll the series rather than
+            # assuming the first increment is already visible. Still exactly
+            # one real rejection: this is observation, not a second request.
+            while sum(after.values()) <= sum(before.values()) and waited < 30.0:
+                time.sleep(2.0)
+                waited += 2.0
+                after = _budget_counter(budget_tenant_name)
+            budget_result.update(
+                {
+                    "status": status,
+                    "payload": str(payload)[:500],
+                    "counter_after": after,
+                    "counter_wait_seconds": waited,
+                    "rejection_count": 1,
+                }
             )
-            budget_result.update({"status": status, "payload": str(payload)[:500]})
 
         budget_timer = threading.Timer(480.0, reject_once)
         budget_timer.start()
@@ -985,7 +1008,13 @@ def _conditions_phase_v2(
 
         return {
             "budget_rejection": budget_result,
-            "budget_rejection_ok": budget_result.get("status") not in (None, 200),
+            "budget_rejection_ok": (
+                budget_result.get("status") == 402
+                and budget_result.get("rejection_count") == 1
+                and len(budget_result.get("counter_before") or {}) >= 2
+                and sum((budget_result.get("counter_after") or {}).values())
+                > sum((budget_result.get("counter_before") or {}).values())
+            ),
             "traffic": [thread.summary() for thread in threads],
             "rules": entries,
         }
@@ -1033,18 +1062,31 @@ def _no_success_phase(
             for thread in threads:
                 thread.stop()
             _reset(admin, chaos)
-            _request(
-                "POST",
-                f"{GATEWAY}/v1/chat/completions",
-                {
-                    "model": "smart-chat",
-                    "messages": [{"role": "user", "content": "recovery success"}],
-                    "max_tokens": 4,
-                    "feature": f"alert-recovery-{run_id}",
-                    "cache": False,
-                },
-                {"X-API-Key": api_key},
-            )
+            # A success series can be born with the first recovery request.
+            # One sample has no rate yet, so the numerator would stay zero and
+            # the rule could not clear. Two requests separated by more than a
+            # scrape interval make the recovery observable without pretending
+            # the old failing traffic was clean.
+            for attempt in range(2):
+                _request(
+                    "POST",
+                    f"{GATEWAY}/v1/chat/completions",
+                    {
+                        "model": "smart-chat",
+                        "messages": [
+                            {
+                                "role": "user",
+                                "content": f"recovery success {attempt}",
+                            }
+                        ],
+                        "max_tokens": 4,
+                        "feature": f"alert-recovery-{run_id}",
+                        "cache": False,
+                    },
+                    {"X-API-Key": api_key},
+                )
+                if attempt == 0:
+                    time.sleep(11.0)
 
         entry = _drive_lifecycle(
             "SHGNoSuccessfulRequests",

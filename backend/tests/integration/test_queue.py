@@ -136,6 +136,7 @@ async def test_active_lease_is_not_recovered(client) -> None:
 
 
 async def test_expired_lease_is_recovered(client) -> None:
+    await get_worker().stop()
     async with get_session_factory()() as session:
         tenant, _ = await _tenants(session)
         job = QueueJob(
@@ -159,6 +160,7 @@ async def test_expired_lease_is_recovered(client) -> None:
 
 
 async def test_expired_lease_with_no_attempts_left_is_dead_lettered(client) -> None:
+    await get_worker().stop()
     async with get_session_factory()() as session:
         tenant, _ = await _tenants(session)
         job = QueueJob(
@@ -272,3 +274,49 @@ async def test_reconcile_rebuilds_lost_redis_index_from_postgres(client) -> None
         assert await store.queue_size(settings.queue_redis_key) == 1
         claimed = await claim_next_job_redis(session, settings)
         assert claimed is not None and claimed.id == job.id
+
+
+async def test_worker_sweeps_expired_leases_without_restart(monkeypatch) -> None:
+    from app import queue_service as queue_module
+
+    class SessionContext:
+        async def __aenter__(self) -> object:
+            return object()
+
+        async def __aexit__(self, exc_type, exc, tb) -> bool:
+            return False
+
+    settings = get_settings().model_copy(
+        update={"queue_stale_recovery_seconds": 0.0, "queue_redis_reconcile_seconds": 999.0}
+    )
+    recoveries = 0
+
+    async def fake_recover(session, active_settings) -> int:
+        nonlocal recoveries
+        recoveries += 1
+        if recoveries >= 2:
+            worker._stop.set()
+        return 0
+
+    async def fake_reconcile(session, active_settings) -> int:
+        return 0
+
+    async def fake_tick() -> bool:
+        return False
+
+    async def fake_refresh() -> None:
+        return None
+
+    async def fake_wait(_: float) -> None:
+        return None
+
+    monkeypatch.setattr(queue_module, "get_settings", lambda: settings)
+    monkeypatch.setattr(queue_module, "get_session_factory", lambda: lambda: SessionContext())
+    monkeypatch.setattr(queue_module, "recover_stale_jobs", fake_recover)
+    monkeypatch.setattr(queue_module, "reconcile_queue_index", fake_reconcile)
+    worker = queue_module.QueueWorker(router=None, store=object())
+    worker._tick = fake_tick  # type: ignore[method-assign]
+    worker._refresh_depth = fake_refresh  # type: ignore[method-assign]
+    worker._wait = fake_wait  # type: ignore[method-assign]
+    await asyncio.wait_for(worker._loop(0), timeout=2.0)
+    assert recoveries == 2

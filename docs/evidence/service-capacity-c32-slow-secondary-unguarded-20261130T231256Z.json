@@ -1,0 +1,396 @@
+{
+  "environment": {
+    "admission_limit": null,
+    "backend_workers": null,
+    "base_url": "http://127.0.0.1:8000",
+    "cache": false,
+    "client_timeout_seconds": 30.0,
+    "db_pool": {
+      "max_overflow": "20",
+      "size": "10",
+      "timeout": "30"
+    },
+    "duration_seconds_per_level": 20.0,
+    "provider_family": "deterministic mock",
+    "request_class": "default",
+    "tenant": "unbudgeted temporary tenant"
+  },
+  "finished_at": "2026-11-30T23:13:57.145488+00:00",
+  "git": "459e9bb-dirty",
+  "levels": [
+    {
+      "concurrency": 32,
+      "connection_failures": 0,
+      "db_pool": {
+        "checkout_timeouts_total": 0.0,
+        "checkouts_during_level": 1320.0,
+        "connections_created_total": 195.0,
+        "connections_invalidated_total": 0.0,
+        "max_checked_out": 17.0,
+        "max_checkout_p95_ms": 685.7142857142857,
+        "max_overflow": 10.0,
+        "samples": 9
+      },
+      "db_pool_end_of_level": {
+        "checked_out": 17.0,
+        "checkout_p50_ms": 38.39622641509434,
+        "checkout_p95_ms": 685.7142857142857,
+        "checkout_p99_ms": 937.142857142857,
+        "checkout_timeouts_total": 0.0,
+        "checkouts_level": 1320.0,
+        "checkouts_total": 1320.0,
+        "connections_created_total": 195.0,
+        "connections_invalidated_total": 0.0,
+        "overflow": 10.0,
+        "size": 10.0
+      },
+      "error_classes": {},
+      "failed_requests": 0,
+      "latency_ms_all": {
+        "count": 426,
+        "max": 3510.93,
+        "mean": 1500.57,
+        "min": 263.72,
+        "p50": 1456.4,
+        "p95": 2938.0,
+        "p99": 3284.28
+      },
+      "latency_ms_success": {
+        "count": 426,
+        "max": 3510.93,
+        "mean": 1500.57,
+        "min": 263.72,
+        "p50": 1456.4,
+        "p95": 2938.0,
+        "p99": 3284.28
+      },
+      "postgres": {
+        "blk_read_time_ms": 0.0,
+        "blk_write_time_ms": 0.0,
+        "deadlocks": 0,
+        "max_active": 5,
+        "max_client_read": 0,
+        "max_connections": 26,
+        "max_lock_waiting": 0,
+        "max_nonidle_waiting": 18,
+        "samples": 17,
+        "temp_bytes": 21348352,
+        "xact_commit": 82439,
+        "xact_rollback": 245878
+      },
+      "provider_latency": {
+        "attempt_p50_ms": 99.51923076923077,
+        "attempt_p95_ms": 243.28125,
+        "breaker_states": {
+          "mock-primary": 0.0,
+          "mock-secondary": 0.0,
+          "mock-tertiary": 0.0
+        },
+        "phase_p50_ms": 99.51923076923077,
+        "phase_p95_ms": 243.28125
+      },
+      "provider_state": {
+        "mock-fast": {
+          "breaker_state": "closed",
+          "cooldown_ms": 0,
+          "error_rate": 0.0,
+          "escalations": 0,
+          "health_status": "healthy",
+          "open_reason": null,
+          "opened_p95_ms": null,
+          "opened_samples": null,
+          "p95_ms": 0.0,
+          "sample_count": 0
+        },
+        "mock-primary": {
+          "breaker_state": "closed",
+          "cooldown_ms": 0,
+          "error_rate": 0.0,
+          "escalations": 0,
+          "health_status": "healthy",
+          "open_reason": null,
+          "opened_p95_ms": null,
+          "opened_samples": null,
+          "p95_ms": 218.39,
+          "sample_count": 431
+        },
+        "mock-secondary": {
+          "breaker_state": "closed",
+          "cooldown_ms": 0,
+          "error_rate": 0.0,
+          "escalations": 0,
+          "health_status": "healthy",
+          "open_reason": null,
+          "opened_p95_ms": null,
+          "opened_samples": null,
+          "p95_ms": 0.0,
+          "sample_count": 0
+        },
+        "mock-tertiary": {
+          "breaker_state": "closed",
+          "cooldown_ms": 0,
+          "error_rate": 0.0,
+          "escalations": 0,
+          "health_status": "healthy",
+          "open_reason": null,
+          "opened_p95_ms": null,
+          "opened_samples": null,
+          "p95_ms": 0.0,
+          "sample_count": 0
+        }
+      },
+      "providers": {
+        "mock-primary": 426
+      },
+      "queue_depth": {
+        "depth": {
+          "succeeded": 235
+        },
+        "worker_running": true
+      },
+      "queue_depth_max_pending": 0,
+      "queue_depth_samples": 12,
+      "redis": {
+        "connected_clients": "18",
+        "instantaneous_ops_per_sec": "420",
+        "keyspace_hits": "267515",
+        "keyspace_misses": "60796",
+        "rejected_connections": "0",
+        "total_commands_processed": "1368923",
+        "used_memory_human": "2.13M"
+      },
+      "requests": 426,
+      "resources": {
+        "backend": {
+          "cpu_percent_max": 96.68,
+          "cpu_percent_mean": 88.37,
+          "memory_mib_max": 206.5,
+          "memory_mib_mean": 204.75,
+          "samples": 4
+        },
+        "postgres": {
+          "cpu_percent_max": 58.68,
+          "cpu_percent_mean": 39.75,
+          "memory_mib_max": 325.8,
+          "memory_mib_mean": 311.45,
+          "samples": 4
+        },
+        "redis": {
+          "cpu_percent_max": 12.89,
+          "cpu_percent_mean": 9.71,
+          "memory_mib_max": 12.7,
+          "memory_mib_mean": 11.56,
+          "samples": 4
+        }
+      },
+      "status_counts": {
+        "200": 426
+      },
+      "success_rate": 1.0,
+      "successful_requests": 426,
+      "successful_rps": 20.97,
+      "target_duration_seconds": 20.0,
+      "throughput_rps": 20.97,
+      "timeouts": 0,
+      "wall_seconds": 20.311
+    },
+    {
+      "chaos": {
+        "primary": {
+          "mode": "server_error",
+          "rate": 0.5
+        },
+        "secondary": {
+          "latency_ms": 300,
+          "mode": "slow"
+        }
+      },
+      "concurrency": 32,
+      "connection_failures": 0,
+      "db_pool": {
+        "checkout_timeouts_total": 0.0,
+        "checkouts_during_level": 735.0,
+        "connections_created_total": 363.0,
+        "connections_invalidated_total": 0.0,
+        "max_checked_out": 29.0,
+        "max_checkout_p95_ms": 823.6607142857143,
+        "max_overflow": 19.0,
+        "samples": 9
+      },
+      "db_pool_end_of_level": {
+        "checked_out": 18.0,
+        "checkout_p50_ms": 24.189189189189193,
+        "checkout_p95_ms": 785.9374999999993,
+        "checkout_p99_ms": 1525.999999999999,
+        "checkout_timeouts_total": 0.0,
+        "checkouts_level": 1422.0,
+        "checkouts_total": 2742.0,
+        "connections_created_total": 363.0,
+        "connections_invalidated_total": 0.0,
+        "overflow": 15.0,
+        "size": 10.0
+      },
+      "error_classes": {
+        "all_providers_unavailable": 151,
+        "upstream_server_error": 1
+      },
+      "failed_requests": 152,
+      "latency_ms_all": {
+        "count": 437,
+        "max": 4257.61,
+        "mean": 1519.43,
+        "min": 240.65,
+        "p50": 1443.4,
+        "p95": 3167.15,
+        "p99": 3721.56
+      },
+      "latency_ms_success": {
+        "count": 285,
+        "max": 4257.61,
+        "mean": 1685.16,
+        "min": 240.65,
+        "p50": 1692.8,
+        "p95": 3425.92,
+        "p99": 3977.82
+      },
+      "postgres": {
+        "blk_read_time_ms": 0.0,
+        "blk_write_time_ms": 0.0,
+        "deadlocks": 0,
+        "max_active": 5,
+        "max_client_read": 0,
+        "max_connections": 31,
+        "max_lock_waiting": 0,
+        "max_nonidle_waiting": 17,
+        "samples": 18,
+        "temp_bytes": 21348352,
+        "xact_commit": 83655,
+        "xact_rollback": 248091
+      },
+      "provider_latency": {
+        "attempt_p50_ms": 152.80495847506705,
+        "attempt_p95_ms": 489.8011107599228,
+        "breaker_states": {
+          "mock-primary": 2.0,
+          "mock-secondary": 0.0,
+          "mock-tertiary": 0.0
+        },
+        "phase_p50_ms": 148.55123000946998,
+        "phase_p95_ms": 519.9574317689993
+      },
+      "provider_state": {
+        "mock-fast": {
+          "breaker_state": "closed",
+          "cooldown_ms": 0,
+          "error_rate": 0.0,
+          "escalations": 0,
+          "health_status": "healthy",
+          "open_reason": null,
+          "opened_p95_ms": null,
+          "opened_samples": null,
+          "p95_ms": 0.0,
+          "sample_count": 0
+        },
+        "mock-primary": {
+          "breaker_state": "open",
+          "cooldown_ms": 16000,
+          "error_rate": 0.3889,
+          "escalations": 2,
+          "health_status": "unhealthy",
+          "open_reason": "recovery_probe_failed:server_error",
+          "opened_p95_ms": 158.7292,
+          "opened_samples": 17,
+          "p95_ms": 158.36,
+          "sample_count": 18
+        },
+        "mock-secondary": {
+          "breaker_state": "open",
+          "cooldown_ms": 8000,
+          "error_rate": 0.0,
+          "escalations": 1,
+          "health_status": "unhealthy",
+          "open_reason": "latency_p95_threshold",
+          "opened_p95_ms": 441.85285,
+          "opened_samples": 10,
+          "p95_ms": 441.87,
+          "sample_count": 12
+        },
+        "mock-tertiary": {
+          "breaker_state": "closed",
+          "cooldown_ms": 0,
+          "error_rate": 0.0,
+          "escalations": 0,
+          "health_status": "healthy",
+          "open_reason": null,
+          "opened_p95_ms": null,
+          "opened_samples": null,
+          "p95_ms": 327.42,
+          "sample_count": 136
+        }
+      },
+      "providers": {
+        "mock-primary": 11,
+        "mock-secondary": 67,
+        "mock-tertiary": 207
+      },
+      "queue_depth": {
+        "depth": {
+          "succeeded": 235
+        },
+        "worker_running": true
+      },
+      "queue_depth_max_pending": 0,
+      "queue_depth_samples": 12,
+      "redis": {
+        "connected_clients": "19",
+        "instantaneous_ops_per_sec": "185",
+        "keyspace_hits": "271747",
+        "keyspace_misses": "61134",
+        "rejected_connections": "0",
+        "total_commands_processed": "1378752",
+        "used_memory_human": "2.15M"
+      },
+      "requests": 437,
+      "resources": {
+        "backend": {
+          "cpu_percent_max": 97.63,
+          "cpu_percent_mean": 74.61,
+          "memory_mib_max": 220.1,
+          "memory_mib_mean": 212.7,
+          "samples": 4
+        },
+        "postgres": {
+          "cpu_percent_max": 70.91,
+          "cpu_percent_mean": 49.58,
+          "memory_mib_max": 338.9,
+          "memory_mib_mean": 321.73,
+          "samples": 4
+        },
+        "redis": {
+          "cpu_percent_max": 15.27,
+          "cpu_percent_mean": 8.71,
+          "memory_mib_max": 12.02,
+          "memory_mib_mean": 11.72,
+          "samples": 4
+        }
+      },
+      "scenario": "provider_degradation_50pct_primary_plus_slow_secondary",
+      "status_counts": {
+        "200": 285,
+        "500": 1,
+        "503": 151
+      },
+      "success_rate": 0.6522,
+      "successful_requests": 285,
+      "successful_rps": 13.23,
+      "target_duration_seconds": 20.0,
+      "throughput_rps": 20.28,
+      "timeouts": 0,
+      "wall_seconds": 21.55
+    }
+  ],
+  "method": "closed-loop HTTP requests; success requires a completed gateway response, not just an open socket",
+  "passed": false,
+  "scenario": "service_level_staged_concurrency",
+  "started_at": "2026-11-30T23:12:58.392531+00:00"
+}

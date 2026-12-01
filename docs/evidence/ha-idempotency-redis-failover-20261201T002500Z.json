@@ -1,0 +1,92 @@
+{
+  "generated_at": "2026-12-01T00:23:56.170168+00:00",
+  "topology_scope": "single-host multi-container simulation; not production multi-host HA",
+  "idempotency_key": "ha-idem-1796084619172",
+  "url": "https://localhost:9443",
+  "redis_master_before": "10.250.250.10:6379",
+  "redis_master_after": "10.250.250.12:6379",
+  "requests": [
+    {
+      "label": "first",
+      "at": "2026-12-01T00:23:39.172860+00:00",
+      "status": 200,
+      "error": null,
+      "latency_ms": 2219.1,
+      "replayed": null,
+      "request_id": "309d08b8-5f54-4c04-8052-75e511ebe8e4",
+      "provider": "mock-fast",
+      "content": "[mock-fast] Deterministic mock response 82b542412113. You said: consistency",
+      "error_code": null
+    },
+    {
+      "label": "immediate_replay",
+      "at": "2026-12-01T00:23:41.392020+00:00",
+      "status": 200,
+      "error": null,
+      "latency_ms": 2113.64,
+      "replayed": "true",
+      "request_id": "309d08b8-5f54-4c04-8052-75e511ebe8e4",
+      "provider": "mock-fast",
+      "content": "[mock-fast] Deterministic mock response 82b542412113. You said: consistency",
+      "error_code": null
+    },
+    {
+      "label": "after_promotion",
+      "at": "2026-12-01T00:23:52.172328+00:00",
+      "status": 200,
+      "error": null,
+      "latency_ms": 2135.08,
+      "replayed": "true",
+      "request_id": "309d08b8-5f54-4c04-8052-75e511ebe8e4",
+      "provider": "mock-fast",
+      "content": "[mock-fast] Deterministic mock response 82b542412113. You said: consistency",
+      "error_code": null
+    }
+  ],
+  "ledger_before": {
+    "leader": "patroni-b",
+    "count": 1,
+    "ids": [
+      "309d08b8-5f54-4c04-8052-75e511ebe8e4"
+    ],
+    "stderr": ""
+  },
+  "ledger_after": {
+    "leader": "patroni-b",
+    "count": 1,
+    "ids": [
+      "309d08b8-5f54-4c04-8052-75e511ebe8e4"
+    ],
+    "stderr": ""
+  },
+  "events": [
+    {
+      "at": "2026-12-01T00:23:44.973668+00:00",
+      "event": "killing_redis_master",
+      "master": "10.250.250.10:6379"
+    },
+    {
+      "at": "2026-12-01T00:23:45.346989+00:00",
+      "event": "redis_killed",
+      "returncode": 0
+    },
+    {
+      "at": "2026-12-01T00:23:52.172328+00:00",
+      "event": "promotion_observed",
+      "master": "10.250.250.12:6379"
+    },
+    {
+      "at": "2026-12-01T00:23:55.905103+00:00",
+      "event": "redis_restarted",
+      "master": "10.250.250.12:6379"
+    }
+  ],
+  "checks": {
+    "first_succeeded": true,
+    "immediate_replay_header": true,
+    "promotion_observed": true,
+    "post_failover_replay_header": true,
+    "one_ledger_row": true,
+    "same_request_id": true
+  }
+}

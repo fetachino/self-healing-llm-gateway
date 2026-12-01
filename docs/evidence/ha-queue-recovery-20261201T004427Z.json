@@ -1,0 +1,68 @@
+{
+  "checks": {
+    "job_completed": false,
+    "job_inserted": true,
+    "promotion_observed": true,
+    "recovered_attempt": false,
+    "response_stored": false,
+    "single_row": true
+  },
+  "events": [
+    {
+      "at": "2026-12-01T00:44:32.265107+00:00",
+      "event": "stale_job_inserted",
+      "returncode": 0
+    },
+    {
+      "at": "2026-12-01T00:44:32.434195+00:00",
+      "event": "job_before_failure",
+      "row": "running|1|dead-worker"
+    },
+    {
+      "at": "2026-12-01T00:44:32.434195+00:00",
+      "event": "killing_leader",
+      "target": "patroni-a"
+    },
+    {
+      "at": "2026-12-01T00:44:32.866367+00:00",
+      "event": "leader_killed",
+      "returncode": 0
+    },
+    {
+      "at": "2026-12-01T00:44:58.394303+00:00",
+      "elapsed_s": 28.5,
+      "event": "new_leader_observed",
+      "leader": "patroni-b"
+    },
+    {
+      "at": "2026-12-01T00:47:29.155384+00:00",
+      "event": "job_after_promotion",
+      "row": "running|1||f"
+    },
+    {
+      "at": "2026-12-01T00:47:29.698167+00:00",
+      "event": "old_leader_restarted"
+    }
+  ],
+  "final_status": {
+    "attempts": 1,
+    "created_at": "2026-12-01T00:44:32.235546+00:00",
+    "deferred_status": "running",
+    "error": null,
+    "id": "47ff487b-8771-4b5a-ba20-d966d5188c42",
+    "max_attempts": 3,
+    "next_attempt_at": "2026-12-01T00:44:32.235546+00:00",
+    "object": "gateway.deferred_request",
+    "poll_url": "/v1/deferred/47ff487b-8771-4b5a-ba20-d966d5188c42",
+    "status": "running",
+    "status_code": 202
+  },
+  "generated_at": "2026-12-01T00:47:29.698167+00:00",
+  "idempotency_key": "ha-queue-1796085869889",
+  "job_id": "47ff487b-8771-4b5a-ba20-d966d5188c42",
+  "job_row": "running|1||f",
+  "new_leader": "patroni-b",
+  "old_leader": "patroni-a",
+  "tenant_id": "be83c669-aeb8-4bac-bc91-b3b58d7f2fae",
+  "topology_scope": "single-host multi-container simulation; not production multi-host HA"
+}

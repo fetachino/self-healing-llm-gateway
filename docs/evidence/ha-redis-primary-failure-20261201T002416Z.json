@@ -1,0 +1,1650 @@
+{
+  "generated_at": "2026-12-01T00:25:58.378978+00:00",
+  "scenario": "redis-primary",
+  "topology_scope": "single-host multi-container simulation; not production multi-host HA",
+  "url": "https://localhost:9443",
+  "duration_s": 100.0,
+  "interval_s": 0.75,
+  "failure_at_s": 15.0,
+  "restart_at_s": 35.0,
+  "target": "shg-ha-replicated-redis-master-1",
+  "target_role": null,
+  "request_count": 134,
+  "success_count": 134,
+  "failure_count": 0,
+  "success_rate": 1.0,
+  "status_counts": {
+    "200": 134
+  },
+  "error_counts": {},
+  "latency_ms": {
+    "p50": 122.86,
+    "p95": 146.21,
+    "p99": 352.99,
+    "max": 2187.76
+  },
+  "events": [
+    {
+      "at": "2026-12-01T00:24:18.069187+00:00",
+      "elapsed_s": 0.0,
+      "event": "probe_started",
+      "scenario": "redis-primary",
+      "target": "shg-ha-replicated-redis-master-1",
+      "target_role": null,
+      "url": "https://localhost:9443"
+    },
+    {
+      "at": "2026-12-01T00:24:33.498301+00:00",
+      "elapsed_s": 15.438,
+      "event": "container_killed",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "at": "2026-12-01T00:24:53.479556+00:00",
+      "elapsed_s": 35.422,
+      "event": "container_started",
+      "returncode": 0,
+      "stderr": ""
+    },
+    {
+      "at": "2026-12-01T00:25:58.058945+00:00",
+      "elapsed_s": 100.0,
+      "event": "probe_finished"
+    }
+  ],
+  "topology": [
+    {
+      "at": "2026-12-01T00:24:18.070187+00:00",
+      "elapsed_s": 0.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:24:18.391709+00:00",
+      "elapsed_s": 0.328,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:24:23.062483+00:00",
+      "elapsed_s": 5.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:24:28.063080+00:00",
+      "elapsed_s": 10.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:24:33.498301+00:00",
+      "elapsed_s": 15.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:24:33.780680+00:00",
+      "elapsed_s": 15.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:24:38.062471+00:00",
+      "elapsed_s": 20.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:24:43.058312+00:00",
+      "elapsed_s": 25.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:24:48.063891+00:00",
+      "elapsed_s": 30.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:24:53.479556+00:00",
+      "elapsed_s": 35.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:24:53.762063+00:00",
+      "elapsed_s": 35.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:24:58.060851+00:00",
+      "elapsed_s": 40.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:25:03.054677+00:00",
+      "elapsed_s": 45.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:25:08.056640+00:00",
+      "elapsed_s": 50.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:25:13.062748+00:00",
+      "elapsed_s": 55.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:25:18.063813+00:00",
+      "elapsed_s": 60.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:25:23.056510+00:00",
+      "elapsed_s": 65.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:25:28.058386+00:00",
+      "elapsed_s": 70.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:25:33.057399+00:00",
+      "elapsed_s": 75.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:25:38.060904+00:00",
+      "elapsed_s": 80.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:25:43.058973+00:00",
+      "elapsed_s": 85.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:25:48.064070+00:00",
+      "elapsed_s": 90.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:25:53.059217+00:00",
+      "elapsed_s": 95.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    },
+    {
+      "at": "2026-12-01T00:25:58.058945+00:00",
+      "elapsed_s": 100.0,
+      "redis": {
+        "master_host": "10.250.250.12",
+        "master_port": "6379",
+        "raw": "10.250.250.12\n6379",
+        "error": ""
+      },
+      "lb": {
+        "gateway-a": "UP",
+        "gateway-b": "UP",
+        "patroni-a": "DOWN",
+        "patroni-b": "UP"
+      }
+    }
+  ],
+  "samples": [
+    {
+      "at": "2026-12-01T00:24:18.667085+00:00",
+      "elapsed_s": 0.328,
+      "status": 200,
+      "latency_ms": 2187.76,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "b6870535-19c6-4043-b6aa-08bb76a04cc6"
+    },
+    {
+      "at": "2026-12-01T00:24:20.865668+00:00",
+      "elapsed_s": 2.797,
+      "status": 200,
+      "latency_ms": 100.83,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "18f36cf1-b906-472d-a429-5aed5fb12b20"
+    },
+    {
+      "at": "2026-12-01T00:24:20.976943+00:00",
+      "elapsed_s": 2.922,
+      "status": 200,
+      "latency_ms": 99.28,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "737584c8-c142-45d9-adeb-8ac9f0091438"
+    },
+    {
+      "at": "2026-12-01T00:24:21.086628+00:00",
+      "elapsed_s": 3.031,
+      "status": 200,
+      "latency_ms": 115.65,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "778c9512-8d40-4fc2-ad01-e03fe51ffa03"
+    },
+    {
+      "at": "2026-12-01T00:24:21.212699+00:00",
+      "elapsed_s": 3.156,
+      "status": 200,
+      "latency_ms": 144.13,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "403e2e64-94bb-469e-8a0d-4f8e478cfda4"
+    },
+    {
+      "at": "2026-12-01T00:24:21.812012+00:00",
+      "elapsed_s": 3.75,
+      "status": 200,
+      "latency_ms": 102.39,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "89ea9941-56d0-489b-8720-3cc9804e53b6"
+    },
+    {
+      "at": "2026-12-01T00:24:22.559934+00:00",
+      "elapsed_s": 4.5,
+      "status": 200,
+      "latency_ms": 126.41,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "3042bc66-cdf4-42d9-b845-4e3157dd45c1"
+    },
+    {
+      "at": "2026-12-01T00:24:23.398826+00:00",
+      "elapsed_s": 5.344,
+      "status": 200,
+      "latency_ms": 124.44,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "9cc0c13a-184d-4b6c-bbf1-21e0e3d29f84"
+    },
+    {
+      "at": "2026-12-01T00:24:24.063835+00:00",
+      "elapsed_s": 6.0,
+      "status": 200,
+      "latency_ms": 129.49,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "a1cc5b1e-8b12-49ca-a479-fce4c81e0617"
+    },
+    {
+      "at": "2026-12-01T00:24:24.808217+00:00",
+      "elapsed_s": 6.75,
+      "status": 200,
+      "latency_ms": 112.76,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "a737ed77-2aed-4e70-8234-1c881c689dc8"
+    },
+    {
+      "at": "2026-12-01T00:24:25.564375+00:00",
+      "elapsed_s": 7.5,
+      "status": 200,
+      "latency_ms": 123.89,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "82376aa6-01ae-4646-ad92-5d0e920a9997"
+    },
+    {
+      "at": "2026-12-01T00:24:26.313287+00:00",
+      "elapsed_s": 8.25,
+      "status": 200,
+      "latency_ms": 118.74,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "b812d31d-f4f0-45a8-82f2-13b95229f057"
+    },
+    {
+      "at": "2026-12-01T00:24:27.062991+00:00",
+      "elapsed_s": 9.0,
+      "status": 200,
+      "latency_ms": 140.91,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "bc400714-2fca-4e83-9377-12f847cbec90"
+    },
+    {
+      "at": "2026-12-01T00:24:27.809224+00:00",
+      "elapsed_s": 9.75,
+      "status": 200,
+      "latency_ms": 118.61,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "a3e8303c-2915-4416-aa14-66679f52c842"
+    },
+    {
+      "at": "2026-12-01T00:24:28.556955+00:00",
+      "elapsed_s": 10.5,
+      "status": 200,
+      "latency_ms": 100.57,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "0cfa3cfe-165d-4a0b-9e90-c2a741efc04b"
+    },
+    {
+      "at": "2026-12-01T00:24:29.309000+00:00",
+      "elapsed_s": 11.25,
+      "status": 200,
+      "latency_ms": 135.5,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "9097b33c-9983-4e7e-aa08-9d667a8a5bf1"
+    },
+    {
+      "at": "2026-12-01T00:24:30.058664+00:00",
+      "elapsed_s": 12.0,
+      "status": 200,
+      "latency_ms": 98.05,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "c2e09de2-4146-4595-8c44-a29c248bb1d0"
+    },
+    {
+      "at": "2026-12-01T00:24:30.805331+00:00",
+      "elapsed_s": 12.75,
+      "status": 200,
+      "latency_ms": 124.23,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "a5e573bb-3fd6-4459-a66e-1f3b7c56bc7c"
+    },
+    {
+      "at": "2026-12-01T00:24:31.564392+00:00",
+      "elapsed_s": 13.5,
+      "status": 200,
+      "latency_ms": 99.66,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "7c2154fa-edce-44db-8614-afcfaf1ebb37"
+    },
+    {
+      "at": "2026-12-01T00:24:32.305755+00:00",
+      "elapsed_s": 14.25,
+      "status": 200,
+      "latency_ms": 126.26,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "7a22d98c-54f8-48be-ba77-f2a832e279c1"
+    },
+    {
+      "at": "2026-12-01T00:24:34.068764+00:00",
+      "elapsed_s": 15.0,
+      "status": 200,
+      "latency_ms": 126.99,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "2c7d3008-ac00-4827-800b-12d9cdbfc694"
+    },
+    {
+      "at": "2026-12-01T00:24:34.206359+00:00",
+      "elapsed_s": 16.141,
+      "status": 200,
+      "latency_ms": 130.59,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "ce79c0d3-32c5-4b3e-aaa3-2d563c74dce0"
+    },
+    {
+      "at": "2026-12-01T00:24:34.555100+00:00",
+      "elapsed_s": 16.5,
+      "status": 200,
+      "latency_ms": 146.21,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "62e1cc05-924c-4883-bdc8-315b4618c60c"
+    },
+    {
+      "at": "2026-12-01T00:24:35.312270+00:00",
+      "elapsed_s": 17.25,
+      "status": 200,
+      "latency_ms": 135.8,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "6cca5314-1a92-4093-9369-8af4a4949705"
+    },
+    {
+      "at": "2026-12-01T00:24:36.060704+00:00",
+      "elapsed_s": 18.0,
+      "status": 200,
+      "latency_ms": 128.65,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "ebb5e6f9-95c4-406a-8f3e-7432c29dfb9d"
+    },
+    {
+      "at": "2026-12-01T00:24:36.814186+00:00",
+      "elapsed_s": 18.75,
+      "status": 200,
+      "latency_ms": 128.2,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "9095d237-727c-4554-a628-991f36cb34ed"
+    },
+    {
+      "at": "2026-12-01T00:24:37.556030+00:00",
+      "elapsed_s": 19.5,
+      "status": 200,
+      "latency_ms": 131.27,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "981db946-4e78-4104-8d6c-4ee810d8d0cf"
+    },
+    {
+      "at": "2026-12-01T00:24:38.396843+00:00",
+      "elapsed_s": 20.328,
+      "status": 200,
+      "latency_ms": 100.05,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "80eb34cb-9664-4cb6-90d7-750fe381005c"
+    },
+    {
+      "at": "2026-12-01T00:24:39.058006+00:00",
+      "elapsed_s": 21.0,
+      "status": 200,
+      "latency_ms": 145.41,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "b8b54b7c-6714-4748-89b7-1570d72db597"
+    },
+    {
+      "at": "2026-12-01T00:24:39.806016+00:00",
+      "elapsed_s": 21.75,
+      "status": 200,
+      "latency_ms": 124.47,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "838d8c5d-5270-4498-af95-03bf0df0696e"
+    },
+    {
+      "at": "2026-12-01T00:24:40.555646+00:00",
+      "elapsed_s": 22.5,
+      "status": 200,
+      "latency_ms": 128.73,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "9e85b758-1659-4804-8af8-27ebe2ad480e"
+    },
+    {
+      "at": "2026-12-01T00:24:41.310975+00:00",
+      "elapsed_s": 23.25,
+      "status": 200,
+      "latency_ms": 95.5,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "ca8a4501-2f79-4be2-82ad-0ab3a374970e"
+    },
+    {
+      "at": "2026-12-01T00:24:42.061484+00:00",
+      "elapsed_s": 24.0,
+      "status": 200,
+      "latency_ms": 128.75,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "a279fa80-9720-4f39-a9a4-347ecdb9964a"
+    },
+    {
+      "at": "2026-12-01T00:24:42.804595+00:00",
+      "elapsed_s": 24.75,
+      "status": 200,
+      "latency_ms": 129.04,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "88adcb27-a856-4b82-9451-9128c9c73704"
+    },
+    {
+      "at": "2026-12-01T00:24:43.557166+00:00",
+      "elapsed_s": 25.5,
+      "status": 200,
+      "latency_ms": 127.36,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "a36e0b79-751d-427d-a608-e2f037f2ff84"
+    },
+    {
+      "at": "2026-12-01T00:24:44.311004+00:00",
+      "elapsed_s": 26.25,
+      "status": 200,
+      "latency_ms": 109.82,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "83d34dd6-2ab3-4bfc-b77d-63e30110beef"
+    },
+    {
+      "at": "2026-12-01T00:24:45.055715+00:00",
+      "elapsed_s": 27.0,
+      "status": 200,
+      "latency_ms": 122.14,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "571f8461-2c36-411c-9107-a2c43de8f33f"
+    },
+    {
+      "at": "2026-12-01T00:24:45.805416+00:00",
+      "elapsed_s": 27.75,
+      "status": 200,
+      "latency_ms": 130.8,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "0910568a-e8d4-46a2-a3d6-55f4f5b27eef"
+    },
+    {
+      "at": "2026-12-01T00:24:46.557689+00:00",
+      "elapsed_s": 28.5,
+      "status": 200,
+      "latency_ms": 120.35,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "b2b63bdf-153c-4966-9d36-8a01d8d1a710"
+    },
+    {
+      "at": "2026-12-01T00:24:47.311945+00:00",
+      "elapsed_s": 29.25,
+      "status": 200,
+      "latency_ms": 116.41,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "7a43f261-7631-4cd3-b6f9-6541b184bb21"
+    },
+    {
+      "at": "2026-12-01T00:24:48.292841+00:00",
+      "elapsed_s": 30.0,
+      "status": 200,
+      "latency_ms": 98.55,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "1fc2b265-caa6-4cb1-8860-6012267b8c0a"
+    },
+    {
+      "at": "2026-12-01T00:24:48.809148+00:00",
+      "elapsed_s": 30.75,
+      "status": 200,
+      "latency_ms": 98.18,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "9e0f227c-6781-46c6-b35c-f96dc3ad713a"
+    },
+    {
+      "at": "2026-12-01T00:24:49.555882+00:00",
+      "elapsed_s": 31.5,
+      "status": 200,
+      "latency_ms": 138.4,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "1ebb994a-52fa-41ac-9c6c-05e44cff9bb6"
+    },
+    {
+      "at": "2026-12-01T00:24:50.306896+00:00",
+      "elapsed_s": 32.25,
+      "status": 200,
+      "latency_ms": 106.3,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "ec7d07d5-fa08-4f73-a2d8-ff4a6fb9962d"
+    },
+    {
+      "at": "2026-12-01T00:24:51.058916+00:00",
+      "elapsed_s": 33.0,
+      "status": 200,
+      "latency_ms": 125.07,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "2c368407-3c04-4904-87ca-c448d35a057a"
+    },
+    {
+      "at": "2026-12-01T00:24:51.812508+00:00",
+      "elapsed_s": 33.75,
+      "status": 200,
+      "latency_ms": 122.13,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "5848ab7f-d141-4e88-bca6-8a707524e8de"
+    },
+    {
+      "at": "2026-12-01T00:24:52.559002+00:00",
+      "elapsed_s": 34.5,
+      "status": 200,
+      "latency_ms": 134.88,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "6f9fcc57-c2b4-4c6d-b5b7-0836970b47e9"
+    },
+    {
+      "at": "2026-12-01T00:24:54.077302+00:00",
+      "elapsed_s": 36.016,
+      "status": 200,
+      "latency_ms": 126.03,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "58785b5d-4aef-4023-b5af-420973f0e61c"
+    },
+    {
+      "at": "2026-12-01T00:24:54.213763+00:00",
+      "elapsed_s": 36.156,
+      "status": 200,
+      "latency_ms": 123.81,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "d970e76d-4f16-4034-84f4-fe096d6fd03e"
+    },
+    {
+      "at": "2026-12-01T00:24:54.805318+00:00",
+      "elapsed_s": 36.75,
+      "status": 200,
+      "latency_ms": 96.96,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "7c43ba25-e047-481f-9120-e2fa78affe92"
+    },
+    {
+      "at": "2026-12-01T00:24:55.562178+00:00",
+      "elapsed_s": 37.5,
+      "status": 200,
+      "latency_ms": 126.76,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "e82a03b4-fc06-4b47-9ec6-bd7fbdd9aa6d"
+    },
+    {
+      "at": "2026-12-01T00:24:56.311951+00:00",
+      "elapsed_s": 38.25,
+      "status": 200,
+      "latency_ms": 115.78,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "7343ccb3-69f8-48b7-b715-34e0585e0ff3"
+    },
+    {
+      "at": "2026-12-01T00:24:57.061906+00:00",
+      "elapsed_s": 39.0,
+      "status": 200,
+      "latency_ms": 110.38,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "2ddb4724-cbca-44d8-87a2-73cfee6994da"
+    },
+    {
+      "at": "2026-12-01T00:24:57.804746+00:00",
+      "elapsed_s": 39.75,
+      "status": 200,
+      "latency_ms": 121.6,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "319acd94-8418-4f05-9878-9abe4d29e976"
+    },
+    {
+      "at": "2026-12-01T00:24:58.559154+00:00",
+      "elapsed_s": 40.5,
+      "status": 200,
+      "latency_ms": 150.11,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "329b19b3-0715-42cf-b77e-941024eebafc"
+    },
+    {
+      "at": "2026-12-01T00:24:59.314709+00:00",
+      "elapsed_s": 41.25,
+      "status": 200,
+      "latency_ms": 104.26,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "585de527-abbc-45e7-b750-277f20df6602"
+    },
+    {
+      "at": "2026-12-01T00:25:00.054655+00:00",
+      "elapsed_s": 42.0,
+      "status": 200,
+      "latency_ms": 101.12,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "f397b6bd-fc52-4073-9246-bc9301f79cab"
+    },
+    {
+      "at": "2026-12-01T00:25:00.811391+00:00",
+      "elapsed_s": 42.75,
+      "status": 200,
+      "latency_ms": 129.3,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "2867df3e-4a5e-4edd-ab64-6a0091ab9390"
+    },
+    {
+      "at": "2026-12-01T00:25:01.554994+00:00",
+      "elapsed_s": 43.5,
+      "status": 200,
+      "latency_ms": 147.43,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "343520f8-2104-42ad-ad16-6fbd923f392e"
+    },
+    {
+      "at": "2026-12-01T00:25:02.305268+00:00",
+      "elapsed_s": 44.25,
+      "status": 200,
+      "latency_ms": 98.21,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "e5d1805c-47ad-498b-9da2-33856814f456"
+    },
+    {
+      "at": "2026-12-01T00:25:03.368070+00:00",
+      "elapsed_s": 45.0,
+      "status": 200,
+      "latency_ms": 100.73,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "3cb2d7c4-c2ff-40b4-b95a-059e382971e8"
+    },
+    {
+      "at": "2026-12-01T00:25:03.811996+00:00",
+      "elapsed_s": 45.75,
+      "status": 200,
+      "latency_ms": 132.34,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "3e7f70a5-b6b3-48d3-869f-13decc561d8d"
+    },
+    {
+      "at": "2026-12-01T00:25:04.557949+00:00",
+      "elapsed_s": 46.5,
+      "status": 200,
+      "latency_ms": 115.97,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "3e63e9c7-f4a2-4041-b91e-328f18a164d8"
+    },
+    {
+      "at": "2026-12-01T00:25:05.308647+00:00",
+      "elapsed_s": 47.25,
+      "status": 200,
+      "latency_ms": 108.88,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "0785bd1b-92fb-45d9-85f8-8ab2b92c9bd6"
+    },
+    {
+      "at": "2026-12-01T00:25:06.061617+00:00",
+      "elapsed_s": 48.0,
+      "status": 200,
+      "latency_ms": 127.06,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "3a76b94c-c2db-4a7f-9d14-9377f605ab25"
+    },
+    {
+      "at": "2026-12-01T00:25:06.811476+00:00",
+      "elapsed_s": 48.75,
+      "status": 200,
+      "latency_ms": 122.5,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "cf165700-9186-42f2-bc0e-d463ff8d9db9"
+    },
+    {
+      "at": "2026-12-01T00:25:07.558564+00:00",
+      "elapsed_s": 49.5,
+      "status": 200,
+      "latency_ms": 352.99,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "9b290cbf-09d8-4211-909c-4a0ed7d3cfbb"
+    },
+    {
+      "at": "2026-12-01T00:25:08.374119+00:00",
+      "elapsed_s": 50.313,
+      "status": 200,
+      "latency_ms": 111.07,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "9963a115-3b42-4363-b4b9-b038bc9e6895"
+    },
+    {
+      "at": "2026-12-01T00:25:09.058577+00:00",
+      "elapsed_s": 51.0,
+      "status": 200,
+      "latency_ms": 126.42,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "fdadc564-d8de-4271-9d10-abe8dc49ae8b"
+    },
+    {
+      "at": "2026-12-01T00:25:09.809256+00:00",
+      "elapsed_s": 51.75,
+      "status": 200,
+      "latency_ms": 143.62,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "880b7e77-1179-45b0-8bc1-4d9bce7cc022"
+    },
+    {
+      "at": "2026-12-01T00:25:10.556546+00:00",
+      "elapsed_s": 52.5,
+      "status": 200,
+      "latency_ms": 97.5,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "e2beea0e-ae0d-4a99-a80f-1f8c6dd7744d"
+    },
+    {
+      "at": "2026-12-01T00:25:11.307657+00:00",
+      "elapsed_s": 53.25,
+      "status": 200,
+      "latency_ms": 95.41,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "1b167c1f-dae7-4bdc-9c97-139b26aeb6b7"
+    },
+    {
+      "at": "2026-12-01T00:25:12.056410+00:00",
+      "elapsed_s": 54.0,
+      "status": 200,
+      "latency_ms": 132.35,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "3f7f3f7d-701e-4b01-aca9-cc8a5566942e"
+    },
+    {
+      "at": "2026-12-01T00:25:12.813712+00:00",
+      "elapsed_s": 54.75,
+      "status": 200,
+      "latency_ms": 134.85,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "78d9a01c-5f84-4358-87e5-2375916a38a8"
+    },
+    {
+      "at": "2026-12-01T00:25:13.561399+00:00",
+      "elapsed_s": 55.5,
+      "status": 200,
+      "latency_ms": 98.9,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "9041091b-2b44-4220-9299-91d2bcf8aa3b"
+    },
+    {
+      "at": "2026-12-01T00:25:14.312061+00:00",
+      "elapsed_s": 56.25,
+      "status": 200,
+      "latency_ms": 106.68,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "7c43c874-4106-463a-a6b0-888dfad21be6"
+    },
+    {
+      "at": "2026-12-01T00:25:15.054924+00:00",
+      "elapsed_s": 57.0,
+      "status": 200,
+      "latency_ms": 127.08,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "e0fa9601-1ba0-4ea2-b09f-20c3506f2d78"
+    },
+    {
+      "at": "2026-12-01T00:25:15.807921+00:00",
+      "elapsed_s": 57.75,
+      "status": 200,
+      "latency_ms": 142.37,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "ce8e4c24-866c-44fb-bf78-82b8759252cb"
+    },
+    {
+      "at": "2026-12-01T00:25:16.562333+00:00",
+      "elapsed_s": 58.5,
+      "status": 200,
+      "latency_ms": 119.09,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "44d3aaf1-058b-46c1-abf2-adf3e1249a45"
+    },
+    {
+      "at": "2026-12-01T00:25:17.312041+00:00",
+      "elapsed_s": 59.25,
+      "status": 200,
+      "latency_ms": 192.38,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "6ebdad53-f0d3-4169-b18c-270a4bf5b940"
+    },
+    {
+      "at": "2026-12-01T00:25:18.386451+00:00",
+      "elapsed_s": 60.0,
+      "status": 200,
+      "latency_ms": 119.69,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "65282401-1922-4537-8e7f-e6ecd5b5b64b"
+    },
+    {
+      "at": "2026-12-01T00:25:18.807986+00:00",
+      "elapsed_s": 60.75,
+      "status": 200,
+      "latency_ms": 101.61,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "bf21c0ab-0ae3-48b6-bc25-9127e09566fd"
+    },
+    {
+      "at": "2026-12-01T00:25:19.565097+00:00",
+      "elapsed_s": 61.5,
+      "status": 200,
+      "latency_ms": 105.24,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "8849da2b-9ac2-471a-80a0-07c89a81a246"
+    },
+    {
+      "at": "2026-12-01T00:25:20.313134+00:00",
+      "elapsed_s": 62.25,
+      "status": 200,
+      "latency_ms": 129.31,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "1c63b2aa-573c-42f7-b151-e91aa1ba0871"
+    },
+    {
+      "at": "2026-12-01T00:25:21.059793+00:00",
+      "elapsed_s": 63.0,
+      "status": 200,
+      "latency_ms": 141.96,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "cb6d56b8-0188-4102-94f5-c2f7bc70706c"
+    },
+    {
+      "at": "2026-12-01T00:25:21.805056+00:00",
+      "elapsed_s": 63.75,
+      "status": 200,
+      "latency_ms": 122.86,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "0fa580f4-41da-45b4-9b79-8b095651ac12"
+    },
+    {
+      "at": "2026-12-01T00:25:22.561599+00:00",
+      "elapsed_s": 64.5,
+      "status": 200,
+      "latency_ms": 102.04,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "cd5e36f7-4ea0-4d68-a7dc-aec61e54c18d"
+    },
+    {
+      "at": "2026-12-01T00:25:23.483468+00:00",
+      "elapsed_s": 65.422,
+      "status": 200,
+      "latency_ms": 121.96,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "bcbf95d6-bdb8-4236-b909-0f6c148eefe5"
+    },
+    {
+      "at": "2026-12-01T00:25:24.064472+00:00",
+      "elapsed_s": 66.0,
+      "status": 200,
+      "latency_ms": 120.58,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "6af95fe3-9042-4f87-8a0e-016d283a0e06"
+    },
+    {
+      "at": "2026-12-01T00:25:24.806152+00:00",
+      "elapsed_s": 66.75,
+      "status": 200,
+      "latency_ms": 112.27,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "bf2730eb-aa5d-403e-a74d-bc26765b9055"
+    },
+    {
+      "at": "2026-12-01T00:25:25.556543+00:00",
+      "elapsed_s": 67.5,
+      "status": 200,
+      "latency_ms": 94.7,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "b8cfc881-3d6d-434b-a87a-f9f331f0c47b"
+    },
+    {
+      "at": "2026-12-01T00:25:26.308025+00:00",
+      "elapsed_s": 68.25,
+      "status": 200,
+      "latency_ms": 131.99,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "517e8afb-dfab-4251-9b8c-06d258c597c7"
+    },
+    {
+      "at": "2026-12-01T00:25:27.064482+00:00",
+      "elapsed_s": 69.0,
+      "status": 200,
+      "latency_ms": 130.26,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "2fb3817c-9225-4dfc-b71c-187aff943653"
+    },
+    {
+      "at": "2026-12-01T00:25:27.807066+00:00",
+      "elapsed_s": 69.75,
+      "status": 200,
+      "latency_ms": 103.77,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "f740c886-2e8a-4141-a107-cc8758cde70d"
+    },
+    {
+      "at": "2026-12-01T00:25:28.560224+00:00",
+      "elapsed_s": 70.5,
+      "status": 200,
+      "latency_ms": 101.84,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "deb2e7bd-3811-4452-aed8-da1e3697fd7c"
+    },
+    {
+      "at": "2026-12-01T00:25:29.308849+00:00",
+      "elapsed_s": 71.25,
+      "status": 200,
+      "latency_ms": 133.07,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "af87d789-1938-4e30-bbdc-4a3c8b378e53"
+    },
+    {
+      "at": "2026-12-01T00:25:30.063319+00:00",
+      "elapsed_s": 72.0,
+      "status": 200,
+      "latency_ms": 128.39,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "90b0ace2-9c22-4de3-81e6-2a4a37ede544"
+    },
+    {
+      "at": "2026-12-01T00:25:30.815079+00:00",
+      "elapsed_s": 72.75,
+      "status": 200,
+      "latency_ms": 133.36,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "733d8de9-2a0e-45b0-96be-81ffbc5e0e04"
+    },
+    {
+      "at": "2026-12-01T00:25:31.562822+00:00",
+      "elapsed_s": 73.5,
+      "status": 200,
+      "latency_ms": 105.27,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "3f88c781-30e5-444e-a4d6-9790554d5e89"
+    },
+    {
+      "at": "2026-12-01T00:25:32.315142+00:00",
+      "elapsed_s": 74.25,
+      "status": 200,
+      "latency_ms": 107.8,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "f854c1d7-9dcd-45dc-86af-906514336d7f"
+    },
+    {
+      "at": "2026-12-01T00:25:33.392301+00:00",
+      "elapsed_s": 75.0,
+      "status": 200,
+      "latency_ms": 123.29,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "61353ddb-5d48-40e4-815e-858acf8d4a95"
+    },
+    {
+      "at": "2026-12-01T00:25:33.806833+00:00",
+      "elapsed_s": 75.75,
+      "status": 200,
+      "latency_ms": 100.57,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "97f69b88-8d03-4bbc-b842-da7ac9404066"
+    },
+    {
+      "at": "2026-12-01T00:25:34.560630+00:00",
+      "elapsed_s": 76.5,
+      "status": 200,
+      "latency_ms": 123.42,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "b75c76d3-790b-4869-a810-c3297bd4e374"
+    },
+    {
+      "at": "2026-12-01T00:25:35.306410+00:00",
+      "elapsed_s": 77.25,
+      "status": 200,
+      "latency_ms": 122.69,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "3c6ba4c7-c671-4c89-aa95-260fc1888d9c"
+    },
+    {
+      "at": "2026-12-01T00:25:36.057624+00:00",
+      "elapsed_s": 78.0,
+      "status": 200,
+      "latency_ms": 91.76,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "d2202d6f-34ce-4b1f-9950-a0591ebde1d3"
+    },
+    {
+      "at": "2026-12-01T00:25:36.810909+00:00",
+      "elapsed_s": 78.75,
+      "status": 200,
+      "latency_ms": 120.07,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "d8470709-a688-4756-aa8f-0608def1252e"
+    },
+    {
+      "at": "2026-12-01T00:25:37.564308+00:00",
+      "elapsed_s": 79.5,
+      "status": 200,
+      "latency_ms": 125.32,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "b5296e15-8e8b-4391-8626-2f503b873e4f"
+    },
+    {
+      "at": "2026-12-01T00:25:38.402785+00:00",
+      "elapsed_s": 80.344,
+      "status": 200,
+      "latency_ms": 101.29,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "a2932e05-33dd-4b42-81d7-1f08328cb96a"
+    },
+    {
+      "at": "2026-12-01T00:25:39.056171+00:00",
+      "elapsed_s": 81.0,
+      "status": 200,
+      "latency_ms": 101.0,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "5c7d5ba1-8c3a-4c00-81dc-10c3adf1f04a"
+    },
+    {
+      "at": "2026-12-01T00:25:39.812640+00:00",
+      "elapsed_s": 81.75,
+      "status": 200,
+      "latency_ms": 100.23,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "2b349331-5c41-46e7-8d22-fea82859c5c9"
+    },
+    {
+      "at": "2026-12-01T00:25:40.559970+00:00",
+      "elapsed_s": 82.5,
+      "status": 200,
+      "latency_ms": 132.26,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "0e1c3cfa-206e-4499-bf0c-cdcbad1065f5"
+    },
+    {
+      "at": "2026-12-01T00:25:41.306934+00:00",
+      "elapsed_s": 83.25,
+      "status": 200,
+      "latency_ms": 127.75,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "e178b62d-91da-4b0f-8309-d34078b25cfb"
+    },
+    {
+      "at": "2026-12-01T00:25:42.062323+00:00",
+      "elapsed_s": 84.0,
+      "status": 200,
+      "latency_ms": 98.59,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "830b7b76-88a9-48c2-98c0-f784b89143d2"
+    },
+    {
+      "at": "2026-12-01T00:25:42.813372+00:00",
+      "elapsed_s": 84.75,
+      "status": 200,
+      "latency_ms": 142.47,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "516e9fa6-2774-4cdc-b785-b4f036160746"
+    },
+    {
+      "at": "2026-12-01T00:25:43.563018+00:00",
+      "elapsed_s": 85.5,
+      "status": 200,
+      "latency_ms": 123.11,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "da0cda70-2d98-4b0b-9d5e-f25b4699c189"
+    },
+    {
+      "at": "2026-12-01T00:25:44.305737+00:00",
+      "elapsed_s": 86.25,
+      "status": 200,
+      "latency_ms": 135.15,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "10df735e-93b2-481a-8265-049abd297928"
+    },
+    {
+      "at": "2026-12-01T00:25:45.056216+00:00",
+      "elapsed_s": 87.0,
+      "status": 200,
+      "latency_ms": 96.98,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "046cd90d-1972-41fc-88fe-b4029c71a321"
+    },
+    {
+      "at": "2026-12-01T00:25:45.808965+00:00",
+      "elapsed_s": 87.75,
+      "status": 200,
+      "latency_ms": 98.78,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "29eefb38-c98f-48f4-9125-0d0963bbf091"
+    },
+    {
+      "at": "2026-12-01T00:25:46.562598+00:00",
+      "elapsed_s": 88.5,
+      "status": 200,
+      "latency_ms": 129.33,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "cf6b26df-fa74-458d-b301-602478ffd0bb"
+    },
+    {
+      "at": "2026-12-01T00:25:47.307333+00:00",
+      "elapsed_s": 89.25,
+      "status": 200,
+      "latency_ms": 126.1,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "18ca341d-162f-406a-a07c-01b9f5d3a22c"
+    },
+    {
+      "at": "2026-12-01T00:25:48.362476+00:00",
+      "elapsed_s": 90.0,
+      "status": 200,
+      "latency_ms": 128.03,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "ad7a2a1c-2f18-4460-beca-ee7f635c9d16"
+    },
+    {
+      "at": "2026-12-01T00:25:48.811158+00:00",
+      "elapsed_s": 90.75,
+      "status": 200,
+      "latency_ms": 91.95,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "f6cebe73-3b7e-4f87-bb7f-192d6a1dd14f"
+    },
+    {
+      "at": "2026-12-01T00:25:49.555811+00:00",
+      "elapsed_s": 91.5,
+      "status": 200,
+      "latency_ms": 147.44,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "674a5292-cc5a-4639-ab6e-167de801b1bc"
+    },
+    {
+      "at": "2026-12-01T00:25:50.313911+00:00",
+      "elapsed_s": 92.25,
+      "status": 200,
+      "latency_ms": 125.87,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "312afd44-edc2-40c6-8a48-153b56c5cbe1"
+    },
+    {
+      "at": "2026-12-01T00:25:51.069390+00:00",
+      "elapsed_s": 93.0,
+      "status": 200,
+      "latency_ms": 130.71,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "94be05c3-e824-44a2-a73c-a328cbdbcb5f"
+    },
+    {
+      "at": "2026-12-01T00:25:51.815911+00:00",
+      "elapsed_s": 93.75,
+      "status": 200,
+      "latency_ms": 132.35,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "0cd50159-6d16-4f9d-a690-bddc4227f293"
+    },
+    {
+      "at": "2026-12-01T00:25:52.561942+00:00",
+      "elapsed_s": 94.5,
+      "status": 200,
+      "latency_ms": 100.7,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "1960a1dc-742f-4403-9189-004857d2541f"
+    },
+    {
+      "at": "2026-12-01T00:25:53.371511+00:00",
+      "elapsed_s": 95.313,
+      "status": 200,
+      "latency_ms": 117.66,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "ac5bcbd3-6995-4cec-ab05-920f0ba96fa5"
+    },
+    {
+      "at": "2026-12-01T00:25:54.060542+00:00",
+      "elapsed_s": 96.0,
+      "status": 200,
+      "latency_ms": 99.98,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "faca7653-9682-443b-8d47-a2009237928d"
+    },
+    {
+      "at": "2026-12-01T00:25:54.815262+00:00",
+      "elapsed_s": 96.75,
+      "status": 200,
+      "latency_ms": 125.99,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "6b1808e8-9fc0-4879-87ef-174ad06a8b51"
+    },
+    {
+      "at": "2026-12-01T00:25:55.564861+00:00",
+      "elapsed_s": 97.5,
+      "status": 200,
+      "latency_ms": 90.74,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "f2cfddaa-f357-4d55-a905-e2de59d857b4"
+    },
+    {
+      "at": "2026-12-01T00:25:56.308440+00:00",
+      "elapsed_s": 98.25,
+      "status": 200,
+      "latency_ms": 97.56,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "8f214eb9-9450-452d-a8cd-8c425f05c01d"
+    },
+    {
+      "at": "2026-12-01T00:25:57.058102+00:00",
+      "elapsed_s": 99.0,
+      "status": 200,
+      "latency_ms": 103.3,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "a71d7397-81df-4a33-a4e1-c98d3e46d205"
+    },
+    {
+      "at": "2026-12-01T00:25:57.815454+00:00",
+      "elapsed_s": 99.75,
+      "status": 200,
+      "latency_ms": 202.47,
+      "error": null,
+      "provider": "mock-fast",
+      "request_id": "d6196570-db8f-4aa4-9413-423aa43ed9f2"
+    }
+  ]
+}

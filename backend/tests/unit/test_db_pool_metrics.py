@@ -22,6 +22,10 @@ async def test_pool_metrics_observe_wait_and_timeout() -> None:
     before_count = sum(bucket.get() for bucket in metrics.DB_POOL_CHECKOUT_SECONDS._buckets)  # type: ignore[attr-defined]
     before_created = metrics.DB_POOL_CONNECTIONS_CREATED._value.get()  # type: ignore[attr-defined]
     before_timeouts = metrics.DB_POOL_CHECKOUT_TIMEOUTS._value.get()  # type: ignore[attr-defined]
+    before_wait_sum = metrics.DB_POOL_WAIT_SECONDS._sum.get()  # type: ignore[attr-defined]
+    before_create_sum = metrics.DB_POOL_CONNECTION_CREATE_SECONDS._sum.get()  # type: ignore[attr-defined]
+    before_wait_count = sum(bucket.get() for bucket in metrics.DB_POOL_WAIT_SECONDS._buckets)  # type: ignore[attr-defined]
+    before_create_count = sum(bucket.get() for bucket in metrics.DB_POOL_CONNECTION_CREATE_SECONDS._buckets)  # type: ignore[attr-defined]
     try:
         async with engine.connect() as first:
             await first.execute(text("select 1"))
@@ -31,9 +35,19 @@ async def test_pool_metrics_observe_wait_and_timeout() -> None:
         after_count = sum(bucket.get() for bucket in metrics.DB_POOL_CHECKOUT_SECONDS._buckets)  # type: ignore[attr-defined]
         after_created = metrics.DB_POOL_CONNECTIONS_CREATED._value.get()  # type: ignore[attr-defined]
         after_timeouts = metrics.DB_POOL_CHECKOUT_TIMEOUTS._value.get()  # type: ignore[attr-defined]
+        after_wait_sum = metrics.DB_POOL_WAIT_SECONDS._sum.get()  # type: ignore[attr-defined]
+        after_create_sum = metrics.DB_POOL_CONNECTION_CREATE_SECONDS._sum.get()  # type: ignore[attr-defined]
+        after_wait_count = sum(bucket.get() for bucket in metrics.DB_POOL_WAIT_SECONDS._buckets)  # type: ignore[attr-defined]
+        after_create_count = sum(  # type: ignore[attr-defined]
+            bucket.get() for bucket in metrics.DB_POOL_CONNECTION_CREATE_SECONDS._buckets
+        )
         assert after_count >= before_count + 2
         assert after_created >= before_created + 1
         assert after_timeouts == before_timeouts + 1
+        assert after_wait_count >= before_wait_count + 2
+        assert after_create_count >= before_create_count + 1
+        assert after_wait_sum > before_wait_sum + 0.04
+        assert after_create_sum > before_create_sum
     finally:
         await engine.dispose()
 

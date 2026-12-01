@@ -387,6 +387,10 @@ All backend settings use the `SHG_` prefix and can be supplied as environment va
 | `SHG_ENVIRONMENT` | `development` (Compose defaults to `production`) | `development`, `test`, or `production`; production rejects placeholder/default/short/shared secrets and requires a metrics token. `.env.example` sets `development`; `.env.production.example` sets `production` |
 | `SHG_DATABASE_URL` | local PostgreSQL | Async SQLAlchemy URL (`postgresql+asyncpg://...` or `sqlite+aiosqlite:///...`) |
 | `SHG_REDIS_URL` | `redis://localhost:6379/0` | Shared breaker, cache, rate limit, idempotency, health and queue state |
+| `SHG_REDIS_SENTINEL_HOSTS` | empty | Comma-separated `host:port` Sentinel endpoints; when set, the gateway discovers the current master instead of using `SHG_REDIS_URL` directly |
+| `SHG_REDIS_SENTINEL_MASTER` | `shg-master` | Sentinel master set name |
+| `SHG_REDIS_SENTINEL_PASSWORD` | empty | Optional Sentinel authentication password |
+| `SHG_REDIS_SENTINEL_SOCKET_TIMEOUT_SECONDS` | `1.0` | Sentinel connection/failover lookup timeout |
 | `SHG_ADMIN_API_KEY` | dev placeholder | Admin/operator key; must be unique in production |
 | `SHG_CHAOS_ENABLED` | `false` | Enables the fault-injection control plane |
 | `SHG_CHAOS_API_KEY` | unset | Separate chaos key; required when chaos is enabled in production |
@@ -420,6 +424,7 @@ All backend settings use the `SHG_` prefix and can be supplied as environment va
 | `SHG_QUEUE_REDIS_RECONCILE_SECONDS` | `5.0` | How often the worker rebuilds the Redis due index from PostgreSQL |
 | `SHG_QUEUE_WORKER_CONCURRENCY` | `2` | Concurrent queue workers per process |
 | `SHG_QUEUE_LEASE_SECONDS` | `300` | Queue lease length; workers renew at one third of it |
+| `SHG_QUEUE_STALE_RECOVERY_SECONDS` | `30.0` | How often a worker sweeps expired queue leases, in addition to startup |
 | `SHG_CORS_ORIGINS` | local Vite/8080 origins | Comma-separated allowed browser origins; production rejects wildcards |
 | `SHG_WEB_WORKERS` | `1` | Uvicorn worker count in the Compose backend; startup seeding is serialised across workers |
 | `SHG_LOG_JSON` | `true` | JSON structured logs; redaction is applied to secrets |

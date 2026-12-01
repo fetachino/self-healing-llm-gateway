@@ -688,10 +688,20 @@ class QueueWorker:
     async def _loop(self, index: int) -> None:
         settings = get_settings()
         last_reconcile = 0.0
+        last_recovery = 0.0
         while not self._stop.is_set():
             try:
                 worked = await self._tick()
                 await self._refresh_depth()
+                if time.monotonic() - last_recovery >= settings.queue_stale_recovery_seconds:
+                    async with get_session_factory()() as session:
+                        recovered = await recover_stale_jobs(session, settings)
+                    if recovered:
+                        log.warning(
+                            "recovered stale queue jobs",
+                            extra={"extra_fields": {"count": recovered, "worker": index}},
+                        )
+                    last_recovery = time.monotonic()
                 if time.monotonic() - last_reconcile >= settings.queue_redis_reconcile_seconds:
                     async with get_session_factory()() as session:
                         await reconcile_queue_index(session, settings)

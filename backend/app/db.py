@@ -8,10 +8,11 @@ from typing import Any, cast
 
 from prometheus_client.core import GaugeMetricFamily
 from prometheus_client.registry import Collector
-from sqlalchemy import event
+from sqlalchemy import event, exc, util
 from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import AsyncAdaptedQueuePool, NullPool
+from sqlalchemy.util.queue import Empty as QueueEmpty
 
 from app import metrics
 from app.config import get_settings
@@ -56,12 +57,51 @@ metrics.REGISTRY.register(DBPoolCollector())
 
 
 class InstrumentedAsyncAdaptedQueuePool(AsyncAdaptedQueuePool):
-    """Queue pool that observes acquisition latency and records timeout counters.
+    """Queue pool that separates queue wait from physical connection creation.
 
-    The acquisition includes both time waiting for a free slot and physical
-    connection creation, so it is an upper bound on pure queue wait. It is the
-    closest hook SQLAlchemy 2.0 exposes without copying the pool internals.
+    ``connect`` still records the end-to-end checkout duration for backwards
+    compatibility. ``_do_get`` records only the time blocked on the pool queue,
+    and ``_create_connection`` records the DBAPI connect/setup time. This mirrors
+    SQLAlchemy's QueuePool._do_get implementation for the pinned version; both
+    components have regression tests.
     """
+
+    def _do_get(self) -> Any:
+        use_overflow = self._max_overflow > -1
+        wait = use_overflow and self._overflow >= self._max_overflow
+        wait_started = time.perf_counter()
+        try:
+            entry = self._pool.get(wait, self._timeout)
+        except QueueEmpty:
+            metrics.DB_POOL_WAIT_SECONDS.observe(time.perf_counter() - wait_started)
+        else:
+            metrics.DB_POOL_WAIT_SECONDS.observe(time.perf_counter() - wait_started)
+            return entry
+
+        if use_overflow and self._overflow >= self._max_overflow:
+            if not wait:
+                return self._do_get()
+            raise exc.TimeoutError(
+                f"QueuePool limit of size {self.size()} overflow {self.overflow()} "
+                f"reached, connection timed out, timeout {self._timeout:0.2f}",
+                code="3o7r",
+            )
+
+        if self._inc_overflow():
+            try:
+                return self._create_connection()
+            except BaseException:
+                with util.safe_reraise():
+                    self._dec_overflow()
+                raise
+        return self._do_get()
+
+    def _create_connection(self) -> Any:
+        started = time.perf_counter()
+        try:
+            return super()._create_connection()
+        finally:
+            metrics.DB_POOL_CONNECTION_CREATE_SECONDS.observe(time.perf_counter() - started)
 
     def connect(self) -> Any:
         started = time.perf_counter()
