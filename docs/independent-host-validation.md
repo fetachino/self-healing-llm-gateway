@@ -129,6 +129,12 @@ it does not prove that no provider-side side effect occurred before the crash.
 | Redis BGSAVE | 111,062 bytes, 211 keys, `redis-check-rdb` exit 0, checksum OK |
 | Redis TLS-only reload on port 6381 | DBSIZE 211, count matches |
 
+A second, post-leader-fence run (`backup-restore-distributed-20261201T053300Z.json`)
+restored 300/300 requests from a 110,335-byte dump in 5.25 s, and reloaded a
+26-key Redis RDB (12,914 bytes) with DBSIZE 26/26 and `redis-check-rdb` exit 0.
+The key count is lower than the earlier run because the Redis/TTL state had
+changed; it is a consistency check, not a fixed-size expectation.
+
 This is a logical dump plus RDB check, not PITR, not an off-host copy, and not
 an RTO/RPO proof. The restored PostgreSQL database was dropped after counting.
 
@@ -136,8 +142,10 @@ an RTO/RPO proof. The restored PostgreSQL database was dropped after counting.
 
 The fence is a privileged `redis:7-alpine` container with `--pid=host` running
 `/fence.sh`. It polls all three etcd endpoints; after 10 consecutive failures it
-runs `sync` and `poweroff -f`. The host-PID option was required: without it the
-container's `poweroff` did not stop the guest.
+runs `sync` and `poweroff -f`. The host-PID option is required: without it the
+container's `poweroff` only ends the container and the guest continues running.
+
+### 7.1 Replica fence (earlier runs)
 
 | Run | Blocked | Guest stopped | Surviving DB primary | LB `/readyz` | Replay rows | Restart to SSH/gateway |
 | --- | ---: | ---: | --- | --- | ---: | --- |
@@ -147,8 +155,38 @@ container's `poweroff` did not stop the guest.
 The failed earlier attempt `fence-distributed-20261201T041238Z.json` installed
 the same iptables rule but the guest did not stop within 120.23 s (the fence
 container lacked host PID). It is retained, not relabelled as a pass. The two
-passing runs stopped A, a replica; PostgreSQL leader promotion is covered by the
-three Patroni failover runs above, not by this fence drill.
+passing runs stopped A, a replica; they do not by themselves prove leader
+fencing.
+
+### 7.2 Leader-isolation fence (2026-12-01T05:21/05:30Z)
+
+`leader_fence_test.py` isolates the **current primary** from etcd, waits for a
+survivor to be promoted, and attempts a direct authenticated write to the old
+primary before waiting for the fence. A successful old-primary write would be
+split brain and would fail the drill.
+
+```powershell
+python deploy\ha\distributed\leader_fence_test.py --timeout 180 --rejoin-timeout 240
+```
+
+| Run | Old primary | New primary | New primary detected | Old-primary write after promotion | Fence stop | Rejoin as replica | LB ready | Idempotency rows | Result |
+| --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | --- |
+| `...052149Z` | C | B | 29.73 s | Rejected: `ReadOnlySQLTransactionError` | **not stopped**; harness timeout 181.16 s | not reached | not reached | not reached | **FAIL (runtime defect)** |
+| `...053004Z` | A | C | 25.42 s | Rejected: `ReadOnlySQLTransactionError` | 84.48 s stopped | 7.719 s | 0.094 s | 1 | **PASS** |
+
+The first run exposed a real deployment defect: the running `fence-c` container
+had no `HostConfig.PidMode=host`, so the fence logged
+`FENCING: powering off guest` and was restarted by Docker while the guest stayed
+up. `deploy.start_fence()` only checked `State.Running`. It now requires the
+exact state `true|host` and fails deployment otherwise. All three fence
+containers were recreated with host PID mode before the passing run. The failed
+run is retained as `leader-fence-20261201T052149Z.json`; it is not relabelled.
+
+In the passing run, the old primary was already read-only before the poweroff,
+the new primary accepted a direct write, the old primary was stopped by the
+fence, restarted, and rejoined as a replica. This is evidence of no observed
+split-brain write in this drill, not a formal proof against arbitrary network
+partitions or a failed Docker daemon.
 
 This is a lab STONITH-equivalent, not a managed power controller. It does not
 protect against a failed Docker daemon, a host that never schedules the fence
@@ -172,9 +210,10 @@ path.
 5. **No zero-loss claim.** PostgreSQL synchronous mode reduces loss but does not
    make RPO=0. Redis persistence is asynchronous and no AOF/RDB loss guarantee
    is claimed.
-6. **No formal split-brain proof.** The fence is exercised, and the runs ended
-   with one primary, but no adversarial network partition plus power-controller
-   test was performed.
+6. **No formal split-brain proof.** The leader-isolation drill is positive
+   evidence, but no adversarial network partition plus managed power-controller
+   test was performed, and the fence is a lab container rather than STONITH
+   hardware.
 7. **Mock providers only.** All traffic uses the deterministic mock fleet. No
    commercial-provider call, invoice or billing evidence was produced.
 
@@ -182,6 +221,6 @@ path.
 
 The independent-VM paths for gateway removal/re-entry, PostgreSQL promotion and
 rejoin, Redis Sentinel promotion, deferred-queue recovery, logical backup/restore
-and explicit fencing are implemented and measured. The feature-domain caveats
-above keep A13 **PARTIAL**, not COMPLETE. The earlier one-host results remain in
+and explicit leader/replica fencing are implemented and measured. The
+feature-domain caveats above keep A13 **PARTIAL**, not COMPLETE. The earlier one-host results remain in
 `docs/v1.5.0-requirements-traceability.md` and are not replaced by this document.

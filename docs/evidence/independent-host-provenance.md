@@ -44,18 +44,28 @@ python deploy/ha/distributed/validate.py
 # logical PostgreSQL + Redis RDB restore
 python deploy/ha/distributed/backup_restore.py
 
-# explicit guest fence, twice
+# explicit replica fence, twice
 python deploy/ha/distributed/fence_test.py --node shg-node-a
 python deploy/ha/distributed/fence_test.py --node shg-node-a
+
+# isolate the current leader and prove old-primary writes are rejected
+python deploy/ha/distributed/leader_fence_test.py --timeout 180 --rejoin-timeout 240
 
 # real TLS-only PostgreSQL/Redis application-level check
 python benchmarks/mtls_validation.py
 ```
 
 The first `validate.py` model run was invalid because it used the internal
-`mock-primary-v1` name; the public model is `smart-chat`. The first fence
-attempt used a privileged container without host PID namespace; it did not
-stop the guest. Both are retained and excluded from the counts.
+`mock-primary-v1` name; the public model is `smart-chat`. The first replica
+fence attempt used a privileged container without host PID namespace; it did
+not stop the guest. The first leader-fence attempt exposed a stale running
+fence container with `HostConfig.PidMode` empty, so the fence logged a poweroff
+but the guest stayed up; `deploy.start_fence` now requires `true|host`. An
+intermediate leader run completed the fence but aborted in the harness on a
+`wait_ready` return-shape bug before writing JSON; that harness bug is fixed,
+the console traceback was retained during development, and no result from it is
+counted. All failed runs with raw JSON are retained and excluded from the
+counts.
 
 ## SHA-256 of raw evidence
 
@@ -68,7 +78,10 @@ stop the guest. Both are retained and excluded from the counts.
 | `fence-distributed-20261201T041238Z.json` | `22927CCF143449A089958B0AAB5EB9BB9809AB51219CDAC74E576F373EA61521` | No: guest not stopped |
 | `fence-distributed-20261201T042357Z.json` | `53BC3CE7C11B369E65EBCAC7774A04E147B18F529A99C8CF98AF6BD3B5156622` | Yes |
 | `fence-distributed-20261201T044146Z.json` | `D9D2207694EE21AE7BCC2B30175D76BDB6D70D32535879D8511973AE715B3A6C` | Yes |
+| `leader-fence-20261201T052149Z.json` | `BBF57AD9ECB11F267DF00B28A25EF943042F9FCE3F41C72B1D0251B6F2366C81` | No: fence did not stop guest (stale PID mode) |
+| `leader-fence-20261201T053004Z.json` | `1EDE7DEC4A92DAF6F3F7FCA10B5DC16BF65262AF7008644AE567437AC7A9AADC` | Yes: leader isolation pass |
 | `backup-restore-distributed-20261201T041131Z.json` | `89F0D46DE2007CBA7CEED460C4A1839A2A4BF20AB400ACF05398C0B84977CAC6` | Yes |
+| `backup-restore-distributed-20261201T053300Z.json` | `DF46FAF07035452C445A21617DFC14C49AE08D8C5199D8992521C0232DFAFA5E` | Yes: post-fence 300/300 |
 | `mtls-validation-20261201T024157Z.json` | `6099503437F7A45DDCC2F08A2E71DA69CB8DFC2CFBD0E1307AD5799F64BB79B4` | No: earlier failed run |
 | `mtls-validation-20261201T045035Z.json` | `5B45ACAF6FBF91980C2E3E7254562E3625375A6AF3B3E6C605FC73AE2FC5A407` | Yes: final pass |
 

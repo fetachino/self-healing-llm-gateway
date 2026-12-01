@@ -39,10 +39,12 @@ The full method, raw results, failed runs and non-claims are in
 measured gateway removal/re-entry 0.53-1.86 s / 0.48-1.98 s, PostgreSQL
 promotion 2.02-2.05 s (one run's 0.015 s is not a promotion latency; see that
 document), former-primary rejoin 2.16-2.61 s, Redis Sentinel promotion
-6.05-6.92 s, and deferred-queue recovery 51.45-64.73 s. Two explicit fencing
-runs stopped the guest after 80.94 s and 79.28 s; a failed earlier fencing
-attempt is retained. Logical PostgreSQL restore matched 295 requests and a
-TLS-only Redis RDB reload matched 211 keys.
+6.05-6.92 s, and deferred-queue recovery 51.45-64.73 s. Two replica fences
+stopped the guest after 80.94 s and 79.28 s. A leader-isolation run promoted a
+survivor at 25.42 s, rejected the old primary's write as read-only, stopped the
+old primary at 84.48 s, and rejoined it in 7.719 s; its earlier failed run is
+retained. Logical PostgreSQL restore matched 300 requests and a TLS-only Redis
+RDB reload matched 26 keys.
 
 This does not close A13. The guests share one physical host, etcd client/peer
 traffic is plaintext HTTP, HAProxy exists only on C, the gateway database URL is
@@ -341,9 +343,9 @@ This is an honest boundary statement, not a claim of production HA.
 | TLS termination | **TESTED ON SEPARATE VMs** | HTTPS health 200; plaintext, gateway-without-client-cert, PostgreSQL-without-client-cert and Redis-without-client-cert probes rejected. |
 | PostgreSQL promotion/recovery | **TESTED ON SEPARATE VMs** | Patroni 4.0.4 + PostgreSQL 16 synchronous mode; clean promotion observations 2.016 and 2.047 s, former-primary rejoin 2.156/2.516/2.610 s. One run reported 0.015 s from stop-return to the first `/primary`; that is an observation boundary, not a promotion latency. Traffic during promotion was 35.29-47.06%. |
 | Redis failover/persistence | **TESTED ON SEPARATE VMs** | Sentinel quorum promotion 6.047/6.140/6.922 s; former master became a slave; successful traffic during the window 9.23-14.75%. No zero-loss claim. |
-| Fencing/split brain | **TESTED WITH EXPLICIT LAB FENCE / PARTIAL** | Privileged `--pid=host` fence container stopped the guest after 80.94 s and 79.28 s; the surviving cluster stayed ready and idempotency stayed at one row. A failed earlier attempt (no host PID) is retained. This is a lab fence, not a managed power controller; etcd is still plaintext and no independent power/network fault was injected. |
+| Fencing/split brain | **TESTED WITH EXPLICIT LAB FENCE / PARTIAL** | Replica fences stopped the guest after 80.94 s and 79.28 s. Leader isolation promoted a survivor at 25.42 s, rejected the old primary write as read-only, stopped the old primary at 84.48 s and rejoined it in 7.719 s. A failed leader run (no host PID) is retained. The deployment now asserts `HostConfig.PidMode=host`. This is a lab fence, not a managed power controller; etcd is still plaintext and no independent power/network fault was injected. |
 | Queue recovery/duplicates | **TESTED ON SEPARATE VMs** | 51.453/64.734/62.063 s; each finished `succeeded`, one row, duplicate_rows 1, and replay true. This does not prove zero provider-side duplication. |
-| Backup/restore | **TESTED, LOGICAL/RDB ONLY** | PostgreSQL `pg_dump -Fc` restore matched 295 requests; Redis RDB TLS reload matched 211 keys and `redis-check-rdb` passed. Off-host, encrypted, PITR and RTO/RPO objectives are external. |
+| Backup/restore | **TESTED, LOGICAL/RDB ONLY** | An earlier PostgreSQL `pg_dump -Fc` restore matched 295 requests; a post-fence run matched 300/300 and reloaded 26/26 Redis keys with `redis-check-rdb` exit 0. Off-host, encrypted, PITR and RTO/RPO objectives are external. |
 | Secrets | **PARTIAL** | Generated local secrets and 30-day test certificates are ignored by Git. No secret-manager integration or automated rotation. |
 | Internal encryption | **PARTIAL** | PostgreSQL, Redis, gateway and HAProxy paths use mTLS as tested. Etcd client/peer traffic is plaintext HTTP. HAProxy PostgreSQL is TCP passthrough, so PostgreSQL, not HAProxy, verifies the client certificate. |
 | Dependency monitoring | **PARTIAL** | Six rules and local alert lifecycle evidence exist. No GatewayInstanceDown/TooFewHealthyGateways, replication-lag or Sentinel-quorum rule in the shipped set. |

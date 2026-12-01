@@ -45,8 +45,8 @@ is the older provenance record.
 | A9 | Genuine 64-5,000 concurrent connections plus service-level capacity | Raw-socket ramp and closed-loop capacity harness; breaker latency guard | Connection/pool tests; ramp/capacity scenarios; repeated guarded c32 | 5,000/5,000 HTTP 200, peak 5,001, TTFB p50 64.90 s/p95 79.24 s; c32 guarded 446/446 and 400/400; pool wait ~0.095 ms vs creation 243-1,788 ms; checkout p95 24.4-876 ms | `python benchmarks/connection_ramp.py`; `python benchmarks/service_capacity.py` | **COMPLETE** for local connection attainment/characterization | Host-contended, mock providers; not production capacity |
 | A10 | Sub-10 ms gateway overhead with phase separation and safe optimization | `backend/app/timing.py`, `Server-Timing`, phase CPU metrics, `scripts/gateway_overhead_probe.py`, `scripts/db_commit_probe.py`, `scripts/db_wal_probe.py` | Full SQLite/PostgreSQL suite; sequential wall/CPU; direct commit floor; WAL delta; queue/index experiments | Sub-10 **unmet**: p50 51.88-55.21 ms, p95 71.54-74.81 ms; direct commit 1.687/2.132 ms; gateway commit 20-40 ms; WAL 21,054.8 B/request; no safe retained optimization | `python scripts/gateway_overhead_probe.py`; `python scripts/db_commit_probe.py`; `python scripts/db_wal_probe.py` | **PARTIAL** | Sub-10 ms cannot be reached without a durability/product tradeoff; host, mock latency, WAL/fsync and serialization not fully separable |
 | A11 | Multi-worker consistency | Shared Redis/PostgreSQL state; `scripts/multi_worker_probe.py` | Two same-host processes; 80 requests; health sample deltas | 80/80; sample counts 135/135; delta 0 | `python scripts/multi_worker_probe.py` | **COMPLETE** for two same-host processes | Multi-host/multi-pod not tested |
-| A12 | Live OpenAI, Anthropic and Gemini success plus invoice-level cost | LiteLLM adapters; wire-level mocked tests; opt-in `scripts/live_provider_smoke.py` with bounded preflight | Live smoke only with funded keys; never print/commit; mocked tests are not a pass | Credential booleans all False; live smoke `SKIPPED`; no commercial call or invoice | `python scripts/live_provider_smoke.py` (not run) | **BLOCKED BY EXTERNAL PREREQUISITE** | No funded accounts/quota/invoice access; no billing evidence |
-| A13 | Multi-gateway HA, TLS, PostgreSQL recovery, Redis failover, health removal, secrets, backup, monitoring | Basic HA stack plus distributed Patroni/etcd, Redis Sentinel, HAProxy, two gateways, fence and harnesses in `deploy/ha/distributed/` | Three independent-VM failover runs; two fence passes; failure/negative TLS probes; backup/restore; earlier one-host drills retained | Gateway removal/re-entry 0.531-1.859 s / 0.484-1.984 s; PG clean promotion 2.016-2.047 s, rejoin 2.156-2.610 s; Redis promotion 6.047-6.922 s; queue 51.453-64.734 s; fence 79.28/80.94 s; PG restore 295/295, Redis 211/211 | `python deploy/ha/distributed/deploy.py`; `.../validate.py`; `.../fence_test.py`; `.../backup_restore.py` | **PARTIAL** | Same physical host/power/disk; etcd plaintext; HAProxy single-instance on C; DB URL pinned to C:5433; no off-host/PITR backup, secret manager or formal split-brain proof |
+| A12 | Live OpenAI, Anthropic and Gemini success plus invoice-level cost | LiteLLM adapters; wire-level mocked tests; opt-in `scripts/live_provider_smoke.py` with bounded preflight | Live smoke only with funded keys; never print/commit; mocked tests are not a pass | Credential booleans all False; default live-smoke preflight `SKIPPED`; no commercial call or invoice | `python scripts/live_provider_smoke.py` | **BLOCKED BY EXTERNAL PREREQUISITE** | No funded accounts/quota/invoice access; no billing evidence |
+| A13 | Multi-gateway HA, TLS, PostgreSQL recovery, Redis failover, health removal, secrets, backup, monitoring | Basic HA stack plus distributed Patroni/etcd, Redis Sentinel, HAProxy, two gateways, fence and harnesses in `deploy/ha/distributed/` | Three independent-VM failover runs; replica and leader-isolation fence passes; failure/negative TLS probes; backup/restore; earlier one-host drills retained | Gateway removal/re-entry 0.531-1.859 s / 0.484-1.984 s; PG clean promotion 2.016-2.047 s, rejoin 2.156-2.610 s; Redis promotion 6.047-6.922 s; queue 51.453-64.734 s; replica fence 79.28/80.94 s; leader isolation 25.42 s to new primary, old write rejected read-only, fence 84.48 s, rejoin 7.719 s, idempotency 1 row; PG restore 300/300, Redis 26/26 | `python deploy/ha/distributed/deploy.py`; `.../validate.py`; `.../fence_test.py`; `.../leader_fence_test.py`; `.../backup_restore.py` | **PARTIAL** | Same physical host/power/disk; etcd plaintext; HAProxy single-instance on C; DB URL pinned to C:5433; no off-host/PITR backup, secret manager or managed-power split-brain proof |
 | A14 | Actual alert delivery through Alertmanager/webhook: six alerts, labels, severity, routing, recovery, suppression, receiver-down | Six rules; `scripts/alert_six_rules.py`; `scripts/alerting_e2e.py`; `scripts/alert_repeat_probe.py` | Real rule lifecycles; direct API repeat/silence; receiver-down | Six rules passed real lifecycle 21:00:39-21:49:33 UTC; delivery 0.02-0.19 s; clear 44.70-348.61 s; fixed-budget rerun 6/6; silence expiry and receiver 0->1->0 | `python scripts/alert_six_rules.py`; `python scripts/alerting_e2e.py` | **COMPLETE for local Prometheus/Alertmanager/webhook path** | No production pager/email, Alertmanager clustering or on-call escalation |
 ## Phase requirement checklist
 
@@ -91,10 +91,11 @@ the project complete would contradict the evidence.
 
 **SUFFICIENT FOR THE LOCAL CLAIMS; INCOMPLETE FOR PRODUCTION.** The repository
 now has repeated, timestamped, raw evidence for SQLite/PostgreSQL tests, mTLS,
-three independent-VM failover runs, two fence passes, backup/restore and full
-quality gates. It does not have independent hardware/power, off-host backup,
-PITR, production load, commercial-provider calls, invoices, or a formal
-split-brain proof. No estimate is substituted for those missing measurements.
+three independent-VM failover runs, replica and leader-isolation fence drills,
+backup/restore and full quality gates. It does not have independent
+hardware/power, off-host backup, PITR, production load, commercial-provider
+calls, invoices, or a managed-power split-brain proof. No estimate is
+substituted for those missing measurements.
 
 ### Operational readiness
 
@@ -112,8 +113,8 @@ validation. A10's sub-10 ms target also remains unmet.
 | Ruff app/tests | pass |
 | Ruff format app/tests | 81 files formatted, check pass |
 | MyPy app | 39 source files, no issues |
-| SQLite pytest | **264 passed** |
-| PostgreSQL pytest | **264 passed** |
+| SQLite pytest | **265 passed** |
+| PostgreSQL pytest | **265 passed** |
 | Frontend Vitest | 4 passed |
 | Playwright | 6 passed |
 | Production build | 687.26 kB JS, 194.98 kB gzip; chunk-size warning |
@@ -123,8 +124,8 @@ validation. A10's sub-10 ms target also remains unmet.
 | Smoke (queue enabled) | ALL SMOKE CHECKS PASSED |
 | Alembic | head `c2a4e6f8b901`, no new operations |
 
-The full test count is 264, not the 255 recorded in the earlier v1.5 matrix;
-the new internal-TLS tests account for the increase.
+The full test count is 265, not the 255 recorded in the earlier v1.5 matrix;
+the new internal-TLS and host-PID fence-guard tests account for the increase.
 
 ## Evidence index
 
@@ -135,9 +136,12 @@ the new internal-TLS tests account for the increase.
 | `docs/evidence/ha-distributed-20261201T040356Z.json` | Independent-VM failover run 1 |
 | `docs/evidence/ha-distributed-20261201T040705Z.json` | Independent-VM failover run 2 |
 | `docs/evidence/ha-distributed-20261201T040920Z.json` | Independent-VM failover run 3 |
-| `docs/evidence/fence-distributed-20261201T042357Z.json` | Fence pass 1 |
-| `docs/evidence/fence-distributed-20261201T044146Z.json` | Fence pass 2 |
-| `docs/evidence/backup-restore-distributed-20261201T041131Z.json` | PostgreSQL dump/restore + Redis RDB check |
+| `docs/evidence/fence-distributed-20261201T042357Z.json` | Replica fence pass 1 |
+| `docs/evidence/fence-distributed-20261201T044146Z.json` | Replica fence pass 2 |
+| `docs/evidence/leader-fence-20261201T052149Z.json` | Retained failed leader-isolation run (fence lacked host PID) |
+| `docs/evidence/leader-fence-20261201T053004Z.json` | Leader-isolation fence pass; old write rejected, rejoin and idempotency verified |
+| `docs/evidence/backup-restore-distributed-20261201T041131Z.json` | PostgreSQL dump/restore + Redis RDB check (earlier) |
+| `docs/evidence/backup-restore-distributed-20261201T053300Z.json` | Post-leader-fence 300/300 PostgreSQL restore + 26/26 Redis reload |
 | `docs/evidence/mtls-validation-20261201T024157Z.json` | Retained failed mTLS attempt |
 | `docs/evidence/ha-distributed-20261201T035814Z.json` | Retained invalid 404 drill |
 | `docs/evidence/fence-distributed-20261201T041238Z.json` | Retained failed fence (no host PID) |
@@ -159,6 +163,7 @@ python deploy/ha/distributed/deploy.py
 python deploy/ha/distributed/validate.py
 python deploy/ha/distributed/backup_restore.py
 python deploy/ha/distributed/fence_test.py --node shg-node-a
+python deploy/ha/distributed/leader_fence_test.py --timeout 180 --rejoin-timeout 240
 python benchmarks/mtls_validation.py
 ```
 

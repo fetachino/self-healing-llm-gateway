@@ -15,7 +15,7 @@ Three topologies are kept deliberately separate:
 | --- | --- | --- |
 | Basic TLS/LB reference | `deploy/ha/docker-compose.yml` | Two gateways behind HAProxy, one PostgreSQL and one Redis. Demonstrates TLS termination, active health removal and re-entry. It does **not** promote PostgreSQL or Redis. |
 | Replicated simulation | `deploy/ha/replicated/docker-compose.yml` | Patroni + etcd PostgreSQL primary/standby, Redis primary + two replicas + three Sentinels, two gateways and HAProxy. Adds local automatic promotion, rejoin, partition and persistence drills. |
-| Independent-VM lab | `deploy/ha/distributed/` | Three separate VirtualBox guests, Patroni/etcd, Redis Sentinel, HAProxy and two mTLS gateways; repeated failover, fence, backup/restore and mTLS probes. Same physical host, so A13 remains PARTIAL. |
+| Independent-VM lab | `deploy/ha/distributed/` | Three separate VirtualBox guests, Patroni/etcd, Redis Sentinel, HAProxy and two mTLS gateways; repeated failover, replica and leader-isolation fence drills, backup/restore and mTLS probes. Same physical host, so A13 remains PARTIAL. |
 
 ## Basic TLS/LB reference
 
