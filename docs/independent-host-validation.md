@@ -259,6 +259,15 @@ path.
    hardware.
 7. **Mock providers only.** All traffic uses the deterministic mock fleet. No
    commercial-provider call, invoice or billing evidence was produced.
+8. **No Sentinel quorum-loss drill.** Sentinel is configured with quorum 2, but
+   only primary loss with all three Sentinels available was measured. Stopping
+   two Sentinels and then failing the master was not exercised; gateway behavior
+   with an unreachable/lost quorum is therefore unmeasured.
+9. **No fully unreachable old-primary fence case.** The leader drill dropped the
+   old primary's etcd traffic while its PostgreSQL port remained reachable, so
+   the direct write and poweroff were tested. A fence against a guest that is
+   unreachable on every management path was not exercised; the missing-host-PID
+   failure is a different failure mode.
 
 ## 9. Overall result
 
