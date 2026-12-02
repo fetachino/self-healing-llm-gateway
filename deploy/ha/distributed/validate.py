@@ -32,14 +32,14 @@ import redis
 DIST = Path(__file__).resolve().parent
 ROOT = DIST.parents[2]
 sys.path.insert(0, str(DIST))
-from deploy import NODES, docker, http_get, load_secrets  # noqa: E402
+from deploy import NODES, VIP, docker, http_get, load_secrets  # noqa: E402
 
 CERTS = DIST / ".generated" / "certs"
 CA = CERTS / "ca.crt"
 GATEWAY_CERT = CERTS / "gateway.crt"
 GATEWAY_KEY = CERTS / "gateway.key"
-LB = f"https://{NODES['shg-node-c']}:8443"
-STATS = f"http://{NODES['shg-node-c']}:8404/stats;csv"
+LB = f"https://{VIP}:8443"
+STATS = f"http://{VIP}:8404/stats;csv"
 SECRETS = load_secrets()
 AUTH = {"Authorization": f"Bearer {SECRETS['api_key']}"}
 ADMIN = {"X-Admin-Key": SECRETS["admin_key"]}
@@ -237,7 +237,7 @@ async def _pg_connection() -> asyncpg.Connection:
     context = ssl.create_default_context(cafile=str(CA))
     context.load_cert_chain(str(GATEWAY_CERT), str(GATEWAY_KEY))
     return await asyncpg.connect(
-        host=NODES["shg-node-c"],
+        host=VIP,
         port=5433,
         user="gateway",
         password=SECRETS["gateway_db"],
@@ -375,7 +375,7 @@ def tls_probes() -> dict[str, Any]:
             context.load_cert_chain(str(GATEWAY_CERT), str(GATEWAY_KEY))
         try:
             connection = await asyncpg.connect(
-                host=NODES["shg-node-c"],
+                host=VIP,
                 port=5433,
                 user="gateway",
                 password=SECRETS["gateway_db"],

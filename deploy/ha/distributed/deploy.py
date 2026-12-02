@@ -32,7 +32,13 @@ NODES = {
     "shg-node-b": "192.168.99.102",
     "shg-node-c": "192.168.99.103",
 }
+VIP = "192.168.99.100"
+LB_NODES = ("shg-node-a", "shg-node-c")
 SERVICES = [
+    "keepalived-a",
+    "keepalived-c",
+    "haproxy-a",
+    "haproxy-c",
     "haproxy",
     "gateway-a",
     "gateway-b",
@@ -168,7 +174,11 @@ def ensure_certs() -> Path:
     manifest = certs / "manifest.json"
     if manifest.exists():
         data = json.loads(manifest.read_text())
-        if all(ip in data.get("san_ip", []) for ip in NODES.values()):
+        if (
+            all(ip in data.get("san_ip", []) for ip in [*NODES.values(), VIP])
+            and (certs / "etcd-ca.crt").exists()
+            and (certs / "etcd-client.crt").exists()
+        ):
             return certs
     args = [
         str(Path(sys.executable)),
@@ -176,7 +186,7 @@ def ensure_certs() -> Path:
         "--out",
         str(certs),
     ]
-    for ip in NODES.values():
+    for ip in [*NODES.values(), VIP]:
         args.extend(["--ip", ip])
     run(args)
     return certs
@@ -192,6 +202,10 @@ restapi:
   connect_address: {ip}:8008
 etcd3:
   hosts: {','.join(f'{ip}:2379' for ip in NODES.values())}
+  protocol: https
+  cacert: /certs/etcd-ca.crt
+  cert: /certs/etcd-client.crt
+  key: /certs/etcd-client.key
 bootstrap:
   dcs:
     ttl: 30
@@ -351,13 +365,57 @@ backend postgres_primary
 """
 
 
+def keepalived_config(node: str) -> str:
+    """Active/passive VRRP instance for the public and database VIP.
+
+    Both HAProxy nodes are identical; keepalived only decides which one owns
+    the VIP. The VIP is a lab-local entry point, not an independent external
+    load balancer. A real deployment still needs a separately managed LB or
+    DNS service outside the PostgreSQL/Redis failure domain.
+    """
+    peer = next(value for value in LB_NODES if value != node)
+    priority = 150 if node == "shg-node-a" else 100
+    return f"""global_defs {{
+  router_id SHG_{node[-1].upper()}
+  enable_script_security
+  script_user root
+}}
+
+vrrp_script chk_haproxy {{
+  script "/usr/bin/nc -z 127.0.0.1 8443"
+  interval 1
+  timeout 2
+  fall 2
+  rise 2
+}}
+
+vrrp_instance SHG_VIP {{
+  state BACKUP
+  interface eth1
+  virtual_router_id 51
+  priority {priority}
+  advert_int 1
+  nopreempt
+  unicast_src_ip {NODES[node]}
+  unicast_peer {{
+    {NODES[peer]}
+  }}
+  virtual_ipaddress {{
+    {VIP}/24 dev eth1
+  }}
+  track_script {{
+    chk_haproxy
+  }}
+}}
+"""
+
+
 def gateway_env(node: str, secrets_: dict[str, str]) -> str:
-    ip = NODES[node]
     return (
         "\n".join(
             [
                 "SHG_ENVIRONMENT=production",
-                f"SHG_DATABASE_URL=postgresql+asyncpg://gateway:{secrets_['gateway_db']}@{NODES['shg-node-c']}:5433/gateway",
+                f"SHG_DATABASE_URL=postgresql+asyncpg://gateway:{secrets_['gateway_db']}@{VIP}:5433/gateway",
                 "SHG_DATABASE_SSL_CA_CERT=/certs/ca.crt",
                 "SHG_DATABASE_SSL_CLIENT_CERT=/certs/gateway.crt",
                 "SHG_DATABASE_SSL_CLIENT_KEY=/certs/gateway.key",
@@ -378,7 +436,7 @@ def gateway_env(node: str, secrets_: dict[str, str]) -> str:
                 "SHG_CORS_ORIGINS=https://localhost:8443",
                 "SHG_QUEUE_WORKER_ENABLED=true",
                 "SHG_QUEUE_WORKER_CONCURRENCY=2",
-                f"SHG_PUBLIC_BASE_URL=https://{ip}:8443",
+                f"SHG_PUBLIC_BASE_URL=https://{VIP}:8443",
                 "SHG_WEB_WORKERS=1",
             ]
         )
@@ -388,10 +446,13 @@ def gateway_env(node: str, secrets_: dict[str, str]) -> str:
 
 def prepare_node(node: str, certs: Path, secrets_: dict[str, str]) -> None:
     log(f"preparing {node}")
-    docker(node, "rm", "-f", f"fence-{node[-1]}", check=False)
+    # Stop every lab container before deleting its bind-mounted data/certificate
+    # directories. A still-running container can recreate a removed bind mount
+    # as root and make the next non-root upload fail.
+    docker(node, "rm", "-f", *SERVICES, f"fence-{node[-1]}", check=False)
     ssh(
         node,
-        f"sudo rm -rf '{BASE}' && mkdir -p '{BASE}/certs/{{pg,redis,gateway,haproxy}}' '{BASE}/configs' '{BASE}/data/{{patroni,redis,etcd,sentinel}}'",
+        f"sudo rm -rf '{BASE}' && mkdir -p '{BASE}/certs' '{BASE}/configs' '{BASE}/data' && sudo chown -R $(id -u):$(id -g) '{BASE}'",
     )
     server_crt = (certs / "server.crt").read_bytes()
     server_key = (certs / "server.key").read_bytes()
@@ -400,6 +461,11 @@ def prepare_node(node: str, certs: Path, secrets_: dict[str, str]) -> None:
     gateway_key = (certs / "gateway.key").read_bytes()
     repl_crt = (certs / "replicator.crt").read_bytes()
     repl_key = (certs / "replicator.key").read_bytes()
+    etcd_ca = (certs / "etcd-ca.crt").read_bytes()
+    etcd_server_crt = (certs / "etcd-server.crt").read_bytes()
+    etcd_server_key = (certs / "etcd-server.key").read_bytes()
+    etcd_client_crt = (certs / "etcd-client.crt").read_bytes()
+    etcd_client_key = (certs / "etcd-client.key").read_bytes()
     server_pem = server_crt + server_key
     client_pem = gateway_crt + gateway_key
     for directory, extra in (
@@ -411,6 +477,9 @@ def prepare_node(node: str, certs: Path, secrets_: dict[str, str]) -> None:
                 "ca.crt": ca,
                 "replicator.crt": repl_crt,
                 "replicator.key": repl_key,
+                "etcd-ca.crt": etcd_ca,
+                "etcd-client.crt": etcd_client_crt,
+                "etcd-client.key": etcd_client_key,
             },
         ),
         (
@@ -434,6 +503,16 @@ def prepare_node(node: str, certs: Path, secrets_: dict[str, str]) -> None:
             },
         ),
         ("haproxy", {"server.pem": server_pem, "client.pem": client_pem, "ca.crt": ca}),
+        (
+            "etcd",
+            {
+                "ca.crt": etcd_ca,
+                "server.crt": etcd_server_crt,
+                "server.key": etcd_server_key,
+                "client.crt": etcd_client_crt,
+                "client.key": etcd_client_key,
+            },
+        ),
     ):
         for filename, data in extra.items():
             write_remote(node, f"{BASE}/certs/{directory}/{filename}", data, "0600")
@@ -456,6 +535,10 @@ def prepare_node(node: str, certs: Path, secrets_: dict[str, str]) -> None:
     ssh(
         node,
         f"sudo chown -R 99:99 {BASE}/certs/haproxy && sudo chmod 700 {BASE}/certs/haproxy && sudo chmod 600 {BASE}/certs/haproxy/server.pem {BASE}/certs/haproxy/client.pem",
+    )
+    ssh(
+        node,
+        f"sudo chown -R 0:0 {BASE}/certs/etcd && sudo chmod 700 {BASE}/certs/etcd && sudo chmod 600 {BASE}/certs/etcd/server.key {BASE}/certs/etcd/client.key",
     )
     if node in NODES:
         write_remote(
@@ -484,11 +567,17 @@ def prepare_node(node: str, certs: Path, secrets_: dict[str, str]) -> None:
         node,
         f"sudo chown 999:999 {BASE}/configs/redis.conf {BASE}/configs/sentinel.conf && sudo chmod 600 {BASE}/configs/redis.conf {BASE}/configs/sentinel.conf",
     )
-    if node == "shg-node-c":
+    if node in LB_NODES:
         write_remote(
             node,
             f"{BASE}/configs/haproxy.cfg",
             haproxy_config(secrets_).encode(),
+            "0644",
+        )
+        write_remote(
+            node,
+            f"{BASE}/configs/keepalived.conf",
+            keepalived_config(node).encode(),
             "0644",
         )
     if node in ("shg-node-a", "shg-node-b"):
@@ -506,7 +595,7 @@ def start_fence(node: str) -> None:
     docker(node, "rm", "-f", name, check=False)
     ssh(node, f"sudo rm -rf '{BASE}/fence.sh'")
     write_remote(node, f"{BASE}/fence.sh", script.encode(), "0755")
-    endpoints = ",".join(f"http://{ip}:2379" for ip in NODES.values())
+    endpoints = ",".join(f"https://{ip}:2379" for ip in NODES.values())
     docker(
         node,
         "run",
@@ -523,13 +612,20 @@ def start_fence(node: str) -> None:
         "-e",
         f"ETCD_ENDPOINTS={endpoints}",
         "-e",
+        "ETCD_CACERT=/certs/ca.crt",
+        "-e",
+        "ETCD_CERT=/certs/client.crt",
+        "-e",
+        "ETCD_KEY=/certs/client.key",
+        "-e",
         "FENCE_FAILURES=10",
         "-e",
         "FENCE_INTERVAL_SECONDS=2",
         "-v",
         f"{BASE}/fence.sh:/fence.sh:ro",
-        "redis:7-alpine",
-        "sh",
+        "-v",
+        f"{BASE}/certs/etcd:/certs:ro",
+        "shg-fence:dist",
         "/fence.sh",
     )
     time.sleep(2)
@@ -612,6 +708,14 @@ def wait_until(label: str, predicate, timeout: float, interval: float = 2.0):
     raise RuntimeError(f"{label}: timed out; last={last!r}")
 
 
+def etcdctl_args() -> list[str]:
+    return [
+        "--cacert=/certs/ca.crt",
+        "--cert=/certs/client.crt",
+        "--key=/certs/client.key",
+    ]
+
+
 def wait_etcd() -> None:
     for node in NODES:
         wait_until(
@@ -621,7 +725,8 @@ def wait_etcd() -> None:
                 "exec",
                 f"etcd-{n[-1]}",
                 "etcdctl",
-                f"--endpoints=http://{NODES[n]}:2379",
+                f"--endpoints=https://{NODES[n]}:2379",
+                *etcdctl_args(),
                 "endpoint",
                 "health",
                 check=False,
@@ -634,7 +739,8 @@ def wait_etcd() -> None:
         "exec",
         "etcd-c",
         "etcdctl",
-        "--endpoints=" + ",".join(f"http://{ip}:2379" for ip in NODES.values()),
+        "--endpoints=" + ",".join(f"https://{ip}:2379" for ip in NODES.values()),
+        *etcdctl_args(),
         "endpoint",
         "health",
         "--write-out=json",
@@ -693,7 +799,12 @@ def main() -> int:
     tar_dir = Path(tempfile.mkdtemp(prefix="shg-dist-images-"))
     try:
         if not args.skip_load:
-            for image in ("shg-backend:dist", "shg-patroni:dist"):
+            for image in (
+                "shg-backend:dist",
+                "shg-patroni:dist",
+                "shg-fence:dist",
+                "shg-keepalived:dist",
+            ):
                 tar = tar_dir / (image.replace(":", "-") + ".tar")
                 log(f"saving {image}")
                 run(["docker", "save", image, "-o", str(tar)], timeout=900)
@@ -704,7 +815,7 @@ def main() -> int:
         if not args.skip_pull:
             for node in NODES:
                 images = ["redis:7-alpine", "quay.io/coreos/etcd:v3.5.17"]
-                if node == "shg-node-c":
+                if node in LB_NODES:
                     images.append("haproxy:2.9-alpine")
                 for image in images:
                     log(f"pulling {image} on {node}")
@@ -718,7 +829,7 @@ def main() -> int:
         for node in NODES:
             name = f"etcd-{node[-1]}"
             peer = ",".join(
-                f"etcd-{other[-1]}=http://{NODES[other]}:2380" for other in NODES
+                f"etcd-{other[-1]}=https://{NODES[other]}:2380" for other in NODES
             )
             docker(
                 node,
@@ -732,17 +843,27 @@ def main() -> int:
                 "host",
                 "-v",
                 f"{BASE}/data/etcd:/etcd-data",
+                "-v",
+                f"{BASE}/certs/etcd:/certs:ro",
                 "quay.io/coreos/etcd:v3.5.17",
                 "/usr/local/bin/etcd",
                 f"--name={name}",
                 "--data-dir=/etcd-data",
-                f"--listen-client-urls=http://{NODES[node]}:2379",
-                f"--advertise-client-urls=http://{NODES[node]}:2379",
-                f"--listen-peer-urls=http://{NODES[node]}:2380",
-                f"--initial-advertise-peer-urls=http://{NODES[node]}:2380",
+                f"--listen-client-urls=https://{NODES[node]}:2379",
+                f"--advertise-client-urls=https://{NODES[node]}:2379",
+                f"--listen-peer-urls=https://{NODES[node]}:2380",
+                f"--initial-advertise-peer-urls=https://{NODES[node]}:2380",
                 f"--initial-cluster={peer}",
                 "--initial-cluster-state=new",
                 "--initial-cluster-token=shg-distributed",
+                "--cert-file=/certs/server.crt",
+                "--key-file=/certs/server.key",
+                "--trusted-ca-file=/certs/ca.crt",
+                "--client-cert-auth",
+                "--peer-cert-file=/certs/server.crt",
+                "--peer-key-file=/certs/server.key",
+                "--peer-trusted-ca-file=/certs/ca.crt",
+                "--peer-client-cert-auth",
             )
         wait_etcd()
         for node in NODES:
@@ -918,25 +1039,52 @@ def main() -> int:
             120,
         )
 
-        docker(
-            "shg-node-c",
-            "run",
-            "-d",
-            "--name",
-            "haproxy",
-            "--restart",
-            "unless-stopped",
-            "--network",
-            "host",
-            "-v",
-            f"{BASE}/configs/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro",
-            "-v",
-            f"{BASE}/certs/haproxy:/certs:ro",
-            "haproxy:2.9-alpine",
-        )
+        for node in LB_NODES:
+            docker(
+                node,
+                "run",
+                "-d",
+                "--name",
+                f"haproxy-{node[-1]}",
+                "--restart",
+                "unless-stopped",
+                "--network",
+                "host",
+                "-v",
+                f"{BASE}/configs/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro",
+                "-v",
+                f"{BASE}/certs/haproxy:/certs:ro",
+                "haproxy:2.9-alpine",
+            )
+        for node in LB_NODES:
+            wait_until(
+                f"HAProxy stats on {node}",
+                lambda n=node: http_get(f"http://{NODES[n]}:8404/stats")[0] == 200,
+                90,
+            )
+            docker(
+                node,
+                "run",
+                "-d",
+                "--name",
+                f"keepalived-{node[-1]}",
+                "--restart",
+                "unless-stopped",
+                "--network",
+                "host",
+                "--cap-add",
+                "NET_ADMIN",
+                "--cap-add",
+                "NET_BROADCAST",
+                "--cap-add",
+                "NET_RAW",
+                "-v",
+                f"{BASE}/configs/keepalived.conf:/etc/keepalived/keepalived.conf:ro",
+                "shg-keepalived:dist",
+            )
         wait_until(
-            "HAProxy stats",
-            lambda: http_get(f"http://{NODES['shg-node-c']}:8404/stats")[0] == 200,
+            "VIP public entry point",
+            lambda: http_get(f"http://{VIP}:8404/stats")[0] == 200,
             90,
         )
 
@@ -947,9 +1095,7 @@ def main() -> int:
             .replace("SHG_ENVIRONMENT=production", "SHG_ENVIRONMENT=test")
             .replace("SHG_SEED_DEMO_DATA=false", "SHG_SEED_DEMO_DATA=true")
         )
-        seed_env = seed_env.replace(
-            f"@{NODES['shg-node-c']}:5433", f"@{NODES[primary]}:5432"
-        )
+        seed_env = seed_env.replace(f"@{VIP}:5433", f"@{NODES[primary]}:5432")
         write_remote(
             "shg-node-a", f"{BASE}/configs/seed.env", seed_env.encode(), "0600"
         )
@@ -1000,19 +1146,18 @@ def main() -> int:
             )
 
         wait_until(
-            "HAProxy external readiness",
-            lambda: https_get(f"https://{NODES['shg-node-c']}:8443/readyz", certs)[0]
-            == 200,
+            "HAProxy external readiness via VIP",
+            lambda: https_get(f"https://{VIP}:8443/readyz", certs)[0] == 200,
             120,
         )
-        status, body = https_get(f"https://{NODES['shg-node-c']}:8443/events", certs)
+        status, body = https_get(f"https://{VIP}:8443/events", certs)
         log(f"external probe status={status} body={body[:200]}")
         summary = {
             "finished_at": now(),
             "nodes": NODES,
             "primary": wait_patroni_primary(),
             "redis_master": wait_redis_master(secrets_["redis"]),
-            "ha_endpoint": f"https://{NODES['shg-node-c']}:8443",
+            "ha_endpoint": f"https://{VIP}:8443",
             "secrets_file": str(GEN / "secrets.json"),
             "certs": str(certs),
         }

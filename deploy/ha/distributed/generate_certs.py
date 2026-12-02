@@ -122,6 +122,10 @@ def main() -> int:
             ),
             critical=True,
         )
+        .add_extension(
+            x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key()),
+            critical=False,
+        )
         .sign(ca_key, hashes.SHA256())
     )
     _write_key(out / "ca.key", ca_key)
@@ -162,6 +166,73 @@ def main() -> int:
             cert.public_bytes(serialization.Encoding.PEM)
         )
 
+    # etcd gets a separate CA and identity so coordination-plane compromise or
+    # rotation does not also require replacing PostgreSQL/Redis/gateway trust.
+    etcd_ca_key = _key()
+    etcd_ca_cert = (
+        x509.CertificateBuilder()
+        .subject_name(_name("SHG etcd test CA"))
+        .issuer_name(_name("SHG etcd test CA"))
+        .public_key(etcd_ca_key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(dt.datetime.now(dt.UTC) - dt.timedelta(minutes=5))
+        .not_valid_after(dt.datetime.now(dt.UTC) + dt.timedelta(days=30))
+        .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+        .add_extension(
+            x509.KeyUsage(
+                digital_signature=True,
+                content_commitment=False,
+                key_encipherment=False,
+                data_encipherment=False,
+                key_agreement=False,
+                key_cert_sign=True,
+                crl_sign=True,
+                encipher_only=False,
+                decipher_only=False,
+            ),
+            critical=True,
+        )
+        .add_extension(
+            x509.SubjectKeyIdentifier.from_public_key(etcd_ca_key.public_key()),
+            critical=False,
+        )
+        .sign(etcd_ca_key, hashes.SHA256())
+    )
+    _write_key(out / "etcd-ca.key", etcd_ca_key)
+    (out / "etcd-ca.crt").write_bytes(
+        etcd_ca_cert.public_bytes(serialization.Encoding.PEM)
+    )
+
+    etcd_dns = ["etcd", "etcd-a", "etcd-b", "etcd-c", "localhost"]
+    etcd_san: list[x509.GeneralName] = [x509.DNSName(name) for name in etcd_dns]
+    for value in ips:
+        etcd_san.append(x509.IPAddress(ipaddress.ip_address(value)))
+    etcd_server_key = _key()
+    etcd_server_cert = _signed(
+        subject="shg-etcd-server",
+        key=etcd_server_key,
+        ca_cert=etcd_ca_cert,
+        ca_key=etcd_ca_key,
+        san=etcd_san,
+    )
+    _write_key(out / "etcd-server.key", etcd_server_key)
+    (out / "etcd-server.crt").write_bytes(
+        etcd_server_cert.public_bytes(serialization.Encoding.PEM)
+    )
+
+    etcd_client_key = _key()
+    etcd_client_cert = _signed(
+        subject="etcd-client",
+        key=etcd_client_key,
+        ca_cert=etcd_ca_cert,
+        ca_key=etcd_ca_key,
+        client=True,
+    )
+    _write_key(out / "etcd-client.key", etcd_client_key)
+    (out / "etcd-client.crt").write_bytes(
+        etcd_client_cert.public_bytes(serialization.Encoding.PEM)
+    )
+
     manifest = {
         "generated_at": dt.datetime.now(dt.UTC).isoformat(),
         "not_after": server_cert.not_valid_after_utc.isoformat(),
@@ -169,6 +240,10 @@ def main() -> int:
         "san_ip": ips,
         "server_serial": format(server_cert.serial_number, "x"),
         "ca_sha256": ca_cert.fingerprint(hashes.SHA256()).hex(),
+        "etcd_ca_sha256": etcd_ca_cert.fingerprint(hashes.SHA256()).hex(),
+        "etcd_server_serial": format(etcd_server_cert.serial_number, "x"),
+        "etcd_san_dns": etcd_dns,
+        "etcd_san_ip": ips,
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(json.dumps(manifest, indent=2))
