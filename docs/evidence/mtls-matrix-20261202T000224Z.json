@@ -1,0 +1,134 @@
+{
+  "certificate_fingerprints": {
+    "ca": "63ac517293e1ed2aa40ab96ab4e7d5191a32ae57960de0e87ba47b1a181957ed",
+    "expired_gateway": "2686cffadc891f3d85a304987d3ae1c6b81145c60e60da08aef0cc32747497b1",
+    "rotated_gateway": "86fdc88d3e4fc40f3157df896443f18a14de924f3e8b75c2111e18fcc75ded0b",
+    "server": "b68cb9d0a3218842c375eff5d5f9f4f63c2cd21b16ad3efc56290c959e2958ec",
+    "trusted_gateway": "7519bf3c9fd20816aff54ab7a1737172e17419c8ab2fd5497570f3e057d4b7b6",
+    "untrusted_ca": "6a2e263f38ab44629c658c2faeb4b2fefe4b05b7f8467a1f3575008a9dcad8a0"
+  },
+  "checks": {
+    "expired_pg_rejected": true,
+    "expired_redis_rejected": true,
+    "missing_pg_rejected": true,
+    "missing_redis_rejected": true,
+    "pg_san_mismatch_rejected": true,
+    "pg_san_ok": true,
+    "redis_san_mismatch_rejected": true,
+    "redis_san_ok": true,
+    "rotated_pg_accepted": true,
+    "rotated_redis_accepted": true,
+    "trusted_pg": true,
+    "trusted_redis": true,
+    "untrusted_pg_rejected": true,
+    "untrusted_redis_rejected": true,
+    "wrong_ca_pg_rejected": true,
+    "wrong_ca_redis_rejected": true
+  },
+  "finished_at": "2026-12-02T00:02:27.146214+00:00",
+  "method": "live distributed PostgreSQL 16 and Redis 7, direct node IPs; read-only probes",
+  "passed": true,
+  "primary": "192.168.99.103",
+  "redis_master": "192.168.99.103",
+  "results": {
+    "expired": {
+      "postgres": {
+        "connected": false,
+        "error": "ConnectionDoesNotExistError: connection was closed in the middle of operation",
+        "seconds": 0.047
+      },
+      "redis": {
+        "connected": false,
+        "error": "ConnectionError: Error while reading from 192.168.99.103:6379 : (1, '[SSL: SSLV3_ALERT_CERTIFICATE_EXPIRED] sslv3 alert certificate expired (_ssl.c:2580)')",
+        "seconds": 0.047
+      }
+    },
+    "missing": {
+      "postgres": {
+        "connected": false,
+        "error": "InvalidAuthorizationSpecificationError: connection requires a valid client certificate",
+        "seconds": 0.063
+      },
+      "redis": {
+        "connected": false,
+        "error": "ConnectionError: Error while reading from 192.168.99.103:6379 : (1, '[SSL: TLSV13_ALERT_CERTIFICATE_REQUIRED] tlsv13 alert certificate required (_ssl.c:2580)')",
+        "seconds": 0.047
+      }
+    },
+    "rotated": {
+      "postgres": {
+        "connected": true,
+        "seconds": 0.14,
+        "value": 1
+      },
+      "redis": {
+        "connected": true,
+        "seconds": 0.094
+      }
+    },
+    "san": {
+      "postgres_san_mismatch": {
+        "exit_code": 1,
+        "output": "Connecting to 192.168.99.103\nCan't use SSL_get_servername\ndepth=0 CN=shg-server\nverify error:num=62:hostname mismatch\n100000000A000000:error:0A000086:SSL routines:tls_post_process_server_certificate:certificate verify failed:ssl/statem/statem_clnt.c:2124:\n",
+        "rejected": true,
+        "seconds": 0.063
+      },
+      "postgres_san_ok": {
+        "exit_code": 0,
+        "output": "Connecting to 192.168.99.103\nCan't use SSL_get_servername\nCONNECTION ESTABLISHED\nProtocol version: TLSv1.3\nCiphersuite: TLS_AES_256_GCM_SHA384\nRequested Signature Algorithms: id-ml-dsa-65:id-ml-dsa-87:id-ml-dsa-44:ECDSA+SHA256:ECDSA+SHA384:ECDSA+SHA512:ed25519:ed448:ecdsa_brainpoolP256r1_sha256:ecdsa_brainpoolP384r1_sha384:ecdsa_brainpoolP512r1_sha512:rsa_pss_pss_sha256:rsa_pss_pss_sha384:rsa_pss_pss_sha512:RSA-PSS+SHA256:RSA-PSS+SHA384:RSA-PSS+SHA512:RSA+SHA256:RSA+SHA384:RSA+SHA512\nPeer certificate: CN=shg-server\nHash used: SHA256\nSignature type: rsa_pss_rsae_sha256\nVerification: OK\nPeer Temp Key: ECDH, prime256v1, 256 bits\nDONE\n",
+        "passed": true,
+        "seconds": 0.125
+      },
+      "redis_san_mismatch": {
+        "exit_code": 1,
+        "output": "Connecting to 192.168.99.103\nCan't use SSL_get_servername\ndepth=0 CN=shg-server\nverify error:num=62:hostname mismatch\n100000000A000000:error:0A000086:SSL routines:tls_post_process_server_certificate:certificate verify failed:ssl/statem/statem_clnt.c:2124:\n",
+        "rejected": true,
+        "seconds": 0.047
+      },
+      "redis_san_ok": {
+        "exit_code": 0,
+        "output": "Connecting to 192.168.99.103\nCan't use SSL_get_servername\nCONNECTION ESTABLISHED\nProtocol version: TLSv1.3\nCiphersuite: TLS_AES_256_GCM_SHA384\nRequested Signature Algorithms: id-ml-dsa-65:id-ml-dsa-87:id-ml-dsa-44:ECDSA+SHA256:ECDSA+SHA384:ECDSA+SHA512:ed25519:ed448:ecdsa_brainpoolP256r1_sha256:ecdsa_brainpoolP384r1_sha384:ecdsa_brainpoolP512r1_sha512:rsa_pss_pss_sha256:rsa_pss_pss_sha384:rsa_pss_pss_sha512:RSA-PSS+SHA256:RSA-PSS+SHA384:RSA-PSS+SHA512:RSA+SHA256:RSA+SHA384:RSA+SHA512\nPeer certificate: CN=shg-server\nHash used: SHA256\nSignature type: rsa_pss_rsae_sha256\nVerification: OK\nNegotiated TLS1.3 group: X25519MLKEM768\nDONE\n",
+        "passed": true,
+        "seconds": 0.109
+      }
+    },
+    "trusted": {
+      "postgres": {
+        "connected": true,
+        "seconds": 0.171,
+        "value": 1
+      },
+      "redis": {
+        "connected": true,
+        "seconds": 0.094
+      }
+    },
+    "untrusted_ca": {
+      "postgres": {
+        "connected": false,
+        "error": "ConnectionDoesNotExistError: connection was closed in the middle of operation",
+        "seconds": 0.046
+      },
+      "redis": {
+        "connected": false,
+        "error": "ConnectionError: Error while reading from 192.168.99.103:6379 : (1, '[SSL: TLSV1_ALERT_UNKNOWN_CA] tlsv1 alert unknown ca (_ssl.c:2580)')",
+        "seconds": 0.047
+      }
+    },
+    "wrong_ca_client_trust": {
+      "postgres": {
+        "connected": false,
+        "error": "SSLCertVerificationError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate in certificate chain (_ssl.c:1010)",
+        "seconds": 0.016
+      },
+      "redis": {
+        "connected": false,
+        "error": "ConnectionError: Error 1 connecting to 192.168.99.103:6379. [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate in certificate chain (_ssl.c:1010).",
+        "seconds": 0.062
+      }
+    }
+  },
+  "secrets_written": false,
+  "started_at": "2026-12-02T00:02:25.837765+00:00",
+  "trust_store_change": "not performed; live PG/Redis CA replacement was out of scope for this read-only drill"
+}

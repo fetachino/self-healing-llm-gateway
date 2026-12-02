@@ -347,7 +347,7 @@ This is an honest boundary statement, not a claim of production HA.
 | Queue recovery/duplicates | **TESTED ON SEPARATE VMs** | 51.453/64.734/62.063 s; each finished `succeeded`, one row, duplicate_rows 1, and replay true. This does not prove zero provider-side duplication. |
 | Backup/restore | **TESTED, LOGICAL/RDB ONLY** | An earlier PostgreSQL `pg_dump -Fc` restore matched 295 requests; a post-fence run matched 300/300 and reloaded 26/26 Redis keys with `redis-check-rdb` exit 0. Off-host, encrypted, PITR and RTO/RPO objectives are external. |
 | Secrets | **PARTIAL** | Generated local secrets and 30-day test certificates are ignored by Git. No secret-manager integration or automated rotation. |
-| Internal encryption | **PARTIAL** | PostgreSQL, Redis, gateway and HAProxy paths use mTLS as tested. Etcd client/peer traffic is plaintext HTTP. HAProxy PostgreSQL is TCP passthrough, so PostgreSQL, not HAProxy, verifies the client certificate. |
+| Internal encryption | **PARTIAL** | PostgreSQL, Redis, gateway and HAProxy paths use mTLS as tested. Live matrix (PG, Redis, gateway): 24/24; trusted and rotated client accepted; missing, untrusted-CA, expired and wrong-CA client trust rejected; SAN mismatch rejected. Etcd client/peer traffic is plaintext HTTP. Server trust-store replacement, server/CA rotation and external HAProxy rotation were not performed. HAProxy PostgreSQL is TCP passthrough, so PostgreSQL verifies the client certificate. |
 | Dependency monitoring | **PARTIAL** | Six rules and local alert lifecycle evidence exist. No GatewayInstanceDown/TooFewHealthyGateways, replication-lag or Sentinel-quorum rule in the shipped set. |
 
 The distributed guests share one physical Windows host and virtual switch. They

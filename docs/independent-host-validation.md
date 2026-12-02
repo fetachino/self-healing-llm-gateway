@@ -69,6 +69,35 @@ Redis 7 containers and runs the application's own DB/Redis code against them.
 The final run is `docs/evidence/mtls-validation-20261201T045035Z.json`; the
 earlier failed run `...024157Z.json` is retained and is not counted as a pass.
 
+`mtls_matrix.py` added read-only probes against the live PostgreSQL primary and
+Redis master over their direct node addresses. The final run is
+`docs/evidence/mtls-matrix-20261202T000450Z.json` (all 24 assertions true; the
+earlier `...000224Z.json` and `...000328Z.json` passes are retained but not
+counted because they lacked the full three-path matrix):
+
+| Probe | PostgreSQL | Redis | Gateway `readyz` |
+| --- | --- | --- | --- |
+| Lab gateway certificate | accepted, `SELECT 1` | accepted, `PING` | 200 |
+| No client certificate | rejected | rejected | rejected |
+| Client certificate signed by an untrusted CA | rejected | rejected | rejected |
+| Expired client certificate | rejected | rejected | rejected |
+| Client trusting a different CA for the server | rejected | rejected | rejected |
+| Rotated client certificate, same lab CA | accepted | accepted | 200 |
+| Server identity matches SAN | accepted | accepted | accepted |
+| Wrong hostname / SAN mismatch | rejected | rejected | rejected |
+
+The PostgreSQL server log independently records `unable to get local issuer
+certificate` for the untrusted certificate, `certificate has expired` for the
+expired certificate and `connection requires a valid client certificate` for the
+missing certificate. Redis returned `unknown ca`, `certificate expired` and
+`certificate required` alerts.
+
+This matrix rotates a **client** certificate and exercises server-side rejection
+of untrusted and expired client certificates. It does **not** replace the trust
+store on the running PostgreSQL or Redis servers, does not rotate the server
+certificate or CA, and does not test external HAProxy certificate rotation.
+Those remain explicit gaps; no "certificate rotation complete" claim is made.
+
 ## 4. Repeated failover drill
 
 Three complete runs used the same topology and the public `smart-chat` model:

@@ -1,6 +1,6 @@
 # Independent-VM evidence provenance
 
-Recorded 2026-12-01. Base commit: `842541714ff6e4f7c8ad4ef0f4f6dda5dd77198c`.
+Recorded 2026-12-01; live mTLS matrix added 2026-12-02. Base commit: `842541714ff6e4f7c8ad4ef0f4f6dda5dd77198c`.
 The evidence was produced from branch `feature/independent-host-validation`;
 the raw files are committed unchanged. This note is the environment and
 command provenance for the A13 distributed lab. It is not a production
@@ -53,6 +53,9 @@ python deploy/ha/distributed/leader_fence_test.py --timeout 180 --rejoin-timeout
 
 # real TLS-only PostgreSQL/Redis application-level check
 python benchmarks/mtls_validation.py
+
+# live distributed client-certificate matrix
+python deploy/ha/distributed/mtls_matrix.py
 ```
 
 The first `validate.py` model run was invalid because it used the internal
@@ -84,6 +87,9 @@ counts.
 | `backup-restore-distributed-20261201T053300Z.json` | `DF46FAF07035452C445A21617DFC14C49AE08D8C5199D8992521C0232DFAFA5E` | Yes: post-fence 300/300 |
 | `mtls-validation-20261201T024157Z.json` | `6099503437F7A45DDCC2F08A2E71DA69CB8DFC2CFBD0E1307AD5799F64BB79B4` | No: earlier failed run |
 | `mtls-validation-20261201T045035Z.json` | `5B45ACAF6FBF91980C2E3E7254562E3625375A6AF3B3E6C605FC73AE2FC5A407` | Yes: final pass |
+| `mtls-matrix-20261202T000224Z.json` | `C8251D32085B31207BFE1CD93C2D57687A0AA0A276190919417571D26B48EA8A` | No: pass without server-log capture; superseded |
+| `mtls-matrix-20261202T000328Z.json` | `82B81F768229690F93BC48E8C8BBD57E0D4C0775CB5715A1BDCDD077F01D3391` | No: PG/Redis only; superseded |
+| `mtls-matrix-20261202T000450Z.json` | `71D20181863FE7718149BDCD957863A8EE5AC1DA72D7315FB052F437BBC735E4` | Yes: final PG/Redis/gateway matrix |
 
 Hashes are over the files as committed. Do not rewrite timestamps inside raw
 JSON to make them look consistent.
