@@ -46,7 +46,7 @@ is the older provenance record.
 | A10 | Sub-10 ms gateway overhead with phase separation and safe optimization | `backend/app/timing.py`, `Server-Timing`, phase CPU metrics, `scripts/gateway_overhead_probe.py`, `scripts/db_commit_probe.py`, `scripts/db_wal_probe.py` | Full SQLite/PostgreSQL suite; sequential wall/CPU; direct commit floor; WAL delta; queue/index experiments | Sub-10 **unmet**: p50 51.88-55.21 ms, p95 71.54-74.81 ms; direct commit 1.687/2.132 ms; gateway commit 20-40 ms; WAL 21,054.8 B/request; no safe retained optimization | `python scripts/gateway_overhead_probe.py`; `python scripts/db_commit_probe.py`; `python scripts/db_wal_probe.py` | **PARTIAL** | Sub-10 ms cannot be reached without a durability/product tradeoff; host, mock latency, WAL/fsync and serialization not fully separable |
 | A11 | Multi-worker consistency | Shared Redis/PostgreSQL state; `scripts/multi_worker_probe.py` | Two same-host processes; 80 requests; health sample deltas | 80/80; sample counts 135/135; delta 0 | `python scripts/multi_worker_probe.py` | **COMPLETE** for two same-host processes | Multi-host/multi-pod not tested |
 | A12 | Live OpenAI, Anthropic and Gemini success plus invoice-level cost | LiteLLM adapters; wire-level mocked tests; opt-in `scripts/live_provider_smoke.py` with bounded preflight | Live smoke only with funded keys; never print/commit; mocked tests are not a pass | Credential booleans all False; default live-smoke preflight `SKIPPED`; no commercial call or invoice | `python scripts/live_provider_smoke.py` | **BLOCKED BY EXTERNAL PREREQUISITE** | No funded accounts/quota/invoice access; no billing evidence |
-| A13 | Multi-gateway HA, TLS, PostgreSQL recovery, Redis failover, health removal, secrets, backup, monitoring | Basic HA stack plus distributed Patroni/etcd, Redis Sentinel, HAProxy, two gateways, fence and harnesses in `deploy/ha/distributed/` | Three independent-VM failover runs; replica and leader-isolation fence passes; trusted/missing/untrusted/expired/wrong-CA/rotated/SAN TLS probes; backup/restore; earlier one-host drills retained | Gateway removal/re-entry 0.531-1.859 s / 0.484-1.984 s; PG clean promotion 2.016-2.047 s, rejoin 2.156-2.610 s; Redis promotion 6.047-6.922 s; queue 51.453-64.734 s; replica fence 79.28/80.94 s; leader isolation 25.42 s to new primary, old write rejected read-only, fence 84.48 s, rejoin 7.719 s, idempotency 1 row; live mTLS matrix 24/24 (PG, Redis, gateway); PG restore 300/300, Redis 26/26 | `python deploy/ha/distributed/deploy.py`; `.../validate.py`; `.../fence_test.py`; `.../leader_fence_test.py`; `.../mtls_matrix.py`; `.../backup_restore.py` | **PARTIAL** | Same physical host/power/disk; etcd plaintext; HAProxy single-instance on C; DB URL pinned to C:5433; no off-host/PITR backup, secret manager or managed-power split-brain proof |
+| A13 | Multi-gateway HA, TLS, PostgreSQL recovery, Redis failover, health removal, secrets, backup, monitoring | Distributed Patroni/etcd with etcd mTLS, Redis Sentinel, two HAProxy/keepalived nodes, two mTLS gateways, fence and pinned harnesses in `deploy/ha/distributed/` | Three independent-VM failover runs; dual-LB failover; replica, leader-isolation and fully unreachable host-API fence; no-promotion failure gate; trusted/missing/untrusted/expired/wrong-CA/rotated/SAN TLS probes; etcd mTLS and peer-CA replacement; Sentinel quorum loss/recovery; encrypted off-host PITR with corruption rejection; gateway CA/server/client rotation; backup/restore; earlier one-host drills retained | Gateway removal/re-entry 0.531-1.859 s / 0.484-1.984 s; PG clean promotion 2.016-2.047 s, rejoin 2.156-2.610 s; Redis promotion 6.047-6.922 s; queue 51.453-64.734 s; dual-LB owner transition 0.25-0.48 s, readiness after owner 0.05-0.06 s, stop-start to ready 1.88/11.19 s (36/37 and 6/6 probes); unreachable-primary poweroff 0.28 s, promotion 3.05 s, rejoin 13.48 s, no-promotion gate 28.27 s; Sentinel quorum loss 38/38 success while master healthy, zero promotion and 140 fast 503s when master down; etcd peer-CA rejection and 3/3 restore; off-host PITR RTO 3.59 s, target-age RPO 19.02 s, corruption rejected; gateway rotation new server/client accepted, old client overlap accepted; live mTLS matrix 24/24 (PG, Redis, gateway); PG restore 300/300, Redis 26/26 | `python deploy/ha/distributed/deploy.py`; `.../validate.py`; `.../fence_test.py`; `.../leader_fence_test.py`; `.../unreachable_fence.py`; `.../lb_failover.py`; `.../sentinel_quorum.py`; `.../etcd_mtls_test.py`; `.../offhost_pitr.py`; `.../rotate_gateway_mtls.py`; `.../mtls_matrix.py`; `.../backup_restore.py` | **PARTIAL** | Still one physical Windows host/power/network/disk domain; fence is `VBoxManage`, not managed power/STONITH; off-host archive is same host with no schedule/retention/KMS; etcd and PostgreSQL/Redis server CAs not rotated online; no secret manager or formal split-brain proof |
 | A14 | Actual alert delivery through Alertmanager/webhook: six alerts, labels, severity, routing, recovery, suppression, receiver-down | Six rules; `scripts/alert_six_rules.py`; `scripts/alerting_e2e.py`; `scripts/alert_repeat_probe.py` | Real rule lifecycles; direct API repeat/silence; receiver-down | Six rules passed real lifecycle 21:00:39-21:49:33 UTC; delivery 0.02-0.19 s; clear 44.70-348.61 s; fixed-budget rerun 6/6; silence expiry and receiver 0->1->0 | `python scripts/alert_six_rules.py`; `python scripts/alerting_e2e.py` | **COMPLETE for local Prometheus/Alertmanager/webhook path** | No production pager/email, Alertmanager clustering or on-call escalation |
 ## Phase requirement checklist
 
@@ -92,19 +92,21 @@ the project complete would contradict the evidence.
 **SUFFICIENT FOR THE LOCAL CLAIMS; INCOMPLETE FOR PRODUCTION.** The repository
 now has repeated, timestamped, raw evidence for SQLite/PostgreSQL tests, mTLS,
 three independent-VM failover runs, replica and leader-isolation fence drills,
-backup/restore and full quality gates. It does not have independent
-hardware/power, off-host backup, PITR, production load, commercial-provider
-calls, invoices, or a managed-power split-brain proof. No estimate is
-substituted for those missing measurements.
+backup/restore and full quality gates, including encrypted off-host PITR. It does not have
+independent hardware/power, an off-site backup service, production load,
+commercial-provider calls, invoices, or a managed-power split-brain proof. No
+estimate is substituted for those missing measurements.
 
 ### Operational readiness
 
-**NOT PRODUCTION-READY.** The lab is reproducible and observable, but production
-deployment still needs: independent physical/zone failure domains; etcd TLS;
-redundant HAProxy/entry path (and no hard-coded C:5433 DB route); off-host
-encrypted backups with PITR; a secret manager plus certificate rotation;
-capacity/load validation on production hardware; and funded provider/billing
-validation. A10's sub-10 ms target also remains unmet.
+**NOT PRODUCTION-READY.** The lab is reproducible and observable. Etcd mTLS,
+dual HAProxy/keepalived, VIP-based DB routing, encrypted off-host PITR and scoped
+gateway/etcd rotation are now exercised. Production deployment still needs:
+independent physical/zone failure domains; managed power/STONITH; an off-site
+backup service with retention and KMS/HSM custody; a secret manager and broader
+certificate lifecycle automation; capacity/load validation on production
+hardware; and funded provider/billing validation. A10's sub-10 ms target also
+remains unmet.
 
 ## Quality gate snapshot (final tree)
 

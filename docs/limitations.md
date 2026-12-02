@@ -173,23 +173,23 @@ not multi-host HA. It now includes Patroni/etcd PostgreSQL promotion, Sentinel
 Redis promotion, gateway health removal and re-entry, ledger/idempotency
 durability probes, partition drills and two Redis AOF durability trials. It
 does **not** prove host or zone failure, power loss, external load-balancer
-failure, production discovery, PITR, formal fencing/STONITH, cross-host queue
-duplicates, secret-manager integration or internal mTLS between gateway and
-PostgreSQL/Redis. PostgreSQL promotion was observed at roughly 23-26 s and
-Redis promotion at roughly 20-25 s; a PostgreSQL partition still failed 24-32
-of 134 requests. Redis `appendfsync everysec` and asynchronous replication
-cannot guarantee zero loss; two clean 1,000-key trials are not an RPO=0 claim.
-A periodic lease sweep now recovers an expired running job without a gateway
-restart, and a synthetic stale job completed after a PostgreSQL promotion
-(`attempts=2`, one row). The probe injected the running row directly; HTTP
-acceptance across the failure and zero provider duplication are still not
-proven. Actual multi-host A13 remains **PARTIAL**. See
-`docs/ha-tls-recovery.md` for the explicit disposition.
+failure, production discovery, formal fencing/STONITH, cross-host queue
+duplicates or secret-manager integration. PostgreSQL promotion was observed at
+roughly 23-26 s and Redis promotion at roughly 20-25 s; a PostgreSQL partition
+still failed 24-32 of 134 requests. Redis `appendfsync everysec` and
+asynchronous replication cannot guarantee zero loss; two clean 1,000-key trials
+are not an RPO=0 claim. A periodic lease sweep now recovers an expired running
+job without a gateway restart, and a synthetic stale job completed after a
+PostgreSQL promotion (`attempts=2`, one row). The probe injected the running row
+directly; HTTP acceptance across the failure and zero provider duplication are
+still not proven. Actual multi-host A13 remains **PARTIAL**. See
+`docs/independent-host-validation.md` for the distributed-lab disposition.
 
 ## Backup and interruption drills are same-host
 
 The committed PostgreSQL restore, Redis RDB restore and process/datastore
 interruption drills run against disposable targets on the same Windows host.
-They prove the scripts, schema/row counts, restart behavior and bounded readiness,
-not cross-host disaster recovery, PostgreSQL PITR, Redis replication/failover,
-off-host encrypted retention or a tested RTO/RPO.
+They prove the scripts, schema/row counts, restart behavior and bounded
+readiness. The distributed lab additionally proves encrypted archive PITR into
+a clean container, but the archive is still on the same Windows host and is not
+an off-site disaster-recovery or retention service.

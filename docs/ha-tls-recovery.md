@@ -46,11 +46,16 @@ old primary at 84.48 s, and rejoined it in 7.719 s; its earlier failed run is
 retained. Logical PostgreSQL restore matched 300 requests and a TLS-only Redis
 RDB reload matched 26 keys.
 
-This does not close A13. The guests share one physical host, etcd client/peer
-traffic is plaintext HTTP, HAProxy exists only on C, the gateway database URL is
-pinned to C:5433, secrets are generated locally rather than supplied by a
-secret manager, and backups/PITR are not off-host. Those are explicit
-limitations, not hidden assumptions.
+This does not close A13. The guests share one physical host and power/network
+domain; etcd now uses mTLS with a peer-trust drill, HAProxy/keepalived runs on A
+and C behind a VIP, the database URL uses that VIP instead of `C:5433`, and an
+encrypted archive/PITR test lives outside the VMs. The remaining limits are
+that the archive is still on the same Windows host with no schedule/retention,
+the fence is a host API rather than managed power/STONITH, secrets are generated
+locally rather than supplied by a secret manager, and the public/PostgreSQL/
+Redis/etcd CAs were not rotated online. Those are explicit limitations, not
+hidden assumptions. See `docs/independent-host-validation.md` for the current
+evidence.
 
 ## Basic TLS/load-balancer reference
 
@@ -338,16 +343,16 @@ This is an honest boundary statement, not a claim of production HA.
 
 | Area | Status | Evidence / boundary |
 | --- | --- | --- |
-| Multiple gateway guests | **TESTED ON SEPARATE VMs / A13 PARTIAL** | Two gateways on VirtualBox guests A/B, HAProxy on guest C. Not independent hardware, power or network path. |
-| Load-balancer health removal | **TESTED ON SEPARATE VMs** | Three valid runs: gateway stopped 1.500/0.531/1.859 s, restart-ready 12.328/17.344/11.750 s, re-entry 1.453/1.984/0.484 s; 40/40 requests succeeded during each removal. HAProxy itself is single-instance on C. |
+| Multiple gateway guests | **TESTED ON SEPARATE VMs / A13 PARTIAL** | Two gateways on VirtualBox guests A/B; HAProxy/keepalived on A and C behind a VIP. Not independent hardware, power or network path. |
+| Load-balancer health removal and dual-LB failure | **TESTED ON SEPARATE VMs** | Three valid gateway-removal runs: stopped 1.500/0.531/1.859 s, restart-ready 12.328/17.344/11.750 s, re-entry 1.453/1.984/0.484 s; 40/40 requests succeeded during each removal. A later HAProxy/keepalived drill moved the VIP in 0.25-0.48 s with 36/37 and 6/6 probes. Both proxies remain on one physical host. |
 | TLS termination | **TESTED ON SEPARATE VMs** | HTTPS health 200; plaintext, gateway-without-client-cert, PostgreSQL-without-client-cert and Redis-without-client-cert probes rejected. |
 | PostgreSQL promotion/recovery | **TESTED ON SEPARATE VMs** | Patroni 4.0.4 + PostgreSQL 16 synchronous mode; clean promotion observations 2.016 and 2.047 s, former-primary rejoin 2.156/2.516/2.610 s. One run reported 0.015 s from stop-return to the first `/primary`; that is an observation boundary, not a promotion latency. Traffic during promotion was 35.29-47.06%. |
 | Redis failover/persistence | **TESTED ON SEPARATE VMs** | Sentinel quorum promotion 6.047/6.140/6.922 s; former master became a slave; successful traffic during the window 9.23-14.75%. No zero-loss claim. |
 | Fencing/split brain | **TESTED WITH EXPLICIT LAB FENCE / PARTIAL** | Replica fences stopped the guest after 80.94 s and 79.28 s. Leader isolation promoted a survivor at 25.42 s, rejected the old primary write as read-only, stopped the old primary at 84.48 s and rejoined it in 7.719 s. A failed leader run (no host PID) is retained. The deployment now asserts `HostConfig.PidMode=host`. This is a lab fence, not a managed power controller; etcd is still plaintext and no independent power/network fault was injected. |
 | Queue recovery/duplicates | **TESTED ON SEPARATE VMs** | 51.453/64.734/62.063 s; each finished `succeeded`, one row, duplicate_rows 1, and replay true. This does not prove zero provider-side duplication. |
-| Backup/restore | **TESTED, LOGICAL/RDB ONLY** | An earlier PostgreSQL `pg_dump -Fc` restore matched 295 requests; a post-fence run matched 300/300 and reloaded 26/26 Redis keys with `redis-check-rdb` exit 0. Off-host, encrypted, PITR and RTO/RPO objectives are external. |
+| Backup/restore | **TESTED, INCLUDING ENCRYPTED PITR** | An earlier PostgreSQL `pg_dump -Fc` restore matched 295 requests; a post-fence run matched 300/300 and reloaded 26/26 Redis keys. An AES-256-GCM archive outside the guests restored to a clean PostgreSQL in 3.59 s; truncated and bit-flipped archives were rejected. The archive is still on the same Windows host and has no schedule/retention/KMS, so this is not off-site disaster recovery. |
 | Secrets | **PARTIAL** | Generated local secrets and 30-day test certificates are ignored by Git. No secret-manager integration or automated rotation. |
-| Internal encryption | **PARTIAL** | PostgreSQL, Redis, gateway and HAProxy paths use mTLS as tested. Live matrix (PG, Redis, gateway): 24/24; trusted and rotated client accepted; missing, untrusted-CA, expired and wrong-CA client trust rejected; SAN mismatch rejected. Etcd client/peer traffic is plaintext HTTP. Server trust-store replacement, server/CA rotation and external HAProxy rotation were not performed. HAProxy PostgreSQL is TCP passthrough, so PostgreSQL verifies the client certificate. |
+| Internal encryption | **PARTIAL** | PostgreSQL, Redis, gateway, HAProxy and etcd paths use mTLS as tested. Live matrix (PG, Redis, gateway): 24/24; trusted and rotated client accepted; missing, untrusted-CA, expired and wrong-CA client trust rejected; SAN mismatch rejected. Etcd peer-CA replacement and a scoped gateway CA/server/client rotation were also exercised. Public listener, PostgreSQL/Redis server and etcd CA online rotation remain unperformed. HAProxy PostgreSQL is TCP passthrough, so PostgreSQL verifies the client certificate. |
 | Dependency monitoring | **PARTIAL** | Six rules and local alert lifecycle evidence exist. No GatewayInstanceDown/TooFewHealthyGateways, replication-lag or Sentinel-quorum rule in the shipped set. |
 
 The distributed guests share one physical Windows host and virtual switch. They

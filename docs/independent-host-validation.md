@@ -1,9 +1,12 @@
 # Independent-VM HA validation (v1.5.1)
 
 Status: **PARTIAL**. This document records genuine separate VirtualBox guests,
-not a one-host container simulation. It also states exactly where the test
-stops: the guests share one physical Windows host, etcd is plaintext, HAProxy
-is single-instance, and backups are not off-host. Do not read this as a
+not a one-host container simulation. The gateway/public and database entry
+points now have two HAProxy/keepalived nodes, etcd is mTLS-only, and encrypted
+backup/PITR is stored outside the guests. It also states exactly where the test
+stops: the guests share one physical Windows host and one power/network failure
+domain, there is no managed power/STONITH device, and the off-host archive is
+outside the VMs but still on the same Windows host. Do not read this as a
 production HA or disaster-recovery certification.
 
 ## 1. Environment and provenance
@@ -14,12 +17,12 @@ production HA or disaster-recovery certification.
 | Guests | `shg-node-a` 192.168.99.101, `shg-node-b` .102, `shg-node-c` .103 |
 | Guest runtime | Docker 19.03.12 on boot2docker; headless VirtualBox guests |
 | Database | PostgreSQL 16 in Patroni 4.0.4, synchronous mode, 3 etcd members |
-| Coordination | etcd v3.5.17; client/peer URLs are HTTP in this lab |
+| Coordination | etcd v3.5.17; separate client/peer CAs, SAN validation and mTLS on both listeners |
 | Cache/coordination | Redis 7.4.12, TLS-only listeners, 3 Sentinel members |
-| Proxy | HAProxy 2.9-alpine on guest C, HTTPS 8443 for gateways, TCP 5433 for PostgreSQL |
+| Proxy | HAProxy 2.9-alpine on guests A and C behind a keepalived VIP, HTTPS 8443 for gateways, TCP 5433 for PostgreSQL |
 | Gateway | `shg-backend:dist`, app 1.5.0, one worker per guest, uvicorn mTLS on 8000 |
 | Certificates | Test CA, 30-day server/gateway/replicator certificates; generated under the ignored `.generated/` directory |
-| Raw evidence | `docs/evidence/ha-distributed-*.json`, `fence-distributed-*.json`, `backup-restore-distributed-*.json`, `mtls-validation-*.json` |
+| Raw evidence | `docs/evidence/ha-distributed-*.json`, `fence-distributed-*.json`, `backup-restore-distributed-*.json`, `mtls-validation-*.json`, `etcd-mtls-*.json`, `sentinel-quorum-*.json`, `lb-failover-*.json`, `offhost-pitr-*.json`, `unreachable-fence-*.json`, `gateway-pki-rotation-*.json` |
 
 The three guests are separate OS instances with separate Docker daemons and
 separate failure at the guest level. They are **not** independent hardware,
@@ -36,6 +39,12 @@ python deploy/ha/distributed/deploy.py
 python deploy/ha/distributed/validate.py
 python deploy/ha/distributed/backup_restore.py
 python deploy/ha/distributed/fence_test.py --node shg-node-a
+python deploy/ha/distributed/lb_failover.py --out docs/evidence
+python deploy/ha/distributed/unreachable_fence.py --out docs/evidence
+python deploy/ha/distributed/sentinel_quorum.py --out docs/evidence
+python deploy/ha/distributed/etcd_mtls_test.py --out docs/evidence
+python deploy/ha/distributed/offhost_pitr.py --out docs/evidence
+python deploy/ha/distributed/rotate_gateway_mtls.py --out docs/evidence
 python benchmarks/mtls_validation.py
 ```
 
@@ -56,7 +65,7 @@ reproducible lab and is not a production upgrade procedure.
 | PostgreSQL via HAProxy 5433 with gateway certificate | `SELECT 1` returned 1 | End-to-end database mTLS |
 | Redis 6379 without client certificate | TLS alert `certificate required` | Redis TLS-only with `tls-auth-clients yes` |
 | Redis 6379 with gateway certificate | `PONG` | Client certificate accepted |
-| etcd 2379/2380 | Plain HTTP | **Not mTLS**; explicit gap |
+| etcd 2379/2380 | Rejected without a trusted client cert; accepted with the etcd client cert | mTLS on client and peer listeners, separate etcd CA |
 
 HAProxy does not inspect the PostgreSQL client certificate. That is deliberate:
 the PostgreSQL frontend has no TLS termination, and PostgreSQL's
@@ -94,9 +103,37 @@ missing certificate. Redis returned `unknown ca`, `certificate expired` and
 
 This matrix rotates a **client** certificate and exercises server-side rejection
 of untrusted and expired client certificates. It does **not** replace the trust
-store on the running PostgreSQL or Redis servers, does not rotate the server
-certificate or CA, and does not test external HAProxy certificate rotation.
-Those remain explicit gaps; no "certificate rotation complete" claim is made.
+store on the running PostgreSQL or Redis servers. Separate etcd and gateway
+rotation drills cover their own trust domains; the public HAProxy listener CA
+and the PostgreSQL/Redis server CA were not rotated in this lab.
+
+### 3.1 etcd mTLS and peer trust
+
+`generate_certs.py` now creates a separate etcd CA, server certificates for all
+three members/SANs, and client certificates for Patroni. `etcd_mtls_test.py`
+proves a client with no certificate is rejected, a client signed by a rogue CA
+is rejected, and a normal etcd client succeeds. It also replaces the peer CA on
+one member, observes that member report unhealthy with
+`certificate signed by unknown authority`, restores the CA, and waits for 3/3
+health. Passing evidence is
+`docs/evidence/etcd-mtls-20261202T042251Z.json`; the failed attempts before it
+are retained. The drill does not rotate the etcd CA or certificates online.
+
+### 3.2 Gateway internal server/client rotation
+
+`rotate_gateway_mtls.py` generates a second CA (`SHG rotation CA 2`) and new
+gateway server and HAProxy backend client certificates, installs an overlapping
+CA bundle on HAProxy and the gateways, then switches the gateway server and
+HAProxy client material. It verifies the new direct mTLS path and the public
+VIP with both old and new clients while old and new CAs overlap, then verifies
+that HAProxy accepts only the new CA for its backend connection. The gateway
+trust store intentionally keeps both CAs because that same file is also the
+outbound PostgreSQL/Redis trust store; removing the old CA there during this
+drill would break the data plane. The passing evidence is
+`docs/evidence/gateway-pki-rotation-20261202T045540Z.json`; earlier failed runs
+and their evidence files are retained. This is a scoped rotation, not a full
+PKI replacement: the public certificate, PostgreSQL/Redis server certificates
+and etcd CA were not rotated.
 
 ## 4. Repeated failover drill
 
@@ -178,8 +215,41 @@ restored 300/300 requests from a 110,335-byte dump in 5.25 s, and reloaded a
 The key count is lower than the earlier run because the Redis/TTL state had
 changed; it is a consistency check, not a fixed-size expectation.
 
-This is a logical dump plus RDB check, not PITR, not an off-host copy, and not
-an RTO/RPO proof. The restored PostgreSQL database was dropped after counting.
+This is a logical dump plus RDB check, not PITR and not an RTO/RPO proof. The
+restored PostgreSQL database was dropped after counting.
+
+### 6.1 Encrypted off-host archive and clean-target PITR
+
+`offhost_pitr.py` takes a physical `pg_basebackup -X stream`, copies the current
+WAL segment plus the base backup into a bundle, downloads it to the Windows
+host, and writes one AES-256-GCM archive under
+`C:\Users\abald\.shg-offhost\backups\`. The key is outside the repository and
+the guest VMs. The script truncates and bit-flips copies of the archive; both
+fail authentication with `InvalidTag` and are never restored.
+
+The restore target is a disposable PostgreSQL container on the other guest,
+with a separate port (55432), Unix-socket-only access and `ssl=off`. It restores
+the base backup, replays archived WAL to a recorded LSN, promotes, and checks
+that the marker committed at the target is present and a later marker is absent.
+Passing evidence is `docs/evidence/offhost-pitr-20261202T050029Z.json`:
+
+| Measurement | Result |
+| --- | --- |
+| Base backup | 6.89 s |
+| Bundle creation | 11.50 s, 6,417,611 bytes |
+| Encrypted archive | 6,417,866 bytes, AES-256-GCM |
+| Clean-target restore to ready | 3.59 s (RTO for this archive size) |
+| PITR target / later marker | 1 row present / 0 rows present |
+| Recovery-point age at archive close | 19.02 s (RPO measurement below) |
+| Truncated / bit-flipped archive | both rejected, no restore |
+
+The RPO number is the age of the selected commit target when the encrypted
+archive was closed, not a continuous WAL-shipping lag. It does not prove that a
+crash at an arbitrary instant loses at most 19 s; it proves the archive contains
+a consistent target and that recovery stops there. The archive is off-host with
+respect to the VMs but still on the same physical Windows host, so it does not
+survive loss of that host. There is no scheduled backup, retention policy,
+off-site copy or KMS/HSM-backed key custody.
 
 ## 7. Explicit fencing
 
@@ -237,42 +307,106 @@ container, or a network partition that also prevents the fence from reaching
 the guest. Etcd quorum plus Patroni still provides the normal single-leader
 path.
 
-## 8. Limitations and non-claims
+### 7.3 Fully unreachable former primary
+
+`unreachable_fence.py` pauses Patroni, drops all IPv4 traffic to and from the
+primary on the data network, and only then powers the guest off through the
+VirtualBox host API. The old primary therefore has no SSH, database, etcd or
+guest-side fence path. Passing evidence is
+`docs/evidence/unreachable-fence-20261202T042803Z.json`:
+
+| Check | Result |
+| --- | --- |
+| Old primary before / after | B / VirtualBox `Stopped`, SSH unavailable |
+| Host poweroff command | 0.156 s; guest state `poweroff` in 0.06 s |
+| Survivor promotion | C in 3.05 s |
+| Old primary restart and rejoin | 13.48 s as replica |
+| New primary idempotency rows | 1 after replay |
+| Failure gate: fence API unavailable, new primary isolated | no promotion for 28.27 s |
+| Failure gate cleanup | isolation removed, C remained primary |
+
+The failure gate is the important safety check: if the fence cannot be
+performed, Patroni does not promote a survivor. The fence is a host API
+(`VBoxManage controlvm poweroff`), not a managed power/STONITH controller, and
+the host API shares the physical Windows host with all guests.
+
+## 8. Dual HAProxy and keepalived
+
+`lb_failover.py` runs HAProxy and keepalived on guests A and C. Keepalived uses
+VRRP unicast on `eth1`, VRID 51, priorities A=150 and C=100, `nopreempt`, and
+moves the VIP `192.168.99.100`. The gateway database URL is
+`postgresql+asyncpg://...@192.168.99.100:5433/gateway`; it no longer contains
+the fixed `C:5433` address.
+
+The final passing run is `docs/evidence/lb-failover-20261202T050327Z.json`:
+
+| Failure | VIP owner transition | VIP ready after owner | Stop start to ready | Probe traffic |
+| --- | ---: | ---: | ---: | --- |
+| Stop HAProxy on A | A to C in 0.48 s | 0.05 s | 11.19 s | 36/37 (97.3%); one connect timeout |
+| Stop keepalived on C | C to A in 0.25 s | 0.06 s | 1.88 s | 6/6 |
+
+The 11.19 s includes the graceful `docker stop` before the VRRP transition;
+the post-transition readiness is 0.05 s. The HAProxy failure lost one client
+connection during the stop. The result shows the VIP path survives loss of one
+proxy or one VRRP daemon; it does not prove zero interruption. Both proxies are still guests
+on the same physical host, so this is not an independent network or power
+failure domain.
+
+## 9. Redis Sentinel quorum loss
+
+`sentinel_quorum.py` produced
+`docs/evidence/sentinel-quorum-20261202T012648Z.json`. With two Sentinels
+stopped, quorum is lost while the Redis master remains healthy: 38/38 requests
+succeeded in the 10.25 s window and the master did not move. With quorum still
+lost and the master stopped, no Sentinel promotion occurred for 25.61 s; all
+140 requests failed fast with HTTP 503 and the remaining Redis roles stayed
+`slave`. After both Sentinels were restarted, C was promoted in 3.78 s, the old
+master rejoined as a replica in 10.61 s, and 51/51 requests succeeded.
+
+Redis replication is asynchronous. The drill proves quorum-loss behavior and
+recovery, not zero data loss or an RPO guarantee. Sentinels and Redis still share
+the same physical host.
+
+## 10. Limitations and non-claims
 
 1. **Same physical host.** All guests share one Windows kernel host, CPU, RAM,
    disk and virtual switch. A host/power/disk failure is a total outage; this
    is not independent-host or multi-zone validation.
-2. **Etcd is plaintext HTTP.** Client and peer traffic is not mTLS. This is an
-   A13 security gap, even though PostgreSQL, Redis, gateway and external
-   HAProxy paths use mTLS.
-3. **HAProxy is single-instance on C.** Gateways use `C:5433` for PostgreSQL and
-   `C:8443` is the public entry point. A C failure removes both the proxy and
-   the only load-balancer path; this was not tested as an independent LB failure.
-4. **No off-host backup, encryption-at-rest test, PITR, or secret manager.**
-   Backups and certificates are lab-local; rotation is manual.
+2. **Etcd mTLS is not an automated PKI.** Client/peer trust, certificate
+   onboarding and CA replacement are manually driven and were tested by a
+   one-member trust-anchor drill, not by online certificate rotation or
+   revocation of a compromised etcd identity.
+3. **Both HAProxy/keepalived nodes share the physical host.** The VIP survives
+   one proxy or VRRP-daemon failure, but not Windows-host, power or virtual-switch
+   loss. The VIP is a lab-local address, not an externally managed load balancer.
+4. **The off-host archive is outside the VMs, not outside the host.** It does not
+   survive loss of the Windows host. There is no backup schedule, retention,
+   off-site copy, KMS/HSM key custody or automated restore service. The measured
+   RPO is the selected commit-target age at archive close, not continuous WAL
+   shipping lag.
 5. **No zero-loss claim.** PostgreSQL synchronous mode reduces loss but does not
    make RPO=0. Redis persistence is asynchronous and no AOF/RDB loss guarantee
    is claimed.
-6. **No formal split-brain proof.** The leader-isolation drill is positive
-   evidence, but no adversarial network partition plus managed power-controller
-   test was performed, and the fence is a lab container rather than STONITH
-   hardware.
+6. **No formal split-brain proof.** The host-API fence and the no-promotion
+   failure gate are positive evidence, but the fence is `VBoxManage`, not a
+   managed power/STONITH controller, and the host API shares the same physical
+   Windows host.
 7. **Mock providers only.** All traffic uses the deterministic mock fleet. No
    commercial-provider call, invoice or billing evidence was produced.
-8. **No Sentinel quorum-loss drill.** Sentinel is configured with quorum 2, but
-   only primary loss with all three Sentinels available was measured. Stopping
-   two Sentinels and then failing the master was not exercised; gateway behavior
-   with an unreachable/lost quorum is therefore unmeasured.
-9. **No fully unreachable old-primary fence case.** The leader drill dropped the
-   old primary's etcd traffic while its PostgreSQL port remained reachable, so
-   the direct write and poweroff were tested. A fence against a guest that is
-   unreachable on every management path was not exercised; the missing-host-PID
-   failure is a different failure mode.
+8. **Sentinel quorum-loss behavior is measured, not loss-bounded.** With quorum
+   lost the gateway returned fast 503s and no promotion occurred; Redis
+   replication remains asynchronous, so no RPO or bounded outage is claimed.
+9. **PKI rotation is scoped.** Gateway server/HAProxy client rotation and a
+   one-member etcd trust-anchor replacement were exercised. The public HAProxy
+   listener CA, PostgreSQL/Redis server certificates and the etcd CA were not
+   rotated online, and no secret manager or automated revocation exists.
 
-## 9. Overall result
+## 11. Overall result
 
 The independent-VM paths for gateway removal/re-entry, PostgreSQL promotion and
-rejoin, Redis Sentinel promotion, deferred-queue recovery, logical backup/restore
-and explicit leader/replica fencing are implemented and measured. The
-feature-domain caveats above keep A13 **PARTIAL**, not COMPLETE. The earlier one-host results remain in
+rejoin, dual-LB failover, Redis Sentinel promotion and quorum loss,
+etcd mTLS/peer trust, deferred-queue recovery, encrypted archive/PITR, and
+host-API fencing of an unreachable primary are implemented and measured. The
+shared physical-host, unmanaged power-control and scoped-PKI caveats above keep
+A13 **PARTIAL**, not COMPLETE. The earlier one-host results remain in
 `docs/v1.5.0-requirements-traceability.md` and are not replaced by this document.
