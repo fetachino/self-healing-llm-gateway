@@ -1,0 +1,14 @@
+{
+  "started_at": "2026-12-02T04:32:24.815896+00:00",
+  "method": "physical base backup plus WAL; AES-256-GCM off-host; PITR into a clean PostgreSQL instance",
+  "scope": "off-guest Windows host; still one physical machine",
+  "checks": {
+    "create_marker_table": "CREATE TABLE",
+    "base_backup": {
+      "seconds": 6.86
+    }
+  },
+  "primary": "shg-node-c",
+  "error": "RuntimeError: shg-node-c: docker cp patroni-c:/tmp/shg-base /var/lib/boot2docker/shg/backups/pitr-20261202T043224Z/base\nmkdir /var/lib/boot2docker/shg/backups/pitr-20261202T043224Z/base: permission denied\nexit status 1\n",
+  "traceback": "Traceback (most recent call last):\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\deploy\\ha\\distributed\\offhost_pitr.py\", line 182, in main\n    ssh_text(node, f\"docker cp patroni-{node[-1]}:/tmp/shg-base {work}/base\")\n  File \"D:\\SELF-HEALING LLM GATEWAY PROJECT\\deploy\\ha\\distributed\\offhost_pitr.py\", line 61, in ssh_text\n    raise RuntimeError(\nRuntimeError: shg-node-c: docker cp patroni-c:/tmp/shg-base /var/lib/boot2docker/shg/backups/pitr-20261202T043224Z/base\nmkdir /var/lib/boot2docker/shg/backups/pitr-20261202T043224Z/base: permission denied\nexit status 1\n\n"
+}

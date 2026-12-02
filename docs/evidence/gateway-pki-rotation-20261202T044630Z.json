@@ -1,0 +1,15 @@
+{
+  "started_at": "2026-12-02T04:46:30.525379+00:00",
+  "scope": "gateway server and HAProxy backend client rotation with a real CA overlap; PostgreSQL/Redis/etcd and public HAProxy listener CA unchanged",
+  "steps": {
+    "haproxy_bundle": "installed and restarted",
+    "gateway_server": {
+      "ok": false,
+      "error": "NameError: name 'ssl' is not defined",
+      "seconds": 90.05
+    }
+  },
+  "passed": false,
+  "error": "NameError: name 'ssl' is not defined",
+  "rollback": "old gateway and HAProxy material restored"
+}

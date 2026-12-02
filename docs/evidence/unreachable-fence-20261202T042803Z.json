@@ -1,0 +1,190 @@
+{
+  "started_at": "2026-12-02T04:28:03.624985+00:00",
+  "topology": "three VirtualBox guests on one Windows host; host power control is independent of the guest data network but not of the physical host",
+  "method": "pause Patroni; drop all IPv4 traffic to/from the 192.168.99.0/24 data network on the primary; VirtualBox controlvm poweroff; verify off; resume and promote",
+  "before": {
+    "primary": "shg-node-b",
+    "machine": "Running",
+    "boot_id": "93447dcb-896c-4de9-8250-4245a456a7ac",
+    "patroni": "+ Cluster: shg (7714510721172480028) -------+-----------+----+-----------+\n| Member    | Host           | Role         | State     | TL | Lag in MB |\n+-----------+----------------+--------------+-----------+----+-----------+\n| patroni-a | 192.168.99.101 | Replica      | streaming |  2 |         0 |\n| patroni-b | 192.168.99.102 | Leader       | running   |  2 |           |\n| patroni-c | 192.168.99.103 | Sync Standby | streaming |  2 |         0 |\n+-----------+----------------+--------------+-----------+----+-----------+\n",
+    "request": {
+      "ok": true,
+      "status": 200,
+      "node": "",
+      "replayed": "",
+      "request_id": "6df9cc45-838e-4f55-a87c-82342fa3db58",
+      "latency_ms": 563.0,
+      "body": ""
+    }
+  },
+  "isolation": {
+    "pause": {
+      "returncode": 0,
+      "stdout": "Success: cluster management is paused\n",
+      "stderr": ""
+    },
+    "iptables": {
+      "sudo iptables -I OUTPUT 1 -d 192.168.99.0/24 -j DROP": {
+        "returncode": 0,
+        "stderr": ""
+      },
+      "sudo iptables -I INPUT 1 -s 192.168.99.0/24 -j DROP": {
+        "returncode": 0,
+        "stderr": ""
+      }
+    },
+    "started_at": "2026-12-02T04:28:08.547582+00:00",
+    "powered_off_at": "2026-12-02T04:28:08.821092+00:00",
+    "ssh_after_fence": [
+      false,
+      6.25
+    ]
+  },
+  "fence": {
+    "poweroff": {
+      "node": "shg-node-b",
+      "interface": "VirtualBox controlvm poweroff",
+      "before": "running",
+      "command": {
+        "ok": true,
+        "returncode": 0,
+        "stdout": "",
+        "stderr": "0%...10%...20%...30%...40%...50%...60%...70%...80%...90%...100%\n",
+        "seconds": 0.156
+      }
+    },
+    "wait": {
+      "stopped": true,
+      "seconds": 0.06,
+      "observations": [
+        {
+          "elapsed_s": 0.06,
+          "state": "poweroff"
+        }
+      ]
+    },
+    "fenced": true,
+    "seconds": 0.28
+  },
+  "after": {
+    "resume": {
+      "returncode": 0,
+      "stdout": "Success: cluster management is resumed\n",
+      "stderr": "68.99.102 timed out. (connect timeout=None)')': /config\n2026-12-02 04:28:51,920 - WARNING - Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError(\"HTTPConnection(host='192.168.99.102', port=8008): Failed to establish a new connection: [Errno 113] Host is unreachable\")': /config\n2026-12-02 04:28:54,986 - WARNING - Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError(\"HTTPConnection(host='192.168.99.102', port=8008): Failed to establish a new connection: [Errno 113] Host is unreachable\")': /config\n2026-12-02 04:28:58,061 - WARNING - HTTPConnectionPool(host='192.168.99.102', port=8008): Max retries exceeded with url: /config (Caused by NewConnectionError(\"HTTPConnection(host='192.168.99.102', port=8008): Failed to establish a new connection: [Errno 113] Host is unreachable\"))\n2026-12-02 04:28:58,061 - WARNING - Member patroni-b is not accessible\n"
+    },
+    "promotion": {
+      "ok": true,
+      "primary": "shg-node-c",
+      "seconds": 3.05,
+      "observations": [
+        "shg-node-c"
+      ]
+    },
+    "new_primary": "shg-node-c",
+    "old_machine": "Stopped",
+    "old_ssh": [
+      false,
+      6.27
+    ],
+    "ready": {
+      "ok": true,
+      "seconds": 0.031,
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "idempotency": {
+      "first": {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "5f9c201b-c39f-4897-af3d-088bd80384a9",
+        "latency_ms": 422.0,
+        "body": ""
+      },
+      "replay": {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "true",
+        "request_id": "1a201a11-4666-4dd8-ba74-cef26af98289",
+        "latency_ms": 47.0,
+        "body": ""
+      },
+      "rows": 1
+    },
+    "machine_start": {
+      "returncode": 0,
+      "stderr": ""
+    },
+    "ssh_ready": true,
+    "ssh_seconds": 0.38,
+    "rejoined_as_replica": true,
+    "rejoin_seconds": 13.484,
+    "isolation_cleanup": {
+      "sudo iptables -D OUTPUT -d 192.168.99.0/24 -j DROP": {
+        "returncode": 1,
+        "stderr": "iptables: Bad rule (does a matching rule exist in that chain?).\nexit status 1\n"
+      },
+      "sudo iptables -D INPUT -s 192.168.99.0/24 -j DROP": {
+        "returncode": 1,
+        "stderr": "iptables: Bad rule (does a matching rule exist in that chain?).\nexit status 1\n"
+      }
+    },
+    "final_primary": "shg-node-c"
+  },
+  "failure_gate": {
+    "primary": "shg-node-c",
+    "pause": {
+      "returncode": 0,
+      "stdout": "Success: cluster management is paused\n",
+      "stderr": ""
+    },
+    "simulated_fence": {
+      "fenced": false,
+      "reason": "fencing API unavailable"
+    },
+    "isolation": {
+      "sudo iptables -I OUTPUT 1 -d 192.168.99.0/24 -j DROP": {
+        "returncode": 0,
+        "stderr": ""
+      },
+      "sudo iptables -I INPUT 1 -s 192.168.99.0/24 -j DROP": {
+        "returncode": 0,
+        "stderr": ""
+      }
+    },
+    "no_promotion": {
+      "blocked": true,
+      "seconds": 28.27,
+      "observations": [
+        "none",
+        "none",
+        "none",
+        "none",
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    "restore_isolation": {
+      "sudo iptables -D OUTPUT -d 192.168.99.0/24 -j DROP": {
+        "returncode": 0,
+        "stderr": ""
+      },
+      "sudo iptables -D INPUT -s 192.168.99.0/24 -j DROP": {
+        "returncode": 0,
+        "stderr": ""
+      }
+    },
+    "resume": {
+      "returncode": 0,
+      "stdout": "Success: cluster management is resumed\n",
+      "stderr": "2026-12-02 04:30:59,621 - ERROR - Request to server https://192.168.99.103:2379 failed: ReadTimeoutError(\"HTTPSConnectionPool(host='192.168.99.103', port=2379): Read timed out. (read timeout=3.3195513043368314)\")\n"
+    },
+    "final_primary": "shg-node-c",
+    "passed": true
+  },
+  "passed": true,
+  "finished_at": "2026-12-02T04:31:01.397563+00:00"
+}

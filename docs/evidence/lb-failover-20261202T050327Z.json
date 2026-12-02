@@ -1,0 +1,142 @@
+{
+  "started_at": "2026-12-02T05:03:27.430339+00:00",
+  "vip": "192.168.99.100",
+  "lb_nodes": [
+    "shg-node-a",
+    "shg-node-c"
+  ],
+  "topology": "active/passive keepalived + HAProxy on two guests; one physical Windows host",
+  "before": {
+    "owner": "shg-node-a",
+    "request": {
+      "ok": true,
+      "status": 200,
+      "node": "",
+      "replayed": "",
+      "request_id": "02a0404e-53b7-4676-b51f-4556fb55ed8c",
+      "latency_ms": 532.0,
+      "body": ""
+    }
+  },
+  "haproxy_failure": {
+    "kind": "haproxy",
+    "owner_before": "shg-node-a",
+    "stopped": {
+      "command": 0,
+      "stderr": ""
+    },
+    "transition": {
+      "ok": true,
+      "owner": "shg-node-c",
+      "seconds": 0.48,
+      "observations": [
+        "shg-node-c"
+      ]
+    },
+    "vip_ready": {
+      "ok": true,
+      "seconds": 0.047,
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "vip_ready_after_owner_seconds": 0.05,
+    "vip_ready_total_seconds": 11.19,
+    "traffic": {
+      "requests": 37,
+      "success": 36,
+      "failure": 1,
+      "status": {
+        "200": 36,
+        "0": 1
+      },
+      "latency_ms": {
+        "p50": 265.0,
+        "p95": 438.0,
+        "p99": 5000.0,
+        "max": 5000.0
+      },
+      "window_seconds": 18.47,
+      "errors": [
+        "ConnectTimeout: timed out"
+      ]
+    },
+    "restart": {
+      "command": 0,
+      "stderr": ""
+    },
+    "recovered": {
+      "ok": true,
+      "seconds": 0.032,
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "owner_after": "shg-node-c",
+    "ok": true
+  },
+  "keepalived_failure": {
+    "kind": "keepalived",
+    "owner_before": "shg-node-c",
+    "stopped": {
+      "command": 0,
+      "stderr": ""
+    },
+    "transition": {
+      "ok": true,
+      "owner": "shg-node-a",
+      "seconds": 0.25,
+      "observations": [
+        "shg-node-a"
+      ]
+    },
+    "vip_ready": {
+      "ok": true,
+      "seconds": 0.063,
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "vip_ready_after_owner_seconds": 0.06,
+    "vip_ready_total_seconds": 1.88,
+    "traffic": {
+      "requests": 6,
+      "success": 6,
+      "failure": 0,
+      "status": {
+        "200": 6
+      },
+      "latency_ms": {
+        "p50": 266.0,
+        "p95": 282.0,
+        "p99": 282.0,
+        "max": 282.0
+      },
+      "window_seconds": 18.88,
+      "errors": []
+    },
+    "restart": {
+      "command": 0,
+      "stderr": ""
+    },
+    "recovered": {
+      "ok": true,
+      "seconds": 0.062,
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "owner_after": "shg-node-a",
+    "ok": true
+  },
+  "after": {
+    "owner": "shg-node-a",
+    "request": {
+      "ok": true,
+      "status": 200,
+      "node": "",
+      "replayed": "",
+      "request_id": "984183f7-1788-4d31-b8ba-c7c3ba8025c4",
+      "latency_ms": 110.0,
+      "body": ""
+    }
+  },
+  "passed": true,
+  "finished_at": "2026-12-02T05:04:24.758733+00:00"
+}

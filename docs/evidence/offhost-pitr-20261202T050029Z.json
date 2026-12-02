@@ -1,0 +1,65 @@
+{
+  "started_at": "2026-12-02T05:00:29.245080+00:00",
+  "method": "physical base backup plus WAL; AES-256-GCM off-host; PITR into a clean PostgreSQL instance",
+  "scope": "off-guest Windows host; still one physical machine",
+  "checks": {
+    "create_marker_table": "CREATE TABLE",
+    "base_backup": {
+      "seconds": 6.89
+    },
+    "bundle": {
+      "bytes": 6417611,
+      "sha256": "ca1fe1fc8e28cb5b676db1f890668d083a9219189437f521eacb42acf540687e",
+      "seconds": 11.5
+    },
+    "negative_archives": {
+      "interrupted": {
+        "rejected": true,
+        "error": "InvalidTag: "
+      },
+      "corrupt": {
+        "rejected": true,
+        "error": "InvalidTag: "
+      }
+    },
+    "rto": {
+      "ready": true,
+      "seconds": 3.59
+    },
+    "pitr": {
+      "keep_count": 1,
+      "excluded_count": 0
+    }
+  },
+  "primary": "shg-node-c",
+  "target_lsn": "0/12000640",
+  "target_commit_at": "2026-12-02 05:00:40.814817+00",
+  "markers": {
+    "keep": "pitr-20261202T050029Z-keep",
+    "exclude": "pitr-20261202T050029Z-exclude"
+  },
+  "archive": {
+    "path": "C:\\Users\\abald\\.shg-offhost\\backups\\gateway-pitr-20261202T050029Z.shg",
+    "bytes": 6417866,
+    "sha256": "7e6befea25a5e2f80c0306d6e1c1eb5793752bdc885bb2cbbab44e0e12452e8b",
+    "header": {
+      "cipher": "AES-256-GCM",
+      "created_at": "2026-12-02T05:00:59.831980+00:00",
+      "format": "shg-offhost-backup-v1",
+      "nonce": "q29uL3D1fclsFrgE",
+      "plaintext_sha256": "ca1fe1fc8e28cb5b676db1f890668d083a9219189437f521eacb42acf540687e"
+    }
+  },
+  "rpo": {
+    "target_commit_at": "2026-12-02 05:00:40.814817+00",
+    "archive_completed_at": "2026-12-02T05:00:59.831980+00:00",
+    "recovery_point_age_seconds": 19.02,
+    "definition": "age of the committed PITR target when the encrypted archive closed; the restore check proves data through this target is present and the later marker is absent. Continuous WAL archiving/hot-standby lag is not measured."
+  },
+  "key": {
+    "path": "C:\\Users\\abald\\.shg-offhost\\backup.key",
+    "sha256": "ec8584b0a771ff876a3b83e0c6ba7f9ca4d8b61acf1e01d69c765f915c6f552e",
+    "location": "Windows host, outside repository and guest VMs"
+  },
+  "passed": true
+}

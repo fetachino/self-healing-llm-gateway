@@ -1,0 +1,8 @@
+{
+  "started_at": "2026-12-02T04:39:21.359398+00:00",
+  "scope": "gateway internal mTLS only; PostgreSQL/Redis/etcd and public HAProxy listener unchanged",
+  "steps": {},
+  "passed": false,
+  "error": "RuntimeError: upload to shg-node-a:/var/lib/boot2docker/shg/certs/haproxy/ca.crt failed: \nbash: /var/lib/boot2docker/shg/certs/haproxy/ca.crt: Permission denied\nexit status 1\n",
+  "rollback_error": "RuntimeError: upload to shg-node-a:/var/lib/boot2docker/shg/certs/gateway/server.crt failed: \nbash: /var/lib/boot2docker/shg/certs/gateway/server.crt: Permission denied\nexit status 1\n"
+}
