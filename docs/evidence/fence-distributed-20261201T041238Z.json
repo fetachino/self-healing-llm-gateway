@@ -1,0 +1,60 @@
+{
+  "started_at": "2026-12-01T04:12:38.441505+00:00",
+  "node": "shg-node-a",
+  "topology": "three VirtualBox guests on one Windows host; separate failure domains, not independent hardware/power",
+  "method": "block outbound etcd port 2379 on the guest; privileged fence container must power off the guest after consecutive failed etcd probes",
+  "before": {
+    "primary": "shg-node-c",
+    "machine": "Running",
+    "requests": 1,
+    "lb_ready": {
+      "ok": true,
+      "seconds": 0.047,
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    }
+  },
+  "fence": {
+    "rule": "sudo iptables -I OUTPUT -p tcp --dport 2379 -j DROP",
+    "install_returncode": 0,
+    "install_stderr": "",
+    "stopped": false,
+    "seconds_to_poweroff": 120.23,
+    "observed_machine_status": [
+      "76.73s:Running",
+      "78.91s:Running",
+      "81.09s:Running",
+      "83.27s:Running",
+      "85.45s:Running",
+      "87.62s:Running",
+      "89.81s:Running",
+      "91.98s:Running",
+      "94.17s:Running",
+      "96.38s:Running",
+      "98.58s:Running",
+      "100.75s:Running",
+      "102.92s:Running",
+      "105.11s:Running",
+      "107.3s:Running",
+      "109.48s:Running",
+      "111.69s:Running",
+      "113.86s:Running",
+      "116.05s:Running",
+      "118.23s:Running"
+    ],
+    "cleanup_returncode": 0
+  },
+  "after": {},
+  "durable_request": {
+    "ok": true,
+    "status": 200,
+    "node": "",
+    "replayed": "",
+    "request_id": "9a0b9723-716e-4b49-8ef9-13ba7f1cd090",
+    "latency_ms": 297.0,
+    "body": ""
+  },
+  "passed": false,
+  "error": "guest did not power off before timeout; rule removed",
+  "finished_at": "2026-12-01T04:14:40.062312+00:00"
+}

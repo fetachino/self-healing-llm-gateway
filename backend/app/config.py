@@ -42,6 +42,11 @@ class Settings(BaseSettings):
     redis_sentinel_master: str = "shg-master"
     redis_sentinel_password: str = ""
     redis_sentinel_socket_timeout_seconds: float = Field(default=1.0, gt=0.0)
+    # Internal mTLS for Redis and Sentinel. As with PostgreSQL, all three
+    # files are required together and hostname verification is not relaxed.
+    redis_ssl_ca_cert: str = ""
+    redis_ssl_client_cert: str = ""
+    redis_ssl_client_key: str = ""
     db_echo: bool = False
     # Per-process SQLAlchemy pool. The default fits a small deployment; raise
     # both values together for high-concurrency workers, staying below the
@@ -51,6 +56,13 @@ class Settings(BaseSettings):
     # Seconds a request may wait for a pooled connection. Raise it only when a
     # burst is expected to exceed database write capacity for longer than 30s.
     db_pool_timeout: float = 30.0
+    # Internal mTLS for the PostgreSQL connection. All three files are
+    # required together; hostname verification is always enforced. The
+    # deployment supplies short-lived certificates through mounted secrets,
+    # never through the repository.
+    database_ssl_ca_cert: str = ""
+    database_ssl_client_cert: str = ""
+    database_ssl_client_key: str = ""
 
     # --- security -------------------------------------------------------
     admin_api_key: SecretStr = SecretStr(DEFAULT_ADMIN_KEY)
@@ -235,6 +247,33 @@ class Settings(BaseSettings):
                 raise ValueError("SHG_CHAOS_API_KEY must be distinct from SHG_BOOTSTRAP_API_KEY")
         if password in operator_secrets.values():
             raise ValueError("The database password must be distinct from operator credentials")
+        return self
+
+    @model_validator(mode="after")
+    def _guard_internal_tls(self) -> Settings:
+        """Require a complete, verifying mTLS bundle or none at all."""
+        database = (
+            self.database_ssl_ca_cert,
+            self.database_ssl_client_cert,
+            self.database_ssl_client_key,
+        )
+        redis = (
+            self.redis_ssl_ca_cert,
+            self.redis_ssl_client_cert,
+            self.redis_ssl_client_key,
+        )
+        for label, values in (("database", database), ("redis", redis)):
+            if any(values) and not all(values):
+                raise ValueError(
+                    f"SHG_{label.upper()}_SSL_CA_CERT, SHG_{label.upper()}_SSL_CLIENT_CERT "
+                    f"and SHG_{label.upper()}_SSL_CLIENT_KEY must be set together"
+                )
+        if (
+            any(redis)
+            and not self.redis_sentinel_hosts.strip()
+            and not self.redis_url.startswith("rediss://")
+        ):
+            raise ValueError("SHG_REDIS_URL must use rediss:// when Redis mTLS is configured")
         return self
 
     @property

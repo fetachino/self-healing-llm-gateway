@@ -1,0 +1,51 @@
+{
+  "started_at": "2026-12-02T04:50:48.656285+00:00",
+  "scope": "gateway server and HAProxy backend client rotation with a real CA overlap; PostgreSQL/Redis/etcd and public HAProxy listener CA unchanged",
+  "steps": {
+    "haproxy_bundle": "installed and restarted",
+    "gateway_server": {
+      "ok": true,
+      "status": 200,
+      "serial": "0B1990E71C1602E041DD751B1DF5AF1E45B93E71",
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}",
+      "seconds": 0.09
+    },
+    "public_old_client": {
+      "ok": true,
+      "status": 200,
+      "serial": "3B3007B9E43DFFA6CC631DFA6137AAB488083003",
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "public_new_client": {
+      "ok": true,
+      "status": 200,
+      "serial": "3B3007B9E43DFFA6CC631DFA6137AAB488083003",
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "haproxy_client": "new client installed",
+    "direct_new_client": {
+      "ok": true,
+      "status": 200,
+      "serial": "0B1990E71C1602E041DD751B1DF5AF1E45B93E71",
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}",
+      "seconds": 0.05
+    },
+    "haproxy_trust_new_only": "installed",
+    "direct_new_server": {
+      "ok": true,
+      "status": 200,
+      "serial": "0B1990E71C1602E041DD751B1DF5AF1E45B93E71",
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}",
+      "seconds": 0.05
+    },
+    "old_client_overlap": {
+      "ok": true,
+      "status": 200,
+      "serial": "0B1990E71C1602E041DD751B1DF5AF1E45B93E71",
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    }
+  },
+  "passed": false,
+  "error": "AttributeError: '_hashlib.HASH' object has no attribute 'hex'",
+  "rollback": "old gateway and HAProxy material restored"
+}

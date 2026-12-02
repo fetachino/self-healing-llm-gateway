@@ -105,3 +105,40 @@ def test_production_profile_accepts_strong_values() -> None:
 def test_production_profile_rejects_unsafe_values(override: dict, message: str) -> None:
     with pytest.raises(ValidationError, match=message):
         _production(**override)
+
+
+def test_internal_tls_bundle_must_be_complete_for_database() -> None:
+    with pytest.raises(ValidationError, match="must be set together"):
+        Settings(_env_file=None, database_ssl_ca_cert="/certs/ca.crt")
+
+
+def test_internal_tls_bundle_must_be_complete_for_redis() -> None:
+    with pytest.raises(ValidationError, match="must be set together"):
+        Settings(
+            _env_file=None,
+            redis_ssl_ca_cert="/certs/ca.crt",
+            redis_ssl_client_cert="/certs/redis.crt",
+        )
+
+
+def test_redis_tls_requires_rediss_without_sentinel() -> None:
+    with pytest.raises(ValidationError, match="rediss://"):
+        Settings(
+            _env_file=None,
+            redis_url="redis://redis:6379/0",
+            redis_ssl_ca_cert="/certs/ca.crt",
+            redis_ssl_client_cert="/certs/redis.crt",
+            redis_ssl_client_key="/certs/redis.key",
+        )
+
+
+def test_redis_tls_allows_sentinel_discovery_without_rediss_url() -> None:
+    settings = Settings(
+        _env_file=None,
+        redis_url="redis://redis:6379/0",
+        redis_sentinel_hosts="a:26379,b:26379,c:26379",
+        redis_ssl_ca_cert="/certs/ca.crt",
+        redis_ssl_client_cert="/certs/redis.crt",
+        redis_ssl_client_key="/certs/redis.key",
+    )
+    assert settings.redis_sentinel_hosts == "a:26379,b:26379,c:26379"

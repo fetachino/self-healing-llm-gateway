@@ -10,6 +10,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.config import get_settings
+from app.db import _database_ssl_context
 from app.models import Base
 
 config = context.config
@@ -40,10 +41,17 @@ def do_run_migrations(connection: Connection) -> None:
 
 
 async def run_async_migrations() -> None:
+    engine_kwargs: dict[str, object] = {
+        "prefix": "sqlalchemy.",
+        "poolclass": pool.NullPool,
+    }
+    if not get_settings().database_url.startswith("sqlite"):
+        ssl_context = _database_ssl_context()
+        if ssl_context is not None:
+            engine_kwargs["connect_args"] = {"ssl": ssl_context}
     connectable = async_engine_from_config(
         config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
+        **engine_kwargs,
     )
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)

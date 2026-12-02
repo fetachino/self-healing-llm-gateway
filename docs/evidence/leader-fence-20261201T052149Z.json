@@ -1,0 +1,208 @@
+{
+  "started_at": "2026-12-01T05:21:49.812567+00:00",
+  "purpose": "isolate the current PostgreSQL primary, prove promotion and no old-primary write",
+  "topology": {
+    "nodes": {
+      "shg-node-a": "192.168.99.101",
+      "shg-node-b": "192.168.99.102",
+      "shg-node-c": "192.168.99.103"
+    },
+    "note": "VirtualBox guests on one physical Windows host; separate kernels, Docker daemons and virtual NICs, but shared hardware and power."
+  },
+  "commands": {
+    "isolation": "ssh <old-primary> sudo iptables -I OUTPUT -p tcp --dport 2379 -j DROP",
+    "write_probe": "asyncpg direct mTLS to <node>:5432 INSERT INTO leader_fence_probe",
+    "fence": "privileged fence container after its etcd checks fail"
+  },
+  "before": {
+    "primary": "shg-node-c",
+    "create_table_result": null,
+    "probe_table_visible": 0,
+    "write": {
+      "connected": true,
+      "accepted": true,
+      "in_recovery": false,
+      "error": ""
+    },
+    "boot_id": "ee5702e5-665e-434e-ba62-7c3a04e4833f"
+  },
+  "isolation": {
+    "started_at": "2026-12-01T05:21:50.844513+00:00",
+    "iptables": {
+      "returncode": 0,
+      "stderr": ""
+    },
+    "new_primary_detected_at": "2026-12-01T05:22:20.772583+00:00",
+    "new_primary_detection_s": 29.73,
+    "old_primary_write_after_promotion": {
+      "connected": true,
+      "accepted": false,
+      "in_recovery": null,
+      "error": "ReadOnlySQLTransactionError: cannot execute INSERT in a read-only transaction"
+    },
+    "finished_at": "2026-12-01T05:24:51.734365+00:00",
+    "duration_s": 181.16
+  },
+  "fence": {
+    "fenced": false,
+    "stopped": false,
+    "rebooted": false,
+    "seconds": null,
+    "observations": [
+      {
+        "elapsed_s": 105.48,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 107.95,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 110.44,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 112.86,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 115.28,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 117.73,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 120.14,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 122.56,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 125.03,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 127.47,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 129.91,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 132.41,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 134.88,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 137.27,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 139.69,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 142.09,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 144.62,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 147.08,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 149.52,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 151.94,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 154.42,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 156.86,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 160.14,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 162.56,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 165.5,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 168.02,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 170.5,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 173.38,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 175.88,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      },
+      {
+        "elapsed_s": 178.56,
+        "status": "Running",
+        "boot_id": "ee5702e5"
+      }
+    ]
+  },
+  "after": {},
+  "passed": false,
+  "error": "fence did not stop or reboot the isolated primary within timeout",
+  "finished_at": "2026-12-01T05:24:51.734365+00:00"
+}

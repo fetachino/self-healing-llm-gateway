@@ -1,0 +1,50 @@
+{
+  "started_at": "2026-12-02T04:55:40.747840+00:00",
+  "scope": "gateway server and HAProxy backend client rotation with a real CA overlap; PostgreSQL/Redis/etcd and public HAProxy listener CA unchanged",
+  "steps": {
+    "haproxy_bundle": "installed and restarted",
+    "gateway_server": {
+      "ok": true,
+      "status": 200,
+      "serial": "32398F640DE8B6B8318BAF953F5874E4542B4D69",
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}",
+      "seconds": 0.08
+    },
+    "public_old_client": {
+      "ok": true,
+      "status": 200,
+      "serial": "3B3007B9E43DFFA6CC631DFA6137AAB488083003",
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "public_new_client": {
+      "ok": true,
+      "status": 200,
+      "serial": "3B3007B9E43DFFA6CC631DFA6137AAB488083003",
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "haproxy_client": "new client installed",
+    "direct_new_client": {
+      "ok": true,
+      "status": 200,
+      "serial": "32398F640DE8B6B8318BAF953F5874E4542B4D69",
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}",
+      "seconds": 0.05
+    },
+    "haproxy_trust_new_only": "installed",
+    "direct_new_server": {
+      "ok": true,
+      "status": 200,
+      "serial": "32398F640DE8B6B8318BAF953F5874E4542B4D69",
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}",
+      "seconds": 0.03
+    },
+    "old_client_overlap": {
+      "ok": true,
+      "status": 200,
+      "serial": "32398F640DE8B6B8318BAF953F5874E4542B4D69",
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    }
+  },
+  "passed": true,
+  "ca2_sha256": "604dcc238b37174a55e5de237c758cbe39cdad4722fd00f33cb618b3b221ef24"
+}

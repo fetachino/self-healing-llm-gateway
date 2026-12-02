@@ -1,0 +1,33 @@
+{
+  "started_at": "2026-12-01T04:11:31.842799+00:00",
+  "method": "pg_dump -Fc, restore into a fresh database; BGSAVE and redis-check-rdb plus TLS reload",
+  "results": {
+    "postgres_backup": {
+      "bytes": 108690,
+      "sha256": "abc3445547d1d6906f7aa062c134d5495098d3ed6eff3264e45149fb62f37d10",
+      "seconds": 0.75,
+      "requests_before": "295"
+    },
+    "postgres_restore": {
+      "database": "gateway_restore_041131",
+      "seconds": 3.7820000000065193,
+      "requests_after": "295",
+      "count_matches": true
+    },
+    "redis_backup": {
+      "master": "shg-node-c",
+      "bytes": 111062,
+      "sha256": "4727c45715ff4eb934088bd2ed666f3a0af12b362b0ec4c802ab864f8106feaf",
+      "dbsize": 211,
+      "redis_check_rdb_exit": 0,
+      "redis_check_rdb": "[offset 0] Checking RDB file /data/dump.rdb\n[offset 27] AUX FIELD redis-ver = '7.4.12'\n[offset 41] AUX FIELD redis-bits = '64'\n[offset 53] AUX FIELD ctime = '1796098300'\n[offset 68] AUX FIELD used-mem = '2653584'\n[offset 86] AUX FIELD repl-stream-db = '0'\n[offset 136] AUX FIELD repl-id = '4ddd88fefb84e3c46c5e730eb0b6a1743760024b'\n[offset 154] AUX FIELD repl-offset = '876286'\n[offset 166] AUX FIELD aof-base = '0'\n[offset 168] Selecting DB ID 0\n[offset 111062] Checksum OK\n[offset 111062] \\o/ RDB looks OK! \\o/\n[info] 211 keys read\n[info] 210 expires\n[info] 0 already expired\n[info] 0 subexpires\n"
+    },
+    "redis_restore": {
+      "dbsize": 211,
+      "count_matches": true
+    }
+  },
+  "primary": "shg-node-c",
+  "finished_at": "2026-12-01T04:11:45.604646+00:00",
+  "passed": true
+}

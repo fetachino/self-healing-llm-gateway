@@ -1,0 +1,58 @@
+{
+  "started_at": "2026-12-02T04:38:43.177472+00:00",
+  "method": "physical base backup plus WAL; AES-256-GCM off-host; PITR into a clean PostgreSQL instance",
+  "scope": "off-guest Windows host; still one physical machine",
+  "checks": {
+    "create_marker_table": "CREATE TABLE",
+    "base_backup": {
+      "seconds": 6.36
+    },
+    "bundle": {
+      "bytes": 6352663,
+      "sha256": "03b0c8765a7468fde37234ba4c6ef82b6254d71181afe6591459f779b08fecc5",
+      "seconds": 11.33
+    },
+    "negative_archives": {
+      "interrupted": {
+        "rejected": true,
+        "error": "InvalidTag: "
+      },
+      "corrupt": {
+        "rejected": true,
+        "error": "InvalidTag: "
+      }
+    },
+    "rto": {
+      "ready": true,
+      "seconds": 3.77
+    },
+    "pitr": {
+      "keep_count": 1,
+      "excluded_count": 0
+    }
+  },
+  "primary": "shg-node-c",
+  "target_lsn": "0/10000560",
+  "markers": {
+    "keep": "pitr-20261202T043843Z-keep",
+    "exclude": "pitr-20261202T043843Z-exclude"
+  },
+  "archive": {
+    "path": "C:\\Users\\abald\\.shg-offhost\\backups\\gateway-pitr-20261202T043843Z.shg",
+    "bytes": 6352918,
+    "sha256": "7e0215524b9c6042aafb616c3d7417e5effbaee4ba7eaffd7300e09de0ec34d1",
+    "header": {
+      "cipher": "AES-256-GCM",
+      "created_at": "2026-12-02T04:39:12.669504+00:00",
+      "format": "shg-offhost-backup-v1",
+      "nonce": "H2XtEruI2oDAv57Q",
+      "plaintext_sha256": "03b0c8765a7468fde37234ba4c6ef82b6254d71181afe6591459f779b08fecc5"
+    }
+  },
+  "key": {
+    "path": "C:\\Users\\abald\\.shg-offhost\\backup.key",
+    "sha256": "ec8584b0a771ff876a3b83e0c6ba7f9ca4d8b61acf1e01d69c765f915c6f552e",
+    "location": "Windows host, outside repository and guest VMs"
+  },
+  "passed": true
+}

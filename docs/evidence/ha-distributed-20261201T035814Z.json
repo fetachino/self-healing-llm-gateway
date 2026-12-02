@@ -1,0 +1,1772 @@
+{
+  "started_at": "2026-12-01T03:58:14.850187+00:00",
+  "topology": "three VirtualBox guests on one Windows host; separate failure domains, not independent hardware/power",
+  "endpoints": {
+    "load_balancer": "https://192.168.99.103:8443",
+    "nodes": {
+      "shg-node-a": "192.168.99.101",
+      "shg-node-b": "192.168.99.102",
+      "shg-node-c": "192.168.99.103"
+    }
+  },
+  "tls": {
+    "external_https": {
+      "ok": true,
+      "seconds": 0.047,
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "external_plaintext": {
+      "rejected": true,
+      "error": "RemoteProtocolError"
+    },
+    "gateway_without_client_cert": {
+      "rejected": true,
+      "error": "RemoteProtocolError"
+    },
+    "gateway_with_client_cert": {
+      "rejected": false,
+      "status": 200
+    },
+    "postgres_via_haproxy_without_client_cert": {
+      "connected": false,
+      "error": "InvalidAuthorizationSpecificationError: connection requires a valid client certificate"
+    },
+    "postgres_via_haproxy_with_client_cert": {
+      "connected": true,
+      "value": 1
+    },
+    "redis_without_client_cert": {
+      "connected": false,
+      "error": "ConnectionError: Error while reading from 192.168.99.102:6379 : (1, '[SSL: TLSV13_ALERT_CERTIFICATE_REQUIRED] tlsv13 alert certificate required (_ssl.c:2580)')"
+    },
+    "redis_with_client_cert": {
+      "connected": true,
+      "pong": true
+    }
+  },
+  "gateway_removal": {
+    "baseline": [
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "e360e596-5317-406a-a057-c88298b35e9d",
+        "latency_ms": 125.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"e360e596-5317-406a-a057-c88298b35e9d\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "26363220-a89a-4465-b331-db1e753f2d9f",
+        "latency_ms": 125.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"26363220-a89a-4465-b331-db1e753f2d9f\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "8300c6fe-d07d-4030-a34c-7217024b0762",
+        "latency_ms": 141.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"8300c6fe-d07d-4030-a34c-7217024b0762\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "071bdbac-be7f-483a-a338-e2156c14422b",
+        "latency_ms": 157.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"071bdbac-be7f-483a-a338-e2156c14422b\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "2cb2fe1a-c8dc-4f2e-bf18-7563df2e4de4",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"2cb2fe1a-c8dc-4f2e-bf18-7563df2e4de4\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "cea3b2e8-f6c3-45c6-85f3-bbc7d3490cc1",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"cea3b2e8-f6c3-45c6-85f3-bbc7d3490cc1\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "f4f569df-11c8-4892-a4c5-ff66c389745d",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"f4f569df-11c8-4892-a4c5-ff66c389745d\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "b51e7ff6-c468-49b7-b205-6c4be3512235",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"b51e7ff6-c468-49b7-b205-6c4be3512235\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "87a2e95e-cb65-4ecd-b989-f7d41f35554d",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"87a2e95e-cb65-4ecd-b989-f7d41f35554d\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "63704680-4a79-47e8-8311-3407e9f727b5",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"63704680-4a79-47e8-8311-3407e9f727b5\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "56daa33e-94ec-4fd0-8d58-6cb37b22649f",
+        "latency_ms": 94.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"56daa33e-94ec-4fd0-8d58-6cb37b22649f\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "394024b7-b089-4780-9889-9a9dfec16f1c",
+        "latency_ms": 93.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"394024b7-b089-4780-9889-9a9dfec16f1c\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "f2ac8ed1-469e-4e24-b874-472801b42599",
+        "latency_ms": 94.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"f2ac8ed1-469e-4e24-b874-472801b42599\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "84315059-7fc7-4773-8f12-2a0d61aae0d6",
+        "latency_ms": 109.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"84315059-7fc7-4773-8f12-2a0d61aae0d6\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "15c39fce-3353-462a-9b9b-ab1685580314",
+        "latency_ms": 94.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"15c39fce-3353-462a-9b9b-ab1685580314\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "9059c837-2670-47a4-b305-3a0d69d39607",
+        "latency_ms": 125.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"9059c837-2670-47a4-b305-3a0d69d39607\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "ae1a7dcf-b1b8-4295-a10a-87a9845147c9",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"ae1a7dcf-b1b8-4295-a10a-87a9845147c9\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "04494504-8dd3-4a4d-9a23-dd4da0835468",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"04494504-8dd3-4a4d-9a23-dd4da0835468\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "d10df36c-1a9c-4525-90b8-518bf9505114",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"d10df36c-1a9c-4525-90b8-518bf9505114\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "b963d779-f3c3-4db8-ae7a-22fbdbe99a00",
+        "latency_ms": 62.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"b963d779-f3c3-4db8-ae7a-22fbdbe99a00\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      }
+    ],
+    "before": {},
+    "removed": {
+      "server": "gateway-a",
+      "wanted": "DOWN",
+      "timed_out": true,
+      "status": {}
+    },
+    "during": [
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "69d2e983-c2e2-455c-802c-ea2ebccfa82c",
+        "latency_ms": 109.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"69d2e983-c2e2-455c-802c-ea2ebccfa82c\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "f158a7e5-db46-436d-b588-71eb40b93f4c",
+        "latency_ms": 109.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"f158a7e5-db46-436d-b588-71eb40b93f4c\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "daa3200f-9494-496d-b1de-90db1138f43b",
+        "latency_ms": 109.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"daa3200f-9494-496d-b1de-90db1138f43b\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "5fec323e-d6b5-4716-801f-f3d5727844b8",
+        "latency_ms": 125.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"5fec323e-d6b5-4716-801f-f3d5727844b8\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "6a691821-3b72-4516-acd4-0831c713f518",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"6a691821-3b72-4516-acd4-0831c713f518\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "60d121d9-9daa-432e-ab93-90b0270c8578",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"60d121d9-9daa-432e-ab93-90b0270c8578\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "d5d87dc8-5fa4-4084-a50b-86f8882a8aec",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"d5d87dc8-5fa4-4084-a50b-86f8882a8aec\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "8d8a61d9-8780-4501-901e-b8f1ae90ea58",
+        "latency_ms": 62.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"8d8a61d9-8780-4501-901e-b8f1ae90ea58\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "ca225c80-f6c5-4a44-b1af-754353442dbc",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"ca225c80-f6c5-4a44-b1af-754353442dbc\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "9a047034-80f2-40e9-b3f8-d083805b331c",
+        "latency_ms": 93.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"9a047034-80f2-40e9-b3f8-d083805b331c\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "f8524cc3-e4e5-472d-acc2-a92c5f475001",
+        "latency_ms": 94.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"f8524cc3-e4e5-472d-acc2-a92c5f475001\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "1836146b-eaeb-4a22-86d9-d44caaa32f35",
+        "latency_ms": 62.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"1836146b-eaeb-4a22-86d9-d44caaa32f35\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "c69a086f-d9ab-4375-b8b6-40fc6a50ceac",
+        "latency_ms": 125.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"c69a086f-d9ab-4375-b8b6-40fc6a50ceac\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "d20f58a0-6446-4206-9b38-33433c89efca",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"d20f58a0-6446-4206-9b38-33433c89efca\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "a55f8ed9-1c09-4109-b172-bf3e9ee77b0b",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"a55f8ed9-1c09-4109-b172-bf3e9ee77b0b\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "0efacc90-5302-403d-ac64-7c55ba261835",
+        "latency_ms": 62.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"0efacc90-5302-403d-ac64-7c55ba261835\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "03bb1d12-ca97-4a6f-8646-d842dfe9d5b2",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"03bb1d12-ca97-4a6f-8646-d842dfe9d5b2\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "d8ed26f4-b61a-4c15-8186-8a2aca82f4a3",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"d8ed26f4-b61a-4c15-8186-8a2aca82f4a3\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "1af12b69-2fa5-4e21-a090-30093ff07f31",
+        "latency_ms": 94.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"1af12b69-2fa5-4e21-a090-30093ff07f31\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "61ad6f60-6626-4739-a70b-0e613021f08f",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"61ad6f60-6626-4739-a70b-0e613021f08f\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "a656e9b6-ede0-437b-81fc-718888817d31",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"a656e9b6-ede0-437b-81fc-718888817d31\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "6f276a0f-5436-4c83-8467-7552fc63e54e",
+        "latency_ms": 94.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"6f276a0f-5436-4c83-8467-7552fc63e54e\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "8f96a909-735d-47d7-baa5-29a8a3244053",
+        "latency_ms": 93.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"8f96a909-735d-47d7-baa5-29a8a3244053\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "d2e4f4e4-0f90-4e88-8567-0c67a77a8d59",
+        "latency_ms": 62.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"d2e4f4e4-0f90-4e88-8567-0c67a77a8d59\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "ca92de3c-f163-4fb7-8ce2-f924f904c8e7",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"ca92de3c-f163-4fb7-8ce2-f924f904c8e7\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "ca487507-e3ba-4e09-928b-83f089829c54",
+        "latency_ms": 94.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"ca487507-e3ba-4e09-928b-83f089829c54\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "807555e1-d6e8-47ce-9636-a42e3ccd17e8",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"807555e1-d6e8-47ce-9636-a42e3ccd17e8\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "35265b09-762a-47f3-a900-9e89edc3e13b",
+        "latency_ms": 94.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"35265b09-762a-47f3-a900-9e89edc3e13b\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "bf6d4f8f-0466-4ce0-a328-8438417277ab",
+        "latency_ms": 110.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"bf6d4f8f-0466-4ce0-a328-8438417277ab\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "c6d15d07-4544-4e5b-a339-df54a42d94e8",
+        "latency_ms": 93.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"c6d15d07-4544-4e5b-a339-df54a42d94e8\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "33cebc67-0655-4ccf-b141-7b5340e676b8",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"33cebc67-0655-4ccf-b141-7b5340e676b8\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "52c5664b-2811-4ca8-a260-8554636936a2",
+        "latency_ms": 62.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"52c5664b-2811-4ca8-a260-8554636936a2\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "370d5f8b-a03e-4b9d-8f3f-1e0ceee63949",
+        "latency_ms": 109.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"370d5f8b-a03e-4b9d-8f3f-1e0ceee63949\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "b49f01d3-b3f1-4e86-8f7d-c511b1ed9830",
+        "latency_ms": 94.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"b49f01d3-b3f1-4e86-8f7d-c511b1ed9830\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "9753ee63-f14d-423e-8850-757ae2b8e982",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"9753ee63-f14d-423e-8850-757ae2b8e982\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "6bd65229-70dc-439b-a37e-3eec68ed245d",
+        "latency_ms": 110.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"6bd65229-70dc-439b-a37e-3eec68ed245d\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "bd8a5fbf-5bbd-47b7-882c-a3ef99f6a8c1",
+        "latency_ms": 109.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"bd8a5fbf-5bbd-47b7-882c-a3ef99f6a8c1\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "9d70150b-47c0-4da6-a993-660f5f247491",
+        "latency_ms": 109.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"9d70150b-47c0-4da6-a993-660f5f247491\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "a33a645c-8141-4a02-8730-68be91612249",
+        "latency_ms": 109.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"a33a645c-8141-4a02-8730-68be91612249\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "84226335-c5bf-4058-921b-79fb8a074226",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"84226335-c5bf-4058-921b-79fb8a074226\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      }
+    ],
+    "restart_ready": true,
+    "restart_ready_seconds": 129.718,
+    "reentry": {
+      "server": "gateway-a",
+      "wanted": "UP",
+      "timed_out": true,
+      "status": {}
+    },
+    "after": [
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "67273af9-64a5-4390-9546-80dcde8285d1",
+        "latency_ms": 156.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"67273af9-64a5-4390-9546-80dcde8285d1\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "21d95990-0108-4f92-aa16-6d0492c9f9db",
+        "latency_ms": 156.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"21d95990-0108-4f92-aa16-6d0492c9f9db\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "41f3bcdc-a208-4577-b9e8-2ce8e8b40653",
+        "latency_ms": 172.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"41f3bcdc-a208-4577-b9e8-2ce8e8b40653\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "2dd3cdbd-0094-4b97-b1b0-ddce5194fe82",
+        "latency_ms": 172.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"2dd3cdbd-0094-4b97-b1b0-ddce5194fe82\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "783fa8e0-1960-4eef-a589-fb72f6fb906c",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"783fa8e0-1960-4eef-a589-fb72f6fb906c\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "a837b880-59f8-4039-aeba-28395f87b530",
+        "latency_ms": 94.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"a837b880-59f8-4039-aeba-28395f87b530\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "eb576d04-9633-426e-8272-f5353b167f56",
+        "latency_ms": 110.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"eb576d04-9633-426e-8272-f5353b167f56\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "b5f02444-bc81-43f5-aaa6-7e060461dda3",
+        "latency_ms": 125.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"b5f02444-bc81-43f5-aaa6-7e060461dda3\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "21e56e46-c1d0-404f-ad2e-172ee06914a7",
+        "latency_ms": 125.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"21e56e46-c1d0-404f-ad2e-172ee06914a7\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "0634f4e3-c053-42c6-8d16-ee123d6970e1",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"0634f4e3-c053-42c6-8d16-ee123d6970e1\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "952b2163-b483-4fa8-91a8-98ee956a6ec8",
+        "latency_ms": 93.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"952b2163-b483-4fa8-91a8-98ee956a6ec8\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "832c35ee-0eb7-463e-a313-4fc14bdee40d",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"832c35ee-0eb7-463e-a313-4fc14bdee40d\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "208413b8-20e6-47ae-b39f-75817dd0b0fd",
+        "latency_ms": 94.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"208413b8-20e6-47ae-b39f-75817dd0b0fd\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "ab367d93-0852-46cf-96bd-66756a5abab1",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"ab367d93-0852-46cf-96bd-66756a5abab1\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "f0737d76-2ffb-4376-bf33-2ded1ba365b3",
+        "latency_ms": 79.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"f0737d76-2ffb-4376-bf33-2ded1ba365b3\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "d96d6089-874d-48ae-a541-a7fce8904cd9",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"d96d6089-874d-48ae-a541-a7fce8904cd9\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "ac8d3b85-5481-449b-b591-0861824fd8b3",
+        "latency_ms": 62.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"ac8d3b85-5481-449b-b591-0861824fd8b3\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "1178f0bd-b9ad-4e10-a8ad-c6fef0b53c0b",
+        "latency_ms": 62.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"1178f0bd-b9ad-4e10-a8ad-c6fef0b53c0b\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "99a4029c-ccfa-4177-b89b-e7f2f0eb79b6",
+        "latency_ms": 31.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"99a4029c-ccfa-4177-b89b-e7f2f0eb79b6\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "91948647-c105-4498-b05a-87ec6e60a9e3",
+        "latency_ms": 46.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"91948647-c105-4498-b05a-87ec6e60a9e3\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      }
+    ],
+    "after_status": {},
+    "stop_to_down_seconds": null,
+    "restart_to_up_seconds": null
+  },
+  "postgres_failover": {
+    "old_primary": "shg-node-b",
+    "new_primary": "shg-node-c",
+    "promotion_seconds": 2.062,
+    "total_seconds": 9.438,
+    "ready_after_promotion": {
+      "ok": true,
+      "seconds": 0.141,
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "durable_request": {
+      "ok": false,
+      "status": 404,
+      "node": "",
+      "replayed": "",
+      "request_id": "22dced8f-f5ed-4642-b905-fd222ecc9360",
+      "latency_ms": 47.0,
+      "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"22dced8f-f5ed-4642-b905-fd222ecc9360\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+    },
+    "replay": {
+      "ok": false,
+      "status": 404,
+      "node": "",
+      "replayed": "",
+      "request_id": "afb9ecad-7ac7-4e9b-9fb5-d535270e5e4f",
+      "latency_ms": 62.0,
+      "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"afb9ecad-7ac7-4e9b-9fb5-d535270e5e4f\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+    },
+    "idempotency_rows_before": 0,
+    "idempotency_rows_after": 0,
+    "idempotency_one_row": false,
+    "traffic": [
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "08da89d2-05a6-4658-96d6-5e9a2dfed2ac",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"08da89d2-05a6-4658-96d6-5e9a2dfed2ac\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "c327de31-cb15-42a3-9807-267b2450ddcd",
+        "latency_ms": 62.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"c327de31-cb15-42a3-9807-267b2450ddcd\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "ebc572a5-0543-447f-9055-e503eb2a09b7",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"ebc572a5-0543-447f-9055-e503eb2a09b7\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 156.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"8919c681-bdea-40cb-a4b3-91bc09a2102a\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 3047.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"a807d229-0f8c-45a4-86c1-2974ee23a0e5\"}}"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "377d54cb-ebff-4a16-8721-cfa7efa0be65",
+        "latency_ms": 62.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"377d54cb-ebff-4a16-8721-cfa7efa0be65\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "da6c65f4-1de0-4b2f-94e8-a0e1e4090938",
+        "latency_ms": 62.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"da6c65f4-1de0-4b2f-94e8-a0e1e4090938\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "1829cba2-59f8-4d4e-91bf-35858e82fb9c",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"1829cba2-59f8-4d4e-91bf-35858e82fb9c\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "1b2c8ce4-7253-4a8c-99be-927632a0667d",
+        "latency_ms": 46.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"1b2c8ce4-7253-4a8c-99be-927632a0667d\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "d27feabb-05d6-495b-81d8-b4284d6ba700",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"d27feabb-05d6-495b-81d8-b4284d6ba700\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "c37cc79d-ba89-4244-ae01-0f83060a610d",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"c37cc79d-ba89-4244-ae01-0f83060a610d\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "bbc2f55e-1dcb-4b72-b859-f55ef64ad6c5",
+        "latency_ms": 140.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"bbc2f55e-1dcb-4b72-b859-f55ef64ad6c5\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "79378567-0ad6-4e10-be47-974bff1911c6",
+        "latency_ms": 250.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"79378567-0ad6-4e10-be47-974bff1911c6\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "9e3bcb19-f95e-4312-b77f-72db089225e8",
+        "latency_ms": 62.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"9e3bcb19-f95e-4312-b77f-72db089225e8\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "dd7db030-1c42-4bad-b900-1195a594bebf",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"dd7db030-1c42-4bad-b900-1195a594bebf\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "09902753-2559-4b8a-9bbe-b3ccb9d8c6f6",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"09902753-2559-4b8a-9bbe-b3ccb9d8c6f6\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "3abc953d-dd44-4ca1-9ab7-e5cdb51bd110",
+        "latency_ms": 62.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"3abc953d-dd44-4ca1-9ab7-e5cdb51bd110\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "68255557-f4d9-49de-828c-2840316e169b",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"68255557-f4d9-49de-828c-2840316e169b\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      }
+    ],
+    "traffic_success_rate": 0.0,
+    "former_primary_ready": true,
+    "former_primary_rejoin_seconds": 2.563
+  },
+  "redis_failover": {
+    "old_master": "shg-node-b",
+    "new_master": "shg-node-a",
+    "promotion_seconds": 5.313,
+    "total_seconds": 23.219,
+    "ready_after_promotion": {
+      "ok": true,
+      "seconds": 3.109,
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "durable_request": {
+      "ok": false,
+      "status": 404,
+      "node": "",
+      "replayed": "",
+      "request_id": "fbae5eb6-28ca-4d25-a584-bbd6c6394c36",
+      "latency_ms": 78.0,
+      "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"fbae5eb6-28ca-4d25-a584-bbd6c6394c36\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+    },
+    "replay": {
+      "ok": false,
+      "status": 404,
+      "node": "",
+      "replayed": "",
+      "request_id": "59154bf2-106f-4428-aecb-db134121fb94",
+      "latency_ms": 63.0,
+      "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"59154bf2-106f-4428-aecb-db134121fb94\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+    },
+    "idempotency_rows_before": 0,
+    "idempotency_rows_after": 0,
+    "idempotency_one_row": false,
+    "traffic": [
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "357c0ac5-b0d3-4885-b36f-56c70d3246b6",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"357c0ac5-b0d3-4885-b36f-56c70d3246b6\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "fef3414e-e86f-4616-b112-72dce83a6e2e",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"fef3414e-e86f-4616-b112-72dce83a6e2e\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 890.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"c0eff02b-e78a-479f-8fcc-a3b1dfcb5e48\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 109.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"9c79dcf3-50e5-486b-8349-53824b56b62e\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"83c136c3-19b5-493b-bc0b-78b73a9fc05a\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 94.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"4ec2f60c-e44c-4390-a15b-88e5309ee1f4\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 140.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"3e0007fb-75c9-4fd1-b764-72994dbc0b33\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"4d4ecbfb-662a-4e24-a289-8d298a75dabd\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 62.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"7d8334ca-5b99-46e2-a08f-5ced3295dc66\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 62.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"86c28544-55a6-411d-a4b6-a6f9ec487c3e\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"0550efb3-3bb0-440e-bb0e-96f39bfff0c3\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"c263f25b-163b-4ede-a09a-d4b410913ea7\"}}"
+      },
+      {
+        "ok": false,
+        "status": 500,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"The gateway encountered an internal error\",\"type\":\"internal_error\",\"code\":\"internal_error\",\"class\":\"internal\",\"retryable\":true,\"request_id\":\"948ff34a-e03b-42ad-b15a-f2f2e04847ec\"}}"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 32.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 46.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 15.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 31.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 32.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 0.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 32.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 503,
+        "node": "",
+        "replayed": "",
+        "request_id": "",
+        "latency_ms": 16.0,
+        "body": "<html><body><h1>503 Service Unavailable</h1>\nNo server is available to handle this request.\n</body></html>\n"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "4ebf9af6-f19f-4f6f-89bb-577f2b994abd",
+        "latency_ms": 79.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"4ebf9af6-f19f-4f6f-89bb-577f2b994abd\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "8b373466-2a53-4bc0-b639-91d85e301fe3",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"8b373466-2a53-4bc0-b639-91d85e301fe3\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "5d7c40ed-a672-4269-8b09-9191f09b414a",
+        "latency_ms": 46.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"5d7c40ed-a672-4269-8b09-9191f09b414a\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "c00933f9-77e4-4fe3-bddb-5024cb364687",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"c00933f9-77e4-4fe3-bddb-5024cb364687\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "e75b54ad-afba-4b06-bf4d-1dd5702130e2",
+        "latency_ms": 109.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"e75b54ad-afba-4b06-bf4d-1dd5702130e2\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "ce622b93-a07b-47c6-8043-600e59115d8a",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"ce622b93-a07b-47c6-8043-600e59115d8a\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "81570c60-e904-4ef0-afb5-33aa5f70aa2e",
+        "latency_ms": 78.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"81570c60-e904-4ef0-afb5-33aa5f70aa2e\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "baec0d71-e0bb-447f-8297-50c7bc0cdb75",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"baec0d71-e0bb-447f-8297-50c7bc0cdb75\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "55e3c5a4-eecf-4bb1-89f2-4abf4e5c5b0d",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"55e3c5a4-eecf-4bb1-89f2-4abf4e5c5b0d\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "e59f0595-57d7-41d6-b8d4-e59d97970ae7",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"e59f0595-57d7-41d6-b8d4-e59d97970ae7\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "95f9291c-4b86-477a-9b2e-5a2e30d65582",
+        "latency_ms": 46.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"95f9291c-4b86-477a-9b2e-5a2e30d65582\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "13fdbe43-4086-4bf3-b787-1be3dcaf419f",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"13fdbe43-4086-4bf3-b787-1be3dcaf419f\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "67de4ac2-89bf-4780-b791-9c34f6f83eaf",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"67de4ac2-89bf-4780-b791-9c34f6f83eaf\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "8d965564-efd9-4b2b-aa14-f1a03d164e19",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"8d965564-efd9-4b2b-aa14-f1a03d164e19\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "517143c4-756a-4f54-b0e5-416e50488cd6",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"517143c4-756a-4f54-b0e5-416e50488cd6\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "b7e27958-a82b-4789-9dbd-4a7557bc9178",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"b7e27958-a82b-4789-9dbd-4a7557bc9178\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "90df4b50-af84-42a5-9ba0-5289eaa5b143",
+        "latency_ms": 62.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"90df4b50-af84-42a5-9ba0-5289eaa5b143\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "c32ce1b9-d8dc-48fe-a90d-752ac33b414c",
+        "latency_ms": 47.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"c32ce1b9-d8dc-48fe-a90d-752ac33b414c\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "2322600e-94f1-429c-bbb5-e8e41e772c43",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"2322600e-94f1-429c-bbb5-e8e41e772c43\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      },
+      {
+        "ok": false,
+        "status": 404,
+        "node": "",
+        "replayed": "",
+        "request_id": "02c265a6-08ba-470a-9f68-05b86ea36191",
+        "latency_ms": 63.0,
+        "body": "{\"error\":{\"message\":\"No enabled provider serves model 'mock-primary-v1'\",\"type\":\"model_not_found\",\"code\":\"model_not_found\",\"class\":\"bad_request\",\"retryable\":false,\"request_id\":\"02c265a6-08ba-470a-9f68-05b86ea36191\",\"details\":{\"requested_model\":\"mock-primary-v1\",\"available_models\":[\"fast-chat\",\"smart"
+      }
+    ],
+    "traffic_success_rate": 0.0,
+    "former_master_role": "slave"
+  },
+  "initial_ready": {
+    "ok": true,
+    "seconds": 0.062,
+    "status": 200,
+    "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+  },
+  "initial_status": {},
+  "queue_recovery": {
+    "primary": "shg-node-c",
+    "inserted_stdout": "INSERT 0 1",
+    "completion_seconds": 57.812,
+    "final": {
+      "status": 200,
+      "deferred_status": "dead"
+    },
+    "row": "dead,3,false",
+    "duplicate_rows": 1,
+    "passed": false
+  },
+  "finished_at": "2026-12-01T04:03:03.010139+00:00",
+  "elapsed_seconds": 288.16
+}

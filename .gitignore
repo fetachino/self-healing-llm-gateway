@@ -37,8 +37,9 @@ frontend/*.tsbuildinfo
 # Built SPA is produced by `npm run build` / the Docker image
 backend/app/static/
 
-# Local HA self-signed certificates
+# Local HA self-signed certificates and test deployment state
 deploy/ha/certs/
+deploy/ha/distributed/.generated/
 
 # Local media staging
 docs/video-raw/

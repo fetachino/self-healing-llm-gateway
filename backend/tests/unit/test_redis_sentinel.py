@@ -41,6 +41,9 @@ def test_sentinel_hosts_are_parsed_and_used(monkeypatch) -> None:
             redis_sentinel_master="shg-master",
             redis_sentinel_password="sentinel-secret",
             redis_sentinel_socket_timeout_seconds=1.5,
+            redis_ssl_ca_cert="",
+            redis_ssl_client_cert="",
+            redis_ssl_client_key="",
         ),
     )
     store = redis_state.StateStore.from_settings()
@@ -72,7 +75,50 @@ def test_empty_sentinel_hosts_uses_redis_url(monkeypatch) -> None:
             redis_sentinel_master="shg-master",
             redis_sentinel_password="",
             redis_sentinel_socket_timeout_seconds=1.0,
+            redis_ssl_ca_cert="",
+            redis_ssl_client_cert="",
+            redis_ssl_client_key="",
         ),
     )
     redis_state.StateStore.from_settings()
     assert called["url"] == "redis://redis:6379/0"
+
+
+def test_sentinel_tls_is_enabled_with_verifying_client_certificate(monkeypatch, tmp_path) -> None:
+    captured: dict = {}
+    ca = tmp_path / "ca.crt"
+    cert = tmp_path / "client.crt"
+    key = tmp_path / "client.key"
+    for path in (ca, cert, key):
+        path.write_text("test")
+
+    class RecordingSentinel(FakeSentinel):
+        def __init__(self, hosts, **kwargs) -> None:
+            super().__init__(hosts, **kwargs)
+            captured["sentinel"] = self
+
+    monkeypatch.setattr(redis_state, "Sentinel", RecordingSentinel)
+    monkeypatch.setattr(
+        redis_state,
+        "get_settings",
+        lambda: SimpleNamespace(
+            redis_url="redis://:secret@redis:6379/0",
+            redis_sentinel_hosts="a:26379,b:26379,c:26379",
+            redis_sentinel_master="shg-master",
+            redis_sentinel_password="sentinel-secret",
+            redis_sentinel_socket_timeout_seconds=1.0,
+            redis_ssl_ca_cert=str(ca),
+            redis_ssl_client_cert=str(cert),
+            redis_ssl_client_key=str(key),
+        ),
+    )
+    store = redis_state.StateStore.from_settings()
+    assert store.client.__class__ is FakeClient
+    sentinel = captured["sentinel"]
+    assert sentinel.kwargs["ssl"] is True
+    assert sentinel.kwargs["ssl_ca_certs"] == str(ca)
+    assert sentinel.kwargs["ssl_certfile"] == str(cert)
+    assert sentinel.kwargs["ssl_keyfile"] == str(key)
+    assert sentinel.kwargs["ssl_cert_reqs"] == "required"
+    assert sentinel.kwargs["ssl_check_hostname"] is True
+    assert sentinel.kwargs["sentinel_kwargs"]["ssl"] is True

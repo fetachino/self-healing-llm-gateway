@@ -1,0 +1,259 @@
+{
+  "started_at": "2026-12-01T05:30:04.168769+00:00",
+  "purpose": "isolate the current PostgreSQL primary, prove promotion and no old-primary write",
+  "topology": {
+    "nodes": {
+      "shg-node-a": "192.168.99.101",
+      "shg-node-b": "192.168.99.102",
+      "shg-node-c": "192.168.99.103"
+    },
+    "note": "VirtualBox guests on one physical Windows host; separate kernels, Docker daemons and virtual NICs, but shared hardware and power."
+  },
+  "commands": {
+    "isolation": "ssh <old-primary> sudo iptables -I OUTPUT -p tcp --dport 2379 -j DROP",
+    "write_probe": "asyncpg direct mTLS to <node>:5432 INSERT INTO leader_fence_probe",
+    "fence": "privileged fence container after its etcd checks fail"
+  },
+  "before": {
+    "primary": "shg-node-a",
+    "create_table_result": null,
+    "probe_table_visible": 3,
+    "write": {
+      "connected": true,
+      "accepted": true,
+      "in_recovery": false,
+      "error": ""
+    },
+    "boot_id": "53fdf18c-aecb-4eb1-a8df-39a7320c0a18"
+  },
+  "isolation": {
+    "started_at": "2026-12-01T05:30:05.150367+00:00",
+    "iptables": {
+      "returncode": 0,
+      "stderr": ""
+    },
+    "new_primary_detected_at": "2026-12-01T05:30:31.171918+00:00",
+    "new_primary_detection_s": 25.42,
+    "old_primary_write_after_promotion": {
+      "connected": true,
+      "accepted": false,
+      "in_recovery": null,
+      "error": "ReadOnlySQLTransactionError: cannot execute INSERT in a read-only transaction"
+    },
+    "finished_at": "2026-12-01T05:31:29.533600+00:00",
+    "duration_s": 84.7
+  },
+  "fence": {
+    "fenced": true,
+    "stopped": true,
+    "rebooted": false,
+    "seconds": 84.48,
+    "observations": [
+      {
+        "elapsed_s": 7.7,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 10.14,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 12.75,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 15.33,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 17.86,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 20.39,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 22.89,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 25.42,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 28.42,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 30.91,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 33.45,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 35.91,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 38.38,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 40.91,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 43.48,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 46.08,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 48.59,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 51.12,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 53.66,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 56.2,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 58.73,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 61.36,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 63.95,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 66.47,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 68.98,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 71.5,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 74.03,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 76.55,
+        "status": "Running",
+        "boot_id": "53fdf18c"
+      },
+      {
+        "elapsed_s": 79.03,
+        "status": "Running",
+        "boot_id": ""
+      },
+      {
+        "elapsed_s": 84.48,
+        "status": "Stopped",
+        "boot_id": ""
+      }
+    ]
+  },
+  "after": {
+    "new_primary": "shg-node-c",
+    "new_primary_write": {
+      "connected": true,
+      "accepted": true,
+      "in_recovery": false,
+      "error": ""
+    },
+    "new_primary_is_in_recovery": false,
+    "machine_start": {
+      "returncode": 0,
+      "stderr": ""
+    },
+    "ssh_ready": true,
+    "ssh_ready_seconds": 0.58,
+    "isolation_rule_cleanup": "exit=1 stderr=iptables: Bad rule (does a matching rule exist in that chain?).\nexit status 1",
+    "rejoined_as_replica": true,
+    "rejoin_seconds": 7.719,
+    "old_is_in_recovery": {
+      "connected": true,
+      "accepted": false,
+      "in_recovery": null,
+      "error": "ReadOnlySQLTransactionError: cannot execute INSERT in a read-only transaction"
+    },
+    "load_balancer_ready": true,
+    "load_balancer_ready_seconds": 0.094,
+    "load_balancer_readiness": {
+      "ok": true,
+      "seconds": 0.094,
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "recovery_request": {
+      "ok": true,
+      "status": 200,
+      "node": "",
+      "replayed": "",
+      "request_id": "15b40d66-836e-4f42-b571-98e1bc57cb99",
+      "latency_ms": 734.0,
+      "body": ""
+    },
+    "replay_request": {
+      "ok": true,
+      "status": 200,
+      "node": "",
+      "replayed": "true",
+      "request_id": "f30b881e-2c7d-4507-9a43-0b226328feae",
+      "latency_ms": 63.0,
+      "body": ""
+    },
+    "idempotency_rows": 1,
+    "total_recovery_seconds": 61.23
+  },
+  "passed": true,
+  "finished_at": "2026-12-01T05:32:30.927147+00:00"
+}

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import ssl
 import time
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any, cast
 
 from prometheus_client.core import GaugeMetricFamily
@@ -129,6 +131,28 @@ def instrument_pool_events(engine: AsyncEngine) -> None:
     )
 
 
+def _database_ssl_context() -> ssl.SSLContext | None:
+    """Build a verifying mTLS context from the configured PEM files."""
+    settings = get_settings()
+    if not settings.database_ssl_ca_cert:
+        return None
+    paths = (
+        settings.database_ssl_ca_cert,
+        settings.database_ssl_client_cert,
+        settings.database_ssl_client_key,
+    )
+    missing = [path for path in paths if not Path(path).is_file()]
+    if missing:
+        raise RuntimeError(f"PostgreSQL mTLS file not found: {missing[0]}")
+    context = ssl.create_default_context(cafile=settings.database_ssl_ca_cert)
+    context.load_cert_chain(settings.database_ssl_client_cert, settings.database_ssl_client_key)
+    # Never allow a deployment flag to turn verification off. The certificate
+    # must name the host in SHG_DATABASE_URL.
+    context.check_hostname = True
+    context.verify_mode = ssl.CERT_REQUIRED
+    return context
+
+
 def _create_engine(url: str) -> AsyncEngine:
     kwargs: dict[str, object] = {"echo": get_settings().db_echo, "future": True}
     if url.startswith("sqlite"):
@@ -141,6 +165,9 @@ def _create_engine(url: str) -> AsyncEngine:
         kwargs["pool_size"] = max(1, settings.db_pool_size)
         kwargs["max_overflow"] = max(0, settings.db_max_overflow)
         kwargs["pool_timeout"] = max(1.0, settings.db_pool_timeout)
+        ssl_context = _database_ssl_context()
+        if ssl_context is not None:
+            kwargs["connect_args"] = {"ssl": ssl_context}
     engine = create_async_engine(url, **kwargs)
     if url.startswith("sqlite"):
         return engine

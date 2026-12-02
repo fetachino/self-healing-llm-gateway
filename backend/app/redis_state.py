@@ -8,6 +8,7 @@ import time
 from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
@@ -176,6 +177,28 @@ return cjson.encode(spec)
 """
 
 
+def _redis_tls_kwargs() -> dict[str, Any]:
+    """Return a complete verifying mTLS bundle for Redis and Sentinel."""
+    settings = get_settings()
+    if not settings.redis_ssl_ca_cert:
+        return {}
+    paths = (
+        settings.redis_ssl_ca_cert,
+        settings.redis_ssl_client_cert,
+        settings.redis_ssl_client_key,
+    )
+    missing = [path for path in paths if not Path(path).is_file()]
+    if missing:
+        raise RuntimeError(f"Redis mTLS file not found: {missing[0]}")
+    return {
+        "ssl_ca_certs": settings.redis_ssl_ca_cert,
+        "ssl_certfile": settings.redis_ssl_client_cert,
+        "ssl_keyfile": settings.redis_ssl_client_key,
+        "ssl_cert_reqs": "required",
+        "ssl_check_hostname": True,
+    }
+
+
 class StateStore:
     """Thin, typed facade over Redis. All cross-process coordination lives here."""
 
@@ -191,6 +214,7 @@ class StateStore:
     @classmethod
     def from_settings(cls) -> StateStore:
         settings = get_settings()
+        tls_kwargs = _redis_tls_kwargs()
         sentinel_hosts = settings.redis_sentinel_hosts.strip()
         if sentinel_hosts:
             parsed = urlparse(settings.redis_url)
@@ -201,14 +225,18 @@ class StateStore:
                     hosts.append((host, int(port or "26379")))
             if not hosts:
                 raise ValueError("SHG_REDIS_SENTINEL_HOSTS contains no usable host")
+            # Sentinel uses the generic Redis class, so TLS is explicit here;
+            # a direct URL uses rediss:// and SSLConnection rejects a separate
+            # ssl=True flag.
+            sentinel_tls = {**tls_kwargs, "ssl": True} if tls_kwargs else {}
+            sentinel_kwargs: dict[str, Any] = dict(sentinel_tls)
+            if settings.redis_sentinel_password:
+                sentinel_kwargs["password"] = settings.redis_sentinel_password
             sentinel = Sentinel(
                 hosts,
                 socket_timeout=settings.redis_sentinel_socket_timeout_seconds,
-                sentinel_kwargs=(
-                    {"password": settings.redis_sentinel_password}
-                    if settings.redis_sentinel_password
-                    else None
-                ),
+                sentinel_kwargs=sentinel_kwargs or None,
+                **sentinel_tls,
             )
             sentinel_client = sentinel.master_for(
                 settings.redis_sentinel_master,
@@ -219,7 +247,7 @@ class StateStore:
             )
             return cls(sentinel_client)
         client: redis.Redis = redis.from_url(  # type: ignore[assignment]
-            settings.redis_url, encoding="utf-8", decode_responses=True
+            settings.redis_url, encoding="utf-8", decode_responses=True, **tls_kwargs
         )
         return cls(client)
 

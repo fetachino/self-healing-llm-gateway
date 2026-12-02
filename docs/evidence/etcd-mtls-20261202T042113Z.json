@@ -1,0 +1,80 @@
+{
+  "started_at": "2026-12-02T04:21:13.229865+00:00",
+  "ca": "separate etcd test CA",
+  "checks": {
+    "valid_client": {
+      "returncode": 0,
+      "stdout": "https://192.168.99.101:2379 is healthy: successfully committed proposal: took = 14.214102ms",
+      "stderr": ""
+    },
+    "no_client_certificate": {
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "{\"level\":\"warn\",\"ts\":\"2026-12-02T04:21:19.269588Z\",\"logger\":\"client\",\"caller\":\"v3@v3.5.17/retry_interceptor.go:63\",\"msg\":\"retrying of unary invoker failed\",\"target\":\"etcd-endpoints://0xc000458000/192.168.99.101:2379\",\"attempt\":0,\"error\":\"rpc error: code = DeadlineExceeded desc = latest balancer error: last connection error: connection error: desc = \\\"error reading server preface: remote error: tls: certificate required\\\"\"}\nhttps://192.168.99.101:2379 is unhealthy: failed to commit proposal: context deadline exceeded\nError: unhealthy cluster\nexit status 1"
+    },
+    "untrusted_client_ca": {
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "{\"level\":\"warn\",\"ts\":\"2026-12-02T04:21:27.332826Z\",\"logger\":\"client\",\"caller\":\"v3@v3.5.17/retry_interceptor.go:63\",\"msg\":\"retrying of unary invoker failed\",\"target\":\"etcd-endpoints://0xc000446000/192.168.99.101:2379\",\"attempt\":0,\"error\":\"rpc error: code = DeadlineExceeded desc = latest balancer error: last connection error: connection error: desc = \\\"error reading server preface: remote error: tls: unknown certificate authority\\\"\"}\nhttps://192.168.99.101:2379 is unhealthy: failed to commit proposal: context deadline exceeded\nError: unhealthy cluster\nexit status 1"
+    },
+    "server_san_mismatch": {
+      "returncode": 1,
+      "stdout": "CONNECTED(00000004)\n---\nCertificate chain\n 0 s:CN=shg-etcd-server\n   i:CN=SHG etcd test CA\n   a:PKEY: RSA, 2048 (bit); sigalg: sha256WithRSAEncryption\n   v:NotBefore: Dec  2 01:15:31 2026 GMT; NotAfter: Jan  1 01:20:31 2027 GMT\n---\nno peer certificate available\n---\nAcceptable client certificate CA names\nCN=SHG etcd test CA\nRequested Signature Algorithms: RSA-PSS+SHA256:ECDSA+SHA256:ed25519:RSA-PSS+SHA384:RSA-PSS+SHA512:RSA+SHA256:RSA+SHA384:RSA+SHA512:ECDSA+SHA384:ECDSA+SHA512:RSA+SHA1:ECDSA+SHA1\nShared Requested Signature Algorithms: RSA-PSS+SHA256:ECDSA+SHA256:ed25519:RSA-PSS+SHA384:RSA-PSS+SHA512:RSA+SHA256:RSA+SHA384:RSA+SHA512:ECDSA+SHA384:ECDSA+SHA512\nPeer Temp Key: X25519, 253 bits\n---\nSSL handshake has read 1206 bytes and written 1531 bytes\nVerification error: IP address mismatch\n---\nNew, TLSv1.3, Cipher is TLS_AES_128_GCM_SHA256\nProtocol: TLSv1.3\nThis TLS version forbids renegotiation.\nCompression: NONE\nExpansion: NONE\nNo ALPN negotiated\nEarly data was not sent\nVerify return code: 64 (IP address mismatch)\n---\n",
+      "stderr": "Connecting to 192.168.99.101\nCan't use SSL_get_servername\ndepth=0 CN=shg-etcd-server\nverify error:num=64:IP address mismatch\n100000000A000000:error:0A000086:SSL routines:tls_post_process_server_certificate:certificate verify failed:ssl/statem/statem_clnt.c:2124:\n"
+    },
+    "server_san_match": {
+      "returncode": 0,
+      "stdout": "NHpgWWfSTKO0A10mJamAx4CTDhBJPkKYfidXR\njwdQxULra4R7Ouj7xoIJCIKJiXmqEPiexUnWnDGZrWvXse661PbLvDkwjH1vqOFn\nY6xnnvqsmljTSOduLq+pWnhnQSBcNTqCsaznZWPvA3BiYQynFGSf2P4XFbKx2/RJ\ndxDGSVKPGNAcJYwJPhhp5OZDpxsfhkFIQshL+oWpAqS/kG9pi0YhgdZ9RhSxmqNr\ne+l+2cQkN/UoorEVkhg7KXYq4JQNvMgGmeTbt0wN47skN4x+DyMiQGW4\n-----END CERTIFICATE-----\nsubject=CN=shg-etcd-server\nissuer=CN=SHG etcd test CA\n---\nAcceptable client certificate CA names\nCN=SHG etcd test CA\nRequested Signature Algorithms: RSA-PSS+SHA256:ECDSA+SHA256:ed25519:RSA-PSS+SHA384:RSA-PSS+SHA512:RSA+SHA256:RSA+SHA384:RSA+SHA512:ECDSA+SHA384:ECDSA+SHA512:RSA+SHA1:ECDSA+SHA1\nShared Requested Signature Algorithms: RSA-PSS+SHA256:ECDSA+SHA256:ed25519:RSA-PSS+SHA384:RSA-PSS+SHA512:RSA+SHA256:RSA+SHA384:RSA+SHA512:ECDSA+SHA384:ECDSA+SHA512\nPeer signing digest: SHA256\nPeer signature type: rsa_pss_rsae_sha256\nPeer Temp Key: X25519, 253 bits\n---\nSSL handshake has read 1550 bytes and written 3503 bytes\nVerification: OK\n---\nNew, TLSv1.3, Cipher is TLS_AES_128_GCM_SHA256\nProtocol: TLSv1.3\nServer public key is 2048 bit\nThis TLS version forbids renegotiation.\nCompression: NONE\nExpansion: NONE\nNo ALPN negotiated\nEarly data was not sent\nVerify return code: 0 (ok)\n---\n",
+      "stderr": "Connecting to 192.168.99.101\nCan't use SSL_get_servername\ndepth=1 CN=SHG etcd test CA\nverify return:1\ndepth=0 CN=shg-etcd-server\nverify return:1\nDONE\n"
+    },
+    "peer_trust_anchor": {
+      "peer": "shg-node-b",
+      "commands": {
+        "backup": {
+          "returncode": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "replace": {
+          "returncode": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "restart": {
+          "returncode": 0,
+          "stdout": "etcd-b",
+          "stderr": ""
+        },
+        "restore": {
+          "returncode": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "restart_restore": {
+          "returncode": 0,
+          "stdout": "etcd-b",
+          "stderr": ""
+        }
+      },
+      "during": {
+        "returncode": 1,
+        "stdout": "https://192.168.99.101:2379 is healthy: successfully committed proposal: took = 39.11837ms\nhttps://192.168.99.103:2379 is healthy: successfully committed proposal: took = 56.45043ms",
+        "stderr": "{\"level\":\"warn\",\"ts\":\"2026-12-02T04:21:39.436165Z\",\"logger\":\"client\",\"caller\":\"v3@v3.5.17/retry_interceptor.go:63\",\"msg\":\"retrying of unary invoker failed\",\"target\":\"etcd-endpoints://0xc000092000/192.168.99.102:2379\",\"attempt\":0,\"error\":\"rpc error: code = DeadlineExceeded desc = context deadline exceeded\"}\nhttps://192.168.99.102:2379 is unhealthy: failed to commit proposal: context deadline exceeded\nError: unhealthy cluster\nexit status 1"
+      },
+      "peer_logs": {
+        "returncode": 0,
+        "stdout": "\"msg\":\"rejected connection on peer endpoint\",\"remote-addr\":\"192.168.99.103:59476\",\"server-name\":\"\",\"error\":\"tls: failed to verify certificate: x509: certificate signed by unknown authority\"}\n{\"level\":\"warn\",\"ts\":\"2026-12-02T04:21:39.593654Z\",\"caller\":\"embed/config_logging.go:170\",\"msg\":\"rejected connection on peer endpoint\",\"remote-addr\":\"192.168.99.101:37578\",\"server-name\":\"\",\"error\":\"tls: failed to verify certificate: x509: certificate signed by unknown authority\"}\n{\"level\":\"warn\",\"ts\":\"2026-12-02T04:21:39.594850Z\",\"caller\":\"embed/config_logging.go:170\",\"msg\":\"rejected connection on peer endpoint\",\"remote-addr\":\"192.168.99.103:59478\",\"server-name\":\"\",\"error\":\"tls: failed to verify certificate: x509: certificate signed by unknown authority\"}\n{\"level\":\"warn\",\"ts\":\"2026-12-02T04:21:39.597811Z\",\"caller\":\"embed/config_logging.go:170\",\"msg\":\"rejected connection on peer endpoint\",\"remote-addr\":\"192.168.99.101:37576\",\"server-name\":\"\",\"error\":\"tls: failed to verify certificate: x509: certificate signed by unknown authority\"}\n{\"level\":\"warn\",\"ts\":\"2026-12-02T04:21:39.668252Z\",\"caller\":\"embed/config_logging.go:170\",\"msg\":\"rejected connection on peer endpoint\",\"remote-addr\":\"192.168.99.101:37582\",\"server-name\":\"\",\"error\":\"tls: failed to verify certificate: x509: certificate signed by unknown authority\"}\n{\"level\":\"warn\",\"ts\":\"2026-12-02T04:21:39.698172Z\",\"caller\":\"embed/config_logging.go:170\",\"msg\":\"rejected connection on peer endpoint\",\"remote-addr\":\"192.168.99.103:59482\",\"server-name\":\"\",\"error\":\"tls: failed to verify certificate: x509: certificate signed by unknown authority\"}\n{\"level\":\"warn\",\"ts\":\"2026-12-02T04:21:39.701610Z\",\"caller\":\"embed/config_logging.go:170\",\"msg\":\"rejected connection on peer endpoint\",\"remote-addr\":\"192.168.99.101:37584\",\"server-name\":\"\",\"error\":\"tls: failed to verify certificate: x509: certificate signed by unknown authority\"}\n{\"level\":\"warn\",\"ts\":\"2026-12-02T04:21:39.701727Z\",\"caller\":\"embed/config_logging.go:170\",\"msg\":\"rejected connection on peer endpoint\",\"remote-addr\":\"192.168.99.101:37588\",\"server-name\":\"\",\"error\":\"tls: failed to verify certificate: x509: certificate signed by unknown authority\"}\n{\"level\":\"warn\",\"ts\":\"2026-12-02T04:21:39.704602Z\",\"caller\":\"embed/config_logging.go:170\",\"msg\":\"rejected connection on peer endpoint\",\"remote-addr\":\"192.168.99.101:37586\",\"server-name\":\"\",\"error\":\"tls: failed to verify certificate: x509: certificate signed by unknown authority\"}\n{\"level\":\"warn\",\"ts\":\"2026-12-02T04:21:39.713205Z\",\"caller\":\"embed/config_logging.go:170\",\"msg\":\"rejected connection on peer endpoint\",\"remote-addr\":\"192.168.99.101:37590\",\"server-name\":\"\",\"error\":\"tls: failed to verify certificate: x509: certificate signed by unknown authority\"}\n{\"level\":\"warn\",\"ts\":\"2026-12-02T04:21:39.714220Z\",\"caller\":\"embed/config_logging.go:170\",\"msg\":\"rejected connection on peer endpoint\",\"remote-addr\":\"192.168.99.103:59484\",\"server-name\":\"\",\"error\":\"tls: failed to verify certificate: x509: certificate signed by unknown authority\"}",
+        "stderr": ""
+      },
+      "after": {
+        "returncode": 0,
+        "stdout": "https://192.168.99.101:2379 is healthy: successfully committed proposal: took = 24.032525ms\nhttps://192.168.99.102:2379 is healthy: successfully committed proposal: took = 32.067257ms\nhttps://192.168.99.103:2379 is healthy: successfully committed proposal: took = 33.435011ms",
+        "stderr": ""
+      },
+      "rejected": false,
+      "restored": false
+    }
+  },
+  "passed": false,
+  "finished_at": "2026-12-02T04:22:12.845321+00:00"
+}

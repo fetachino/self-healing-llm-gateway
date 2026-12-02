@@ -734,10 +734,12 @@ full method and per-scenario caveats: [`benchmarks/RESULTS-v1.5.md`](benchmarks/
   grouping. A separate direct API probe proved silence expiry and repeat, then
   restored the 1 h config. Live paging/escalation remains external. See
   [`docs/alerting.md`](docs/alerting.md).
-- **A13 HA:** the HA/TLS/restore evidence remains a **single-host simulation**.
-  No automatic PostgreSQL promotion, Redis Sentinel/failover, fencing, internal
-  mTLS or multi-host proof was added. See
-  [`docs/ha-tls-recovery.md`](docs/ha-tls-recovery.md).
+- **A13 HA:** three VirtualBox guests now exercise automatic Patroni promotion,
+  Redis Sentinel quorum loss, dual HAProxy/keepalived, etcd mTLS, host-API
+  fencing of an unreachable primary, encrypted off-host PITR and gateway mTLS
+  rotation. A13 remains **PARTIAL**: all guests share one physical Windows host,
+  the fence is not managed power/STONITH, and the archive is not off-site. See
+  [`docs/independent-host-validation.md`](docs/independent-host-validation.md).
 - **A12 live providers:** still **BLOCKED BY EXTERNAL PREREQUISITE**; no funded
   OpenAI/Anthropic/Gemini credential is present. Mocked adapter tests cover auth,
   timeout, rate limit, server error, malformed output and usage provenance, but

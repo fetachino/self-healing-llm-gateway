@@ -1,0 +1,264 @@
+{
+  "started_at": "2026-12-02T01:26:48.708547+00:00",
+  "topology": "three VirtualBox guests on one Windows host; separate guests, shared physical failure domain",
+  "quorum": 2,
+  "durability": "Redis asynchronous replication; no RPO=0 claim",
+  "before": {
+    "master": "shg-node-b",
+    "roles": {
+      "shg-node-a": "slave",
+      "shg-node-b": "master",
+      "shg-node-c": "slave"
+    },
+    "sentinels": {
+      "shg-node-a": {
+        "masters": {
+          "returncode": 0,
+          "stdout": "name\nshg-master\nip\n192.168.99.102\nport\n6379\nrunid\n0d1a77409e870f0482838fe97e4b8235e942fba1\nflags\nmaster\nlink-pending-commands\n0\nlink-refcount\n1\nlast-ping-sent\n0\nlast-ok-ping-reply\n904\nlast-ping-reply\n904\ndown-after-milliseconds\n5000\ninfo-refresh\n9905\nrole-reported\nmaster\nrole-reported-time\n200641\nconfig-epoch\n0\nnum-slaves\n2\nnum-other-sentinels\n2\nquorum\n2\nfailover-timeout\n20000\nparallel-syncs\n1",
+          "stderr": "Warning: Using a password with '-a' or '-u' option on the command line interface may not be safe."
+        },
+        "quorum": {
+          "returncode": 0,
+          "stdout": "OK 3 usable Sentinels. Quorum and failover authorization can be reached",
+          "stderr": "Warning: Using a password with '-a' or '-u' option on the command line interface may not be safe."
+        }
+      },
+      "shg-node-b": {
+        "masters": {
+          "returncode": 0,
+          "stdout": "name\nshg-master\nip\n192.168.99.102\nport\n6379\nrunid\n0d1a77409e870f0482838fe97e4b8235e942fba1\nflags\nmaster\nlink-pending-commands\n0\nlink-refcount\n1\nlast-ping-sent\n0\nlast-ok-ping-reply\n954\nlast-ping-reply\n954\ndown-after-milliseconds\n5000\ninfo-refresh\n9505\nrole-reported\nmaster\nrole-reported-time\n200415\nconfig-epoch\n0\nnum-slaves\n2\nnum-other-sentinels\n2\nquorum\n2\nfailover-timeout\n20000\nparallel-syncs\n1",
+          "stderr": "Warning: Using a password with '-a' or '-u' option on the command line interface may not be safe."
+        },
+        "quorum": {
+          "returncode": 0,
+          "stdout": "OK 3 usable Sentinels. Quorum and failover authorization can be reached",
+          "stderr": "Warning: Using a password with '-a' or '-u' option on the command line interface may not be safe."
+        }
+      },
+      "shg-node-c": {
+        "masters": {
+          "returncode": 0,
+          "stdout": "name\nshg-master\nip\n192.168.99.102\nport\n6379\nrunid\n0d1a77409e870f0482838fe97e4b8235e942fba1\nflags\nmaster\nlink-pending-commands\n0\nlink-refcount\n1\nlast-ping-sent\n0\nlast-ok-ping-reply\n784\nlast-ping-reply\n784\ndown-after-milliseconds\n5000\ninfo-refresh\n9135\nrole-reported\nmaster\nrole-reported-time\n200162\nconfig-epoch\n0\nnum-slaves\n2\nnum-other-sentinels\n2\nquorum\n2\nfailover-timeout\n20000\nparallel-syncs\n1",
+          "stderr": "Warning: Using a password with '-a' or '-u' option on the command line interface may not be safe."
+        },
+        "quorum": {
+          "returncode": 0,
+          "stdout": "OK 3 usable Sentinels. Quorum and failover authorization can be reached",
+          "stderr": "Warning: Using a password with '-a' or '-u' option on the command line interface may not be safe."
+        }
+      }
+    },
+    "queue_jobs": 0
+  },
+  "scenario_a": {
+    "quorum": {
+      "ok": true,
+      "seconds": 9.84,
+      "state": {
+        "shg-node-a": {
+          "masters": {
+            "returncode": 1,
+            "stdout": "",
+            "stderr": "Error response from daemon: Container d6c18a20f96ae59d9acaae2bbe88dcd0f7eb2753f3147f53993d78e14230bda8 is not running\nexit status 1"
+          },
+          "quorum": {
+            "returncode": 1,
+            "stdout": "",
+            "stderr": "Error response from daemon: Container d6c18a20f96ae59d9acaae2bbe88dcd0f7eb2753f3147f53993d78e14230bda8 is not running\nexit status 1"
+          }
+        },
+        "shg-node-b": {
+          "masters": {
+            "returncode": 0,
+            "stdout": "name\nshg-master\nip\n192.168.99.102\nport\n6379\nrunid\n0d1a77409e870f0482838fe97e4b8235e942fba1\nflags\nmaster\nlink-pending-commands\n0\nlink-refcount\n1\nlast-ping-sent\n0\nlast-ok-ping-reply\n1045\nlast-ping-reply\n1045\ndown-after-milliseconds\n5000\ninfo-refresh\n897\nrole-reported\nmaster\nrole-reported-time\n211880\nconfig-epoch\n0\nnum-slaves\n2\nnum-other-sentinels\n2\nquorum\n2\nfailover-timeout\n20000\nparallel-syncs\n1",
+            "stderr": "Warning: Using a password with '-a' or '-u' option on the command line interface may not be safe."
+          },
+          "quorum": {
+            "returncode": 0,
+            "stdout": "NOQUORUM 1 usable Sentinels. Not enough available Sentinels to reach the specified quorum for this master. Not enough available Sentinels to reach the majority and authorize a failover",
+            "stderr": "Warning: Using a password with '-a' or '-u' option on the command line interface may not be safe."
+          }
+        },
+        "shg-node-c": {
+          "masters": {
+            "returncode": 1,
+            "stdout": "",
+            "stderr": "Error response from daemon: Container 98bd1b2675e99d1f2c5b7b25bb5f59f1ef6064827fefa1136305756bac27b6c5 is not running\nexit status 1"
+          },
+          "quorum": {
+            "returncode": 1,
+            "stdout": "",
+            "stderr": "Error response from daemon: Container 98bd1b2675e99d1f2c5b7b25bb5f59f1ef6064827fefa1136305756bac27b6c5 is not running\nexit status 1"
+          }
+        }
+      }
+    },
+    "master_still_healthy": {
+      "ok": true,
+      "role": "master",
+      "seconds": 0.61
+    },
+    "traffic": {
+      "requests": 38,
+      "success": 38,
+      "failure": 0,
+      "status": {
+        "200": 38
+      },
+      "latency_ms": {
+        "p50": 203.0,
+        "p95": 265.0,
+        "p99": 859.0,
+        "max": 859.0
+      },
+      "window_seconds": 10.25,
+      "errors": []
+    },
+    "master_after": "shg-node-b"
+  },
+  "scenario_b": {
+    "started_at": "2026-12-02T01:27:21.150691+00:00",
+    "promotion_blocked": {
+      "blocked": true,
+      "seconds": 25.61,
+      "observations": [
+        "none",
+        "none",
+        "none",
+        "none",
+        "none",
+        "none",
+        "none",
+        "none",
+        "none",
+        "none",
+        "none"
+      ]
+    },
+    "traffic": {
+      "requests": 140,
+      "success": 0,
+      "failure": 140,
+      "status": {
+        "503": 140
+      },
+      "latency_ms": {
+        "p50": 16.0,
+        "p95": 31.0,
+        "p99": 32.0,
+        "max": 47.0
+      },
+      "window_seconds": 15.0,
+      "errors": []
+    },
+    "roles_while_down": {
+      "shg-node-a": "slave",
+      "shg-node-c": "slave"
+    }
+  },
+  "recovery": {
+    "quorum": {
+      "ok": true,
+      "seconds": 3.09,
+      "state": {
+        "shg-node-a": {
+          "masters": {
+            "returncode": 0,
+            "stdout": "name\nshg-master\nip\n192.168.99.102\nport\n6379\nrunid\n\nflags\nmaster,disconnected\nlink-pending-commands\n0\nlink-refcount\n1\nlast-ping-sent\n1156\nlast-ok-ping-reply\n1156\nlast-ping-reply\n1156\ndown-after-milliseconds\n5000\ninfo-refresh\n0\nrole-reported\nmaster\nrole-reported-time\n1156\nconfig-epoch\n0\nnum-slaves\n2\nnum-other-sentinels\n2\nquorum\n2\nfailover-timeout\n20000\nparallel-syncs\n1",
+            "stderr": "Warning: Using a password with '-a' or '-u' option on the command line interface may not be safe."
+          },
+          "quorum": {
+            "returncode": 0,
+            "stdout": "OK 3 usable Sentinels. Quorum and failover authorization can be reached",
+            "stderr": "Warning: Using a password with '-a' or '-u' option on the command line interface may not be safe."
+          }
+        },
+        "shg-node-b": {
+          "masters": {
+            "returncode": 0,
+            "stdout": "name\nshg-master\nip\n192.168.99.102\nport\n6379\nrunid\n0d1a77409e870f0482838fe97e4b8235e942fba1\nflags\ns_down,master,disconnected\nlink-pending-commands\n0\nlink-refcount\n1\nlast-ping-sent\n0\nlast-ok-ping-reply\n47643\nlast-ping-reply\n47643\ns-down-time\n42601\ndown-after-milliseconds\n5000\ninfo-refresh\n54057\nrole-reported\nmaster\nrole-reported-time\n275089\nconfig-epoch\n0\nnum-slaves\n2\nnum-other-sentinels\n2\nquorum\n2\nfailover-timeout\n20000\nparallel-syncs\n1",
+            "stderr": "Warning: Using a password with '-a' or '-u' option on the command line interface may not be safe."
+          },
+          "quorum": {
+            "returncode": 0,
+            "stdout": "OK 3 usable Sentinels. Quorum and failover authorization can be reached",
+            "stderr": "Warning: Using a password with '-a' or '-u' option on the command line interface may not be safe."
+          }
+        },
+        "shg-node-c": {
+          "masters": {
+            "returncode": 0,
+            "stdout": "name\nshg-master\nip\n192.168.99.102\nport\n6379\nrunid\n\nflags\nmaster,disconnected\nlink-pending-commands\n3\nlink-refcount\n1\nlast-ping-sent\n2581\nlast-ok-ping-reply\n2581\nlast-ping-reply\n2581\ndown-after-milliseconds\n5000\ninfo-refresh\n0\nrole-reported\nmaster\nrole-reported-time\n2581\nconfig-epoch\n0\nnum-slaves\n2\nnum-other-sentinels\n2\nquorum\n2\nfailover-timeout\n20000\nparallel-syncs\n1",
+            "stderr": "Warning: Using a password with '-a' or '-u' option on the command line interface may not be safe."
+          },
+          "quorum": {
+            "returncode": 0,
+            "stdout": "OK 3 usable Sentinels. Quorum and failover authorization can be reached",
+            "stderr": "Warning: Using a password with '-a' or '-u' option on the command line interface may not be safe."
+          }
+        }
+      }
+    },
+    "new_master": "shg-node-c",
+    "promotion": {
+      "ok": true,
+      "seconds": 3.78,
+      "observations": [
+        "none",
+        "shg-node-c"
+      ]
+    },
+    "old_master_rejoin": {
+      "ok": true,
+      "role": "slave",
+      "seconds": 10.61
+    },
+    "gateway_ready": {
+      "ok": true,
+      "seconds": 0.032,
+      "status": 200,
+      "body": "{\"status\":\"ready\",\"checks\":{\"database\":true,\"providers\":true,\"redis\":true,\"worker\":true}}"
+    },
+    "seconds": 19.3,
+    "traffic": {
+      "requests": 51,
+      "success": 51,
+      "failure": 0,
+      "status": {
+        "200": 51
+      },
+      "latency_ms": {
+        "p50": 219.0,
+        "p95": 328.0,
+        "p99": 375.0,
+        "max": 375.0
+      },
+      "window_seconds": 15.06,
+      "errors": []
+    },
+    "queue_jobs": 0,
+    "idempotency": {
+      "first": {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "",
+        "request_id": "69010af0-19f3-42e3-a1b9-41a5da3d47a7",
+        "latency_ms": 219.0,
+        "body": ""
+      },
+      "replay": {
+        "ok": true,
+        "status": 200,
+        "node": "",
+        "replayed": "true",
+        "request_id": "295c584b-46f3-4039-a669-524b35df27d5",
+        "latency_ms": 47.0,
+        "body": ""
+      },
+      "rows": 1
+    }
+  },
+  "passed": true,
+  "finished_at": "2026-12-02T01:28:41.923158+00:00"
+}
