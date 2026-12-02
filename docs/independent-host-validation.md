@@ -137,6 +137,20 @@ primary reached `/replica`, and the former Redis master reported `slave`.
 Those checks passed in all three runs. Traffic dropped during promotion and
 Sentinel election; this document does not claim zero failed requests.
 
+Aggregate client-observed latency across the three valid runs (nearest-rank
+percentiles; the samples are small and are not a capacity curve):
+
+| Traffic path | Requests | Success | HTTP 200 / 500 / 503 | p50 | p95 | p99 |
+| --- | ---: | ---: | --- | ---: | ---: | ---: |
+| External LB during gateway removal | 120 | 120 (100%) | 120 / 0 / 0 | 328 ms | 422 ms | 562 ms |
+| External LB during PostgreSQL failover | 55 | 23 (41.82%) | 23 / 7 / 25 | 234 ms | 3,047 ms | 3,093 ms |
+| External LB during Redis failover | 190 | 23 (12.11%) | 23 / 31 / 136 | 31 ms | 328 ms | 1,063 ms |
+
+The PostgreSQL tail is dominated by a small number of long internal errors and
+HAProxy 503s; most successful requests remained in the low hundreds of
+milliseconds. Redis failures were mostly fast 503s while Sentinel converged.
+These counts include every request sent, not only successful ones.
+
 ## 5. Deferred queue and ledger
 
 The queue drill inserts a running job with an expired lease directly in
